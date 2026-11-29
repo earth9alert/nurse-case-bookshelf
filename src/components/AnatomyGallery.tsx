@@ -95,7 +95,8 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (imageWriting) return
+    // While writing on the image, the pen draws; fingers may still pan/pinch in pen-only mode
+    if (imageWriting && (!stylusOnly || e.pointerType === 'pen')) return
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     e.currentTarget.setPointerCapture(e.pointerId)
     if (activePointers.current.size >= 2) {
@@ -109,7 +110,6 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (imageWriting) return
     const pointers = activePointers.current
     if (!pointers.has(e.pointerId)) return
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -169,9 +169,8 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
 
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault()
-    if (imageWriting) return
     changeZoom(e.deltaY < 0 ? 0.15 : -0.15)
-  }, [changeZoom, imageWriting])
+  }, [changeZoom])
 
   useEffect(() => {
     if (!lightbox) return
@@ -320,7 +319,7 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
               <button
                 type="button"
                 onClick={() => changeZoom(-0.25)}
-                disabled={zoom === 1 || imageWriting}
+                disabled={zoom === 1}
                 aria-label="ย่อรูปภาพ"
               >
                 −
@@ -331,7 +330,7 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
               <button
                 type="button"
                 onClick={() => changeZoom(0.25)}
-                disabled={zoom === 3 || imageWriting}
+                disabled={zoom === 3}
                 aria-label="ขยายรูปภาพ"
               >
                 +
@@ -340,7 +339,7 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
                 type="button"
                 className="anatomy-lightbox__reset"
                 onClick={resetZoom}
-                disabled={imageWriting || (zoom === 1 && pan.x === 0 && pan.y === 0)}
+                disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
               >
                 พอดีจอ
               </button>

@@ -17,6 +17,7 @@ interface HandwritingPadProps {
 
 interface ActiveStroke {
   pointerId: number
+  pointerType: string
   stroke: HandwritingStroke
 }
 
@@ -164,13 +165,51 @@ export function HandwritingCanvas({
     return () => observer.disconnect()
   }, [isActive, redraw])
 
-  const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (stylusOnly && event.pointerType !== 'pen') {
-      event.preventDefault()
-      event.stopPropagation()
-      return
+  // Fingers keep native scroll + pinch-zoom (CSS touch-action), while pen strokes must not
+  // scroll the page. iPadOS also cancels Apple Pencil strokes (pointercancel) unless the
+  // touch events are prevented, so block them for stylus touches and for in-progress strokes.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !isActive) return
+    const onTouch = (event: TouchEvent) => {
+      const touches = Array.from(event.touches)
+      const isStylus = touches.some((touch) => (touch as Touch & { touchType?: string }).touchType === 'stylus')
+      if (isStylus) {
+        if (event.cancelable) event.preventDefault()
+        return
+      }
+      const active = activeStrokeRef.current
+      if (!active) return
+      if (touches.length > 1 && active.pointerType !== 'pen') {
+        // A second finger means pinch-zoom: drop the accidental stroke and let the browser zoom
+        activeStrokeRef.current = null
+        redraw()
+        return
+      }
+      if (event.cancelable) event.preventDefault()
     }
+    canvas.addEventListener('touchstart', onTouch, { passive: false })
+    canvas.addEventListener('touchmove', onTouch, { passive: false })
+    return () => {
+      canvas.removeEventListener('touchstart', onTouch)
+      canvas.removeEventListener('touchmove', onTouch)
+    }
+  }, [isActive, redraw])
+
+  // When a pen hovers or touches down, switch off native panning for this surface (Chromium
+  // reads touch-action at contact time); restore it once the pen leaves.
+  const handlePointerOver = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType === 'pen') event.currentTarget.style.touchAction = 'none'
+  }
+  const handlePointerLeave = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType === 'pen' && !activeStrokeRef.current) event.currentTarget.style.touchAction = ''
+  }
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    // In pen-only mode, fingers pass through: they scroll / pinch-zoom (and reach the image viewer)
+    if (stylusOnly && event.pointerType !== 'pen') return
     if (activeStrokeRef.current || (!event.isPrimary && event.pointerType !== 'pen')) return
+    if (event.pointerType === 'pen') event.currentTarget.style.touchAction = 'none'
     event.preventDefault()
     event.stopPropagation()
 
@@ -188,7 +227,7 @@ export function HandwritingCanvas({
       return
     }
 
-    activeStrokeRef.current = { pointerId: event.pointerId, stroke: nextStroke }
+    activeStrokeRef.current = { pointerId: event.pointerId, pointerType: event.pointerType, stroke: nextStroke }
     canvas.setPointerCapture(event.pointerId)
     drawStroke(context, nextStroke, canvas.clientWidth, canvas.clientHeight)
   }
@@ -199,25 +238,35 @@ export function HandwritingCanvas({
     event.preventDefault()
     event.stopPropagation()
 
-    const nextPoint = getPoint(event)
-    const points = active.stroke.points
-    const lastPoint = points[points.length - 1]
-    if (!lastPoint) return
-
     const canvas = event.currentTarget
-    const distance = Math.hypot(
-      (nextPoint.x - lastPoint.x) * canvas.clientWidth,
-      (nextPoint.y - lastPoint.y) * canvas.clientHeight,
-    )
-    if (distance < 1.5) return
-
-    points.push(nextPoint)
-    const context = event.currentTarget.getContext('2d')
+    const context = canvas.getContext('2d')
     if (!context) {
       setCanvasError(true)
       return
     }
-    drawStroke(context, { ...active.stroke, points: [lastPoint, nextPoint] }, canvas.clientWidth, canvas.clientHeight)
+    // Fast pencil movement is batched into one event; use every sample for smooth lines
+    const native = event.nativeEvent
+    const samples = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
+    const rect = canvas.getBoundingClientRect()
+    const sources = samples.length > 0 ? samples : [native]
+    const points = active.stroke.points
+
+    for (const sample of sources) {
+      const lastPoint = points[points.length - 1]
+      if (!lastPoint) return
+      const nextPoint: HandwritingPoint = {
+        x: Math.min(1, Math.max(0, (sample.clientX - rect.left) / rect.width)),
+        y: Math.min(1, Math.max(0, (sample.clientY - rect.top) / rect.height)),
+        ...(event.pointerType === 'pen' ? { pressure: Math.max(0.15, sample.pressure) } : {}),
+      }
+      const distance = Math.hypot(
+        (nextPoint.x - lastPoint.x) * rect.width,
+        (nextPoint.y - lastPoint.y) * rect.height,
+      )
+      if (distance < 1) continue
+      points.push(nextPoint)
+      drawStroke(context, { ...active.stroke, points: [lastPoint, nextPoint] }, canvas.clientWidth, canvas.clientHeight)
+    }
   }
 
   const finishStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -228,6 +277,11 @@ export function HandwritingCanvas({
     activeStrokeRef.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    // A cancelled finger stroke is usually the start of a pinch/scroll: discard it
+    if (event.type === 'pointercancel' && active.pointerType !== 'pen') {
+      redraw()
+      return
     }
     onChange([...strokes, active.stroke])
   }
@@ -245,6 +299,8 @@ export function HandwritingCanvas({
               : 'บันทึกลายมือ'}
             aria-hidden={!isActive}
             tabIndex={isActive ? 0 : -1}
+            onPointerOver={isActive ? handlePointerOver : undefined}
+            onPointerLeave={isActive ? handlePointerLeave : undefined}
             onPointerDown={isActive ? handlePointerDown : undefined}
             onPointerMove={isActive ? handlePointerMove : undefined}
             onPointerUp={isActive ? finishStroke : undefined}
@@ -434,8 +490,8 @@ export function HandwritingPad({ strokes, onChange, isActive, stylusOnly = false
       {isActive && (
         <p className="handwriting-pad__hint">
           {penOnly
-            ? 'เขียนด้วยปากกาเท่านั้น · ใช้นิ้วเลื่อนนอกพื้นที่เขียน'
-            : 'เขียนด้วยปากกาหรือนิ้วได้ · ปิดโหมดเขียนเพื่อกลับมาเลื่อนอ่าน'}
+            ? 'เขียนด้วยปากกา · ใช้นิ้วเลื่อนหน้าและถ่างสองนิ้วเพื่อซูมได้'
+            : 'เขียนด้วยปากกาหรือนิ้ว · ถ่างสองนิ้วเพื่อซูม'}
         </p>
       )}
     </div>
