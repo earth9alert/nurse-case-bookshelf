@@ -1,0 +1,46 @@
+# Free Supabase projects pause after ~7 days without activity (the app then shows "ซิงก์ไม่ได้").
+# A tiny read-only query every day keeps the project awake.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 2 * * *' # daily, 09:17 Thailand time
+  workflow_dispatch:
+
+permissions:
+  actions: write # re-enable the scheduled workflows (see last step)
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query Supabase (read-only)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets"
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' \
+              "$SUPABASE_URL/rest/v1/cases?select=id&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY") || status=000
+            echo "Attempt $attempt: HTTP $status"
+            [ "$status" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::Supabase did not answer. If the project is paused, restore it at https://supabase.com/dashboard"
+          exit 1
+
+      # GitHub turns off scheduled workflows in repos with no commits for 60 days.
+      # Re-enabling them through the API resets that timer.
+      - name: Keep scheduled workflows enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in supabase-keepalive.yml supabase-backup.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" || true
+          done

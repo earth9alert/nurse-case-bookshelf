@@ -1,0 +1,41 @@
+# Weekly encrypted backup of every case (images included).
+# Download it from the run's "Artifacts" section; it is kept for 90 days.
+# Restore: node scripts/decrypt-backup.mjs <file> → import the .json in the app (☰ → นำเข้าข้อมูล)
+name: Supabase weekly backup
+
+on:
+  schedule:
+    - cron: '30 20 * * 6' # Sundays, 03:30 Thailand time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download and encrypt backup
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+          OUT_DIR: backups
+        run: node scripts/backup-supabase.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nurse-cases-backup-${{ github.run_number }}
+          path: backups/*.enc
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0 # already gzipped + encrypted

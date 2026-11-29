@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// Weekly cloud backup (run by .github/workflows/supabase-backup.yml).
+//
+// Downloads every case from Supabase, embeds the Storage images so the file is
+// self-contained, then gzips and encrypts it. The repo is public, so the backup
+// is never written unencrypted. Read-only against Supabase.
+//
+// Env: SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_PASSWORD, OUT_DIR (default: backups)
+// Restore: node scripts/decrypt-backup.mjs <file.enc>  → import the .json in the app (☰ → นำเข้าข้อมูล)
+
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { encryptBackup } from './backup-crypto.mjs'
+
+const SHARED_USER_ID = '00000000-0000-0000-0000-000000000000'
+const PAGE_SIZE = 500
+
+const { SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_PASSWORD } = process.env
+const OUT_DIR = process.env.OUT_DIR || 'backups'
+
+function fail(message) {
+  console.error(`✗ ${message}`)
+  process.exit(1)
+}
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) fail('SUPABASE_URL and SUPABASE_ANON_KEY are required')
+if (!BACKUP_PASSWORD || BACKUP_PASSWORD.length < 12) {
+  fail('BACKUP_PASSWORD is required (12+ characters) — backups are never stored unencrypted')
+}
+
+const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+
+async function fetchAllRows() {
+  const rows = []
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const url = `${SUPABASE_URL}/rest/v1/cases?select=id,user_id,data,updated_at&order=id`
+    const res = await fetch(url, { headers: { ...headers, Range: `${from}-${from + PAGE_SIZE - 1}` } })
+    if (!res.ok) fail(`Download failed: HTTP ${res.status} ${await res.text()}`)
+    const page = await res.json()
+    rows.push(...page)
+    if (page.length < PAGE_SIZE) return rows
+  }
+}
+
+/** Replace Supabase Storage URLs with data: URLs so the backup survives losing the project */
+async function embedImages(value, cache, stats) {
+  if (typeof value === 'string') {
+    if (!value.includes('/storage/v1/object/public/')) return value
+    if (!cache.has(value)) {
+      cache.set(value, (async () => {
+        const res = await fetch(value)
+        if (!res.ok) {
+          stats.failed += 1
+          return value // keep the URL rather than lose the reference
+        }
+        const type = res.headers.get('content-type') || 'image/jpeg'
+        const bytes = Buffer.from(await res.arrayBuffer())
+        stats.embedded += 1
+        stats.bytes += bytes.length
+        return `data:${type};base64,${bytes.toString('base64')}`
+      })())
+    }
+    return cache.get(value)
+  }
+  if (Array.isArray(value)) return Promise.all(value.map((v) => embedImages(v, cache, stats)))
+  if (value && typeof value === 'object') {
+    const entries = await Promise.all(
+      Object.entries(value).map(async ([k, v]) => [k, await embedImages(v, cache, stats)]),
+    )
+    return Object.fromEntries(entries)
+  }
+  return value
+}
+
+const rows = await fetchAllRows()
+if (rows.length === 0) fail('Supabase returned 0 cases — refusing to write an empty backup')
+
+const stats = { embedded: 0, failed: 0, bytes: 0 }
+const imageCache = new Map()
+const sharedCases = []
+const otherRows = []
+for (const row of rows) {
+  const data = await embedImages(row.data, imageCache, stats)
+  if (row.user_id === SHARED_USER_ID) sharedCases.push(data)
+  else otherRows.push({ ...row, data })
+}
+
+const exportedAt = new Date().toISOString()
+// Same shape as the app's "สำรองแบบเต็ม" export, so the decrypted file imports directly
+const backup = {
+  version: 1,
+  exportedAt,
+  source: 'supabase-weekly-backup',
+  cases: sharedCases,
+  ...(otherRows.length > 0 ? { otherUserRows: otherRows } : {}),
+}
+
+const encrypted = encryptBackup(Buffer.from(JSON.stringify(backup)), BACKUP_PASSWORD)
+await mkdir(OUT_DIR, { recursive: true })
+const fileName = `nurse-cases-backup-${exportedAt.slice(0, 10)}.json.gz.enc`
+await writeFile(join(OUT_DIR, fileName), encrypted)
+
+console.log(`✓ ${sharedCases.length} cases (+${otherRows.length} rows of other users)`)
+console.log(`✓ ${stats.embedded} images embedded (${(stats.bytes / 1048576).toFixed(1)} MB), ${stats.failed} failed`)
+console.log(`✓ ${fileName} — ${(encrypted.length / 1048576).toFixed(1)} MB encrypted`)
+if (stats.failed > 0) console.log('::warning::Some images could not be downloaded; their URLs were kept')
