@@ -27,6 +27,7 @@ export function getSupabase(): SupabaseClient | null {
 export async function uploadCasesToSupabase(userId: string, cases: SurgicalCase[]): Promise<boolean> {
   const client = getSupabase()
   if (!client) return false
+  if (cases.length === 0) return true
 
   try {
     const { error } = await client
@@ -38,7 +39,7 @@ export async function uploadCasesToSupabase(userId: string, cases: SurgicalCase[
           data: c,
           updated_at: new Date().toISOString(),
         })),
-        { onConflict: 'id' }  // ← เปลี่ยนจาก 'id,user_id' เป็น 'id' อย่างเดียว
+        { onConflict: 'id' },
       )
 
     if (error) {
@@ -54,31 +55,52 @@ export async function uploadCasesToSupabase(userId: string, cases: SurgicalCase[
   }
 }
 
-// Download cases from Supabase
+// Download cases from Supabase.
+// Throws on network/permission errors so callers can tell "empty" apart from "failed".
 export async function downloadCasesFromSupabase(userId: string): Promise<SurgicalCase[]> {
   const client = getSupabase()
   if (!client) return []
 
+  const { data, error } = await client
+    .from('cases')
+    .select('data')
+    .eq('user_id', userId)
+
+  if (error) {
+    console.error('[Supabase] Download failed:', error)
+    throw new Error(error.message)
+  }
+
+  const cases = ((data ?? []) as { data: SurgicalCase | null }[])
+    .map((row) => row.data)
+    .filter((c): c is SurgicalCase => c !== null && typeof c === 'object')
+
+  console.log(`✓ Supabase: ${cases.length} cases downloaded`)
+  return cases
+}
+
+// Delete cases from Supabase by id
+export async function deleteCasesFromSupabase(userId: string, ids: string[]): Promise<boolean> {
+  const client = getSupabase()
+  if (!client || ids.length === 0) return true
+
   try {
-    const { data, error } = await client
+    const { error } = await client
       .from('cases')
-      .select('data')
+      .delete()
       .eq('user_id', userId)
+      .in('id', ids)
 
     if (error) {
-      console.error('[Supabase] Download failed:', error)
-      return []
+      console.error('[Supabase] Delete failed:', error)
+      return false
     }
 
-    const cases = (data || [])
-      .map((row: any) => row.data)
-      .filter((c): c is SurgicalCase => c !== null)
-
-    console.log(`✓ Supabase: ${cases.length} cases downloaded`)
-    return cases
+    console.log(`✓ Supabase: ${ids.length} cases deleted`)
+    return true
   } catch (err) {
-    console.error('[Supabase] Download error:', err)
-    return []
+    console.error('[Supabase] Delete error:', err)
+    return false
   }
 }
 

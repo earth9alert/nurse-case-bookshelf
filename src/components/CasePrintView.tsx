@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import html2pdf from 'html2pdf.js'
+import { sanitizeForDisplay } from '../utils/sanitizer'
 import { SECTIONS, type SurgicalCase } from '../types/case'
 
 interface CasePrintViewProps {
@@ -19,7 +19,7 @@ function formatDate(iso: string): string {
 function RichContent({ content }: { content: string }) {
   const isHtml = /<[a-z][\s\S]*>/i.test(content)
   if (isHtml) {
-    return <div className="print-rich" dangerouslySetInnerHTML={{ __html: content }} />
+    return <div className="print-rich" dangerouslySetInnerHTML={{ __html: sanitizeForDisplay(content) }} />
   }
   return (
     <div className="print-plain">
@@ -39,6 +39,8 @@ export function CasePrintView({ surgicalCase, onClose }: CasePrintViewProps) {
     setGenerating(true)
     try {
       const safeTitle = surgicalCase.title.replace(/[^a-zA-Z0-9\u0E00-\u0E7F _-]/g, '').trim() || 'surgical-case'
+      // Loaded on demand — html2pdf (+ jsPDF/html2canvas) is most of the bundle size
+      const { default: html2pdf } = await import('html2pdf.js')
       await html2pdf()
         .set({
           margin: [10, 10, 10, 10],

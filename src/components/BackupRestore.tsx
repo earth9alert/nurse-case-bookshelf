@@ -1,11 +1,16 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SurgicalCase } from '../types/case'
+import type { SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
   onImport: (cases: SurgicalCase[], merge?: boolean) => void
   onNavigate?: (view: 'lobby') => void
+  open: boolean
+  onClose: () => void
+  syncStatus: SyncStatus
+  onResetSample: () => void
 }
 
 type ImportState =
@@ -18,10 +23,30 @@ type ExportState =
   | { status: 'idle' }
   | { status: 'done'; fileName: string }
 
-export function BackupRestore({ cases, onImport, onNavigate }: BackupRestoreProps) {
+export function BackupRestore({
+  cases, onImport, onNavigate, open, onClose, syncStatus, onResetSample,
+}: BackupRestoreProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
   const [importState, setImportState] = useState<ImportState>({ status: 'idle' })
   const [exportState, setExportState] = useState<ExportState>({ status: 'idle' })
+  const cloudEnabled = syncStatus !== 'local'
+  const canClearCache = cloudEnabled && syncStatus === 'synced'
+  const imageCount = cases.reduce(
+    (sum, c) => sum + Object.values(c.images).reduce((s, arr) => s + (arr?.length ?? 0), 0),
+    0,
+  )
+
+  // Close on Escape and move focus into the sheet when it opens
+  useEffect(() => {
+    if (!open) return
+    sheetRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
   const handleExport = () => {
     const fileName = exportBackup(cases)
@@ -39,15 +64,18 @@ export function BackupRestore({ cases, onImport, onNavigate }: BackupRestoreProp
   }
 
   const handleClearLocalStorage = async () => {
-    if (!window.confirm('⚠️ ลบข้อมูลทั้งหมดใน localStorage (โทรศัพท์)?\n\nข้อมูลใน Supabase จะเหลือ\n\nแน่ใจหรือ?')) {
+    if (!canClearCache) return
+    if (!window.confirm('ล้างข้อมูลแคชในเครื่องนี้แล้วโหลดใหม่จาก cloud?\n\n(ข้อมูลบน cloud ยังอยู่ครบ)')) {
       return
     }
 
     try {
-      localStorage.clear()
-      sessionStorage.clear()
+      // Only the case cache — categories, theme and reading settings live only on this device
+      localStorage.removeItem('nurse-case-bookshelf-cases')
+      localStorage.removeItem('nurse-case-bookshelf-cases_minimal')
       console.log('[BackupRestore] ✓ Cleared all local storage')
-      alert('✓ ล้างข้อมูลสำเร็จ\n\nรีเฟรชแอปเพื่อโหลดใหม่จาก Supabase')
+      // Stop the unload handler from writing the cache straight back
+      sessionStorage.setItem('nurse-case-bookshelf-skip-flush', '1')
       window.location.reload()
     } catch (err) {
       console.error('[BackupRestore] Clear failed:', err)
@@ -99,50 +127,79 @@ export function BackupRestore({ cases, onImport, onNavigate }: BackupRestoreProp
 
   return (
     <>
-      <div className="backup-actions">
-        <button
-          type="button"
-          className="btn-backup"
-          onClick={handleExport}
-          title={`สำรองข้อมูลพร้อมรูปภาพ ${cases.length} เคส`}
-          aria-label="สำรองข้อมูลทั้งหมดเป็นไฟล์ JSON (พร้อมรูป)"
-        >
-          💾 สำรองแบบเต็ม
-        </button>
-        <button
-          type="button"
-          className="btn-backup"
-          onClick={handleExportReadable}
-          title={`Export แบบอ่านง่าย (ไม่มีรูป)`}
-          aria-label="Export JSON แบบอ่านง่าย ไม่มีรูปภาพ"
-        >
-          📄 Export อ่านง่าย
-        </button>
-        <button
-          type="button"
-          className="btn-restore"
-          onClick={() => fileInputRef.current?.click()}
-          aria-label="นำเข้าข้อมูลจากไฟล์ backup"
-        >
-          📂 นำเข้าข้อมูล
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={handleFileChange}
-        />
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={handleClearLocalStorage}
-          title="ลบข้อมูลทั้งหมดใน localStorage และโหลดใหม่จาก Supabase"
-          aria-label="ล้างแคชข้อมูล"
-        >
-          🧹 ล้างแคช
-        </button>
-      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={handleFileChange}
+      />
+
+      {open && (
+        <div className="sheet-overlay" onClick={onClose}>
+          <div
+            ref={sheetRef}
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="app-menu-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="sheet__header">
+              <h2 id="app-menu-title">ข้อมูลของฉัน</h2>
+              <button type="button" className="icon-btn" onClick={onClose} aria-label="ปิดเมนู">✕</button>
+            </header>
+
+            <div className="sheet__stats">
+              <div><strong>{cases.length}</strong><span>เคส</span></div>
+              <div><strong>{imageCount}</strong><span>รูปภาพ</span></div>
+              <div><strong>{cloudEnabled ? '☁️' : '📱'}</strong><span>{cloudEnabled ? 'ซิงก์ cloud' : 'เก็บในเครื่อง'}</span></div>
+            </div>
+
+            <h3 className="sheet__section">สำรองข้อมูล</h3>
+            <div className="sheet__list">
+              <button type="button" className="sheet__item" onClick={() => { handleExport(); onClose() }}>
+                <span className="sheet__item-icon" aria-hidden="true">💾</span>
+                <span><strong>สำรองแบบเต็ม</strong><small>ไฟล์ JSON พร้อมรูปภาพ — ใช้กู้คืนได้ครบ</small></span>
+              </button>
+              <button type="button" className="sheet__item" onClick={() => { handleExportReadable(); onClose() }}>
+                <span className="sheet__item-icon" aria-hidden="true">📄</span>
+                <span><strong>Export แบบอ่านง่าย</strong><small>ไฟล์ JSON ไม่มีรูป ขนาดเล็ก</small></span>
+              </button>
+              <button type="button" className="sheet__item" onClick={() => { fileInputRef.current?.click(); onClose() }}>
+                <span className="sheet__item-icon" aria-hidden="true">📂</span>
+                <span><strong>นำเข้าข้อมูล</strong><small>เลือกไฟล์ backup (.json) เพื่อผสมหรือแทนที่</small></span>
+              </button>
+            </div>
+
+            <h3 className="sheet__section">ขั้นสูง</h3>
+            <div className="sheet__list">
+              {cloudEnabled && (
+                <button
+                  type="button"
+                  className="sheet__item"
+                  onClick={handleClearLocalStorage}
+                  disabled={!canClearCache}
+                >
+                  <span className="sheet__item-icon" aria-hidden="true">🧹</span>
+                  <span>
+                    <strong>ล้างแคชในเครื่อง</strong>
+                    <small>{canClearCache ? 'โหลดข้อมูลใหม่จาก cloud' : 'รอให้ซิงก์เสร็จก่อน เพื่อไม่ให้ข้อมูลหาย'}</small>
+                  </span>
+                </button>
+              )}
+              <button type="button" className="sheet__item sheet__item--danger" onClick={onResetSample}>
+                <span className="sheet__item-icon" aria-hidden="true">↺</span>
+                <span><strong>รีเซ็ตเป็นเคสตัวอย่าง</strong><small>แทนที่เคสทั้งหมด — ควรสำรองก่อน</small></span>
+              </button>
+            </div>
+
+            <p className="sheet__hint">
+              ทางลัด: <kbd>/</kbd> ค้นหา · <kbd>D</kbd> โหมดมืด · <kbd>←</kbd><kbd>→</kbd> เปลี่ยนหัวข้อขณะอ่าน
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Export success toast */}
       {exportState.status === 'done' && (

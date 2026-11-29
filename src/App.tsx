@@ -1,266 +1,416 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { Bookshelf } from './components/Bookshelf'
-import { CaseEditor } from './components/CaseEditor'
 import { CaseReader } from './components/CaseReader'
-import { CasePrintView } from './components/CasePrintView'
 import { BackupRestore } from './components/BackupRestore'
 import { CategoryLobby } from './components/CategoryLobby'
-import { CategoryEditor } from './components/CategoryEditor'
 import { SearchBar } from './components/SearchBar'
 import { SearchContent } from './components/SearchContent'
 import { RecentCasesPanel } from './components/RecentCasesPanel'
-import { StorageStatusBadge } from './components/StorageStatusBadge'
+import { FavoriteCasesPanel } from './components/FavoriteCasesPanel'
+import { SyncBadge } from './components/SyncBadge'
+import { Toast, type ToastState } from './components/Toast'
 import { useCases } from './hooks/useCases'
 import { useCategories } from './hooks/useCategories'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useRecentCases } from './hooks/useRecentCases'
 import { checkBucketStatus } from './utils/imageStorage'
+import { isSupabaseEnabled } from './hooks/useSupabase'
 import type { Category, SurgicalCase } from './types/case'
-import { UNCATEGORIZED_ID } from './types/case'
+import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
+import './styles/polish.css'
+
+// Heavy, rarely-opened screens are split out of the initial bundle
+const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
+const CategoryEditor = lazy(() => import('./components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
+const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
 
 type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print'
+type SortMode = 'manual' | 'updated' | 'title'
+
+const SORT_KEY = 'nurse-bookshelf-room-sort'
+
+interface ConfirmState {
+  isOpen: boolean
+  title: string
+  message: string
+  confirmText?: string
+  onConfirm: () => void
+  variant?: 'danger' | 'warning' | 'info'
+}
+
+const CLOSED_CONFIRM: ConfirmState = { isOpen: false, title: '', message: '', onConfirm: () => {} }
+
+const normalize = (s: string) => s.toLowerCase().trim()
+
+function loadSort(): SortMode {
+  try {
+    const v = localStorage.getItem(SORT_KEY)
+    if (v === 'manual' || v === 'updated' || v === 'title') return v
+  } catch { /* ignore */ }
+  return 'manual'
+}
+
+function LoadingScreen() {
+  return (
+    <div className="screen-loading" role="status" aria-live="polite">
+      <span className="screen-loading__spinner" aria-hidden="true" />
+      กำลังเปิด…
+    </div>
+  )
+}
 
 function App() {
-  const { cases, resetToSample, upsertCase, deleteCase, importCases, duplicateCase, isInitialized } = useCases()
+  const {
+    cases, resetToSample, upsertCase, updateManyCases, deleteCase, importCases,
+    duplicateCase, toggleFavorite, isInitialized, syncStatus,
+  } = useCases()
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
-  const [selectedCase, setSelectedCase] = useState<SurgicalCase | null>(null)
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null)
   const [editingCase, setEditingCase] = useState<SurgicalCase | undefined>(undefined)
   const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined)
   const [printCase, setPrintCase] = useState<SurgicalCase | null>(null)
   const [lobbyQuery, setLobbyQuery] = useState('')
   const [roomQuery, setRoomQuery] = useState('')
-  const [confirmDialog, setConfirmDialog] = useState<{
-    isOpen: boolean
-    title: string
-    message: string
-    onConfirm: () => void
-    variant?: 'danger' | 'warning' | 'info'
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  })
+  const [sortMode, setSortMode] = useState<SortMode>(loadSort)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [toast, setToast] = useState<ToastState | null>(null)
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(CLOSED_CONFIRM)
+  const closeConfirm = useCallback(() => setConfirmDialog((prev) => ({ ...prev, isOpen: false })), [])
 
-  // Check Storage bucket status on app load
+  // Always read the live copy so edits made elsewhere (sync, migration) show up in the reader
+  const selectedCase = useMemo(
+    () => cases.find((c) => c.id === selectedCaseId) ?? null,
+    [cases, selectedCaseId],
+  )
+
   useEffect(() => {
+    try { localStorage.setItem(SORT_KEY, sortMode) } catch { /* ignore */ }
+  }, [sortMode])
+
+  // Check Storage bucket status on app load (cloud mode only)
+  useEffect(() => {
+    if (!isSupabaseEnabled()) return
     checkBucketStatus()
-      .then(status => {
-        if (!status.accessible) {
-          console.warn('[App] Storage bucket not accessible:', status.error)
-        }
+      .then((status) => {
+        if (!status.accessible) console.warn('[App] Storage bucket not accessible:', status.error)
       })
-      .catch(err => console.error('[App] Failed to check bucket status:', err))
+      .catch((err) => console.error('[App] Failed to check bucket status:', err))
   }, [])
+
+  // ── Navigation (integrated with browser history so the phone Back button works) ──
+
+  const viewRef = useRef(view)
+  useEffect(() => {
+    viewRef.current = view
+  }, [view])
+
+  const navigate = useCallback((next: View) => {
+    const depth = (window.history.state?.depth ?? 0) + 1
+    window.history.pushState({ view: next, depth }, '')
+    setView(next)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const goBack = useCallback(() => {
+    if ((window.history.state?.depth ?? 0) > 0) {
+      window.history.back() // popstate handler below applies the view
+    } else {
+      setView('lobby')
+    }
+  }, [])
+
+  useEffect(() => {
+    // The app always starts in the lobby; drop any state the browser kept across a reload
+    window.history.replaceState({ view: 'lobby', depth: 0 }, '')
+    const onPop = (e: PopStateEvent) => {
+      const next: View = e.state?.view ?? 'lobby'
+      setView(next)
+      if (next === 'lobby') {
+        setActiveCategoryId(null)
+        setRoomQuery('')
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // If a view lost its data (e.g. browser Forward after deleting), fall back gracefully
+  useEffect(() => {
+    if (view === 'read' && !selectedCase && isInitialized) setView(activeCategoryId ? 'room' : 'lobby')
+    if (view === 'room' && !activeCategoryId) setView('lobby')
+    if (view === 'print' && !printCase) setView('room')
+  }, [view, selectedCase, activeCategoryId, printCase, isInitialized])
 
   // Keyboard shortcuts
   useEffect(() => {
+    const isTyping = (el: Element | null) =>
+      el instanceof HTMLElement &&
+      (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+F / Cmd+F → focus search
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+      const current = viewRef.current
+      // Ctrl+F / Cmd+F or "/" → focus search (only where a search box exists)
+      const wantsSearch =
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') ||
+        (e.key === '/' && !isTyping(document.activeElement))
+      if (wantsSearch && (current === 'lobby' || current === 'room')) {
         e.preventDefault()
-        if (view === 'lobby') document.getElementById('lobby-search')?.focus()
-        if (view === 'room') document.getElementById('room-search')?.focus()
+        document.getElementById(current === 'lobby' ? 'lobby-search' : 'room-search')?.focus()
+        return
       }
-      // D → toggle dark mode
-      if (e.key === 'd' && !e.ctrlKey && !e.metaKey && document.activeElement?.tagName !== 'INPUT') {
+      // D → toggle dark mode (never while typing in a field, note or rich-text editor)
+      if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(document.activeElement)) {
         toggleDark()
+        return
       }
-      // Escape → go back to lobby/room
-      if (e.key === 'Escape') {
-        if (view === 'read') {
-          setView('room')
-          setSelectedCase(null)
-        } else if (view !== 'lobby') {
-          setView('lobby')
-          setActiveCategoryId(null)
-        }
+      // Escape → go back. The reader handles its own Escape; editors keep their form
+      // open so unsaved work isn't lost; open dialogs/menus close themselves.
+      if (e.key === 'Escape' && !confirmDialog.isOpen && !menuOpen && (current === 'room' || current === 'print')) {
+        goBack()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [view, toggleDark])
+  }, [toggleDark, confirmDialog.isOpen, menuOpen, goBack])
+
+  // ── Derived data ──
 
   const activeCategory = categories.find((c) => c.id === activeCategoryId) ?? null
-  const roomCases = cases.filter((c) => c.categoryId === activeCategoryId)
 
-  // filtered lists
-  const normalize = (s: string) => s.toLowerCase().trim()
-  const filteredRoomCases = roomQuery.trim()
-    ? roomCases.filter(
-        (c) =>
-          normalize(c.title).includes(normalize(roomQuery)) ||
-          normalize(c.subtitle).includes(normalize(roomQuery)),
-      )
-    : roomCases
+  const roomCases = useMemo(() => {
+    const inRoom = cases.filter((c) => c.categoryId === activeCategoryId)
+    const sorted = [...inRoom]
+    if (sortMode === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title, 'th'))
+    if (sortMode === 'updated') sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    // Favorites float to the top in every mode (stable sort keeps the rest in order)
+    sorted.sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)))
+    return sorted
+  }, [cases, activeCategoryId, sortMode])
+
+  const filteredRoomCases = useMemo(() => {
+    const q = normalize(roomQuery)
+    if (!q) return roomCases
+    return roomCases.filter((c) => normalize(c.title).includes(q) || normalize(c.subtitle).includes(q))
+  }, [roomCases, roomQuery])
+
+  const favoriteCases = useMemo(() => cases.filter((c) => c.isFavorite), [cases])
+
+  // ── Actions ──
+
+  const showToast = useCallback((t: Omit<ToastState, 'id'>) => {
+    setToast({ ...t, id: Date.now() })
+  }, [])
+
+  const enterRoom = (id: string) => {
+    setActiveCategoryId(id)
+    setRoomQuery('')
+    navigate('room')
+  }
 
   const openCase = (surgicalCase: SurgicalCase) => {
-    setSelectedCase(surgicalCase)
+    setSelectedCaseId(surgicalCase.id)
+    setActiveCategoryId(surgicalCase.categoryId)
     addRecent(surgicalCase)
-    setView('read')
+    navigate('read')
   }
 
   const openEditor = (surgicalCase?: SurgicalCase) => {
     setEditingCase(surgicalCase)
-    setView('edit')
+    navigate('edit')
+  }
+
+  const openPrint = (surgicalCase: SurgicalCase) => {
+    setPrintCase(surgicalCase)
+    navigate('print')
   }
 
   const handleSave = (surgicalCase: SurgicalCase) => {
+    const isNew = !editingCase
     upsertCase(surgicalCase)
     setActiveCategoryId(surgicalCase.categoryId)
-    setView('room')
     setEditingCase(undefined)
+    goBack()
+    showToast({ message: isNew ? `เพิ่มเคส "${surgicalCase.title}" แล้ว` : 'บันทึกการแก้ไขแล้ว', tone: 'success' })
+  }
+
+  const handleDeleteCase = (c: SurgicalCase) => {
+    deleteCase(c.id)
+    showToast({
+      message: `ลบเคส "${c.title}" แล้ว`,
+      actionLabel: 'เลิกทำ',
+      onAction: () => upsertCase(c),
+      duration: 7000,
+    })
   }
 
   const handleDeleteCategory = (id: string) => {
-    cases
-      .filter((c) => c.categoryId === id)
-      .forEach((c) => upsertCase({ ...c, categoryId: UNCATEGORIZED_ID }))
+    const affected = new Set(cases.filter((c) => c.categoryId === id).map((c) => c.id))
+    if (affected.size > 0) updateManyCases(affected, (c) => ({ ...c, categoryId: UNCATEGORIZED_ID }))
     deleteCategory(id)
   }
 
-  const goLobby = () => {
+  const handleDuplicate = (c: SurgicalCase) => {
+    duplicateCase(c.id)
+    showToast({ message: `คัดลอกเป็น "${c.title} (สำเนา)" แล้ว`, tone: 'success' })
+  }
+
+  const requestReset = () => {
+    setMenuOpen(false)
+    setConfirmDialog({
+      isOpen: true,
+      title: 'รีเซ็ตเป็นเคสตัวอย่าง',
+      message:
+        'เคสทั้งหมดในทุกห้อง (รวมถึงบน cloud) จะถูกแทนที่ด้วยเคสตัวอย่าง — แนะนำให้กด "สำรองแบบเต็ม" ก่อน',
+      confirmText: 'รีเซ็ต',
+      onConfirm: () => {
+        resetToSample()
+        closeConfirm()
+        goHome()
+      },
+      variant: 'danger',
+    })
+  }
+
+  function goHome() {
+    // Unwind every pushed entry so Back from the lobby leaves the app as expected
+    const depth: number = window.history.state?.depth ?? 0
     setView('lobby')
     setActiveCategoryId(null)
     setRoomQuery('')
+    if (depth > 0) window.history.go(-depth)
   }
+
+  const headerSubtitle = (() => {
+    switch (view) {
+      case 'lobby': return 'คู่มืออ่านก่อนเข้าเคส · พยาบาลห้องผ่าตัด'
+      case 'room': return `${roomCases.length} เคส · ห้องสมุดของน้องสมาย`
+      case 'read': return selectedCase?.subtitle ?? ''
+      case 'edit': return editingCase ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'
+      case 'editCategory': return editingCategory ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่'
+      case 'print': return 'บันทึก PDF / พิมพ์'
+    }
+  })()
 
   return (
     <ErrorBoundary>
     <div className="app">
-      <header className="app-header">
+      <a className="skip-link" href="#main">ข้ามไปเนื้อหา</a>
+      <header className={`app-header ${view !== 'lobby' ? 'app-header--sub' : ''}`}>
         <div className="app-header__brand">
           {view !== 'lobby' && (
-            <button type="button" className="btn-back-lobby" onClick={goLobby} aria-label="กลับหน้าหลัก">
+            <button type="button" className="btn-back-lobby" onClick={goBack} aria-label="ย้อนกลับ" title="ย้อนกลับ">
               ←
             </button>
           )}
-          <span className="app-header__icon" aria-hidden="true">📚</span>
-          <div>
-            <h1>ห้องสมุดของน้องสมาย</h1>
-            <p>
-              {view === 'lobby' && 'คู่มืออ่านก่อนเข้าเคส · พยาบาลห้องผ่าตัด'}
-              {view === 'room' && activeCategory && `${activeCategory.icon} ${activeCategory.name}`}
-              {view === 'read' && selectedCase?.subtitle}
-              {view === 'edit' && (editingCase ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่')}
-              {view === 'editCategory' && (editingCategory ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่')}
-            </p>
+          <button type="button" className="app-header__home" onClick={goHome} aria-label="หน้าหลัก">
+            <span className="app-header__icon" aria-hidden="true">📚</span>
+          </button>
+          <div className="app-header__titles">
+            <h1>
+              {view === 'room' && activeCategory
+                ? `${activeCategory.icon} ${activeCategory.name}`
+                : 'ห้องสมุดของน้องสมาย'}
+            </h1>
+            <p>{headerSubtitle}</p>
           </div>
         </div>
 
+        <div className="app-header__tools">
+          <SyncBadge status={syncStatus} />
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleDark}
+            aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}
+            title={dark ? 'โหมดสว่าง (D)' : 'โหมดมืด (D)'}
+          >
+            {dark ? '☀️' : '🌙'}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setMenuOpen(true)}
+            aria-label="เมนูข้อมูลและการสำรอง"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            title="สำรอง / นำเข้าข้อมูล"
+          >
+            ☰
+          </button>
+        </div>
+
         {(view === 'lobby' || view === 'room') && (
-          <div className="app-header__actions">
-            {view === 'lobby' && (
-              <SearchBar
-                query={lobbyQuery}
-                onChange={setLobbyQuery}
-                placeholder="ค้นหาเคสทุกห้อง..."
-                id="lobby-search"
-              />
+          <div className="app-header__search">
+            {view === 'lobby' ? (
+              <SearchBar query={lobbyQuery} onChange={setLobbyQuery} placeholder="ค้นหาเคส อุปกรณ์ ขั้นตอน… ทุกห้อง" id="lobby-search" />
+            ) : (
+              <SearchBar query={roomQuery} onChange={setRoomQuery} placeholder="ค้นหาในห้องนี้…" id="room-search" />
             )}
             {view === 'room' && (
-              <SearchBar
-                query={roomQuery}
-                onChange={setRoomQuery}
-                placeholder="ค้นหาในห้องนี้..."
-                id="room-search"
-              />
-            )}
-            <button
-              type="button"
-              className="btn-theme-toggle"
-              onClick={toggleDark}
-              aria-label={dark ? 'เปลี่ยนเป็น Light mode' : 'เปลี่ยนเป็น Dark mode'}
-              title={dark ? 'Light mode' : 'Dark mode'}
-            >
-              {dark ? '☀️' : '🌙'}
-            </button>
-            <StorageStatusBadge isInitialized={isInitialized} />
-            <BackupRestore 
-              cases={cases} 
-              onImport={importCases}
-              onNavigate={(v) => {
-                if (v === 'lobby') {
-                  setView('lobby')
-                  setActiveCategoryId(null)
-                  setRoomQuery('')
-                }
-              }}
-            />
-            {view === 'room' && (
-              <>
-                <button type="button" className="btn-secondary" onClick={() => openEditor()}>
-                  + เพิ่มเคส
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => {
-                    setConfirmDialog({
-                      isOpen: true,
-                      title: 'รีเซ็ตข้อมูล',
-                      message: 'รีเซ็ตข้อมูลเป็นตัวอย่างเริ่มต้น? ข้อมูลเดิมจะถูกแทนที่',
-                      onConfirm: () => {
-                        resetToSample()
-                        setConfirmDialog(prev => ({ ...prev, isOpen: false }))
-                      },
-                      variant: 'warning',
-                    })
-                  }}
-                >
-                  รีเซ็ตตัวอย่าง
-                </button>
-              </>
+              <button type="button" className="btn-add-case" onClick={() => openEditor()}>
+                <span aria-hidden="true">＋</span> เพิ่มเคส
+              </button>
             )}
           </div>
         )}
       </header>
 
+      <BackupRestore
+        cases={cases}
+        onImport={importCases}
+        onNavigate={(v) => { if (v === 'lobby') goHome() }}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        syncStatus={syncStatus}
+        onResetSample={requestReset}
+      />
+
       {/* ── Lobby ── */}
       {view === 'lobby' && (
-        <main className="app-main">
-          {/* Global content search */}
-          <SearchContent
-            query={lobbyQuery}
-            cases={cases}
-            categories={categories}
-            onSelectCase={(c) => {
-              setActiveCategoryId(c.categoryId)
-              openCase(c)
-            }}
-          />
-
-          {!lobbyQuery.trim() && (
+        <main className="app-main" id="main">
+          {!isInitialized && cases.length === 0 ? (
+            <div className="skeleton-grid" aria-label="กำลังโหลดข้อมูล">
+              {Array.from({ length: 6 }, (_, i) => <span key={i} className="skeleton-card" />)}
+            </div>
+          ) : (
             <>
-              {/* Recent cases */}
-              <RecentCasesPanel
-                recentCases={recentCases}
-                allCases={cases}
-                onSelectCase={(c) => {
-                  setActiveCategoryId(c.categoryId)
-                  openCase(c)
-                }}
-                onClearRecent={clearRecent}
+              <SearchContent
+                query={lobbyQuery}
+                cases={cases}
+                categories={categories}
+                onSelectCase={openCase}
               />
 
-              {/* Category lobby */}
-              <CategoryLobby
-                categories={categories}
-                cases={cases}
-                onEnterRoom={(id) => { setActiveCategoryId(id); setView('room') }}
-                onAddCategory={() => { setEditingCategory(undefined); setView('editCategory') }}
-                onEditCategory={(cat) => { setEditingCategory(cat); setView('editCategory') }}
-                onDeleteCategory={handleDeleteCategory}
-                onReorder={reorderCategories}
-              />
+              {!lobbyQuery.trim() && (
+                <>
+                  <FavoriteCasesPanel cases={favoriteCases} categories={categories} onSelectCase={openCase} />
+
+                  <RecentCasesPanel
+                    recentCases={recentCases}
+                    allCases={cases}
+                    onSelectCase={openCase}
+                    onClearRecent={clearRecent}
+                  />
+
+                  <CategoryLobby
+                    categories={categories}
+                    cases={cases}
+                    onEnterRoom={enterRoom}
+                    onAddCategory={() => { setEditingCategory(undefined); navigate('editCategory') }}
+                    onEditCategory={(cat) => { setEditingCategory(cat); navigate('editCategory') }}
+                    onDeleteCategory={handleDeleteCategory}
+                    onReorder={reorderCategories}
+                  />
+                </>
+              )}
             </>
           )}
         </main>
@@ -268,26 +418,41 @@ function App() {
 
       {/* ── Room (bookshelf) ── */}
       {view === 'room' && activeCategoryId && (
-        <main className="app-main">
-          {!roomQuery.trim() && (
+        <main className="app-main" id="main">
+          {!roomQuery.trim() && roomCases.length > 0 && (
             <>
-              <p className="shelf-hint">เลือกหนังสือเพื่ออ่านก่อนเข้าเคส — ครบ 8 หัวข้อ</p>
+              <p className="shelf-hint">เลือกหนังสือเพื่ออ่านก่อนเข้าเคส — ครบ {SECTIONS.length} หัวข้อ</p>
               <Bookshelf cases={roomCases} onSelectCase={openCase} />
             </>
           )}
 
           <section className="case-list">
-            <h2>
-              {roomQuery.trim()
-                ? filteredRoomCases.length > 0
-                  ? `พบ ${filteredRoomCases.length} เคส`
-                  : `ไม่พบเคสที่ตรงกับ "${roomQuery}"`
-                : 'รายการเคสในห้องนี้'}
-            </h2>
+            <div className="case-list__head">
+              <h2>
+                {roomQuery.trim()
+                  ? filteredRoomCases.length > 0
+                    ? `พบ ${filteredRoomCases.length} เคส`
+                    : `ไม่พบเคสที่ตรงกับ "${roomQuery}"`
+                  : 'รายการเคสในห้องนี้'}
+              </h2>
+              {roomCases.length > 1 && (
+                <label className="case-list__sort">
+                  <span className="visually-hidden">เรียงลำดับ</span>
+                  <select value={sortMode} onChange={(e) => setSortMode(e.target.value as SortMode)}>
+                    <option value="manual">เรียงตามที่เพิ่ม</option>
+                    <option value="updated">อัปเดตล่าสุด</option>
+                    <option value="title">ชื่อ ก–ฮ / A–Z</option>
+                  </select>
+                </label>
+              )}
+            </div>
             {roomCases.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', padding: '0.5rem 0' }}>
-                ยังไม่มีเคส — กด <strong>+ เพิ่มเคส</strong> เพื่อเริ่มต้น
-              </p>
+              <div className="empty-state">
+                <span className="empty-state__icon" aria-hidden="true">📖</span>
+                <strong>ห้องนี้ยังไม่มีเคส</strong>
+                <p>เพิ่มเคสแรกเพื่อเริ่มเตรียมตัวก่อนเข้าผ่าตัด</p>
+                <button type="button" className="btn-primary" onClick={() => openEditor()}>＋ เพิ่มเคสแรก</button>
+              </div>
             ) : (
               <ul>
                 {filteredRoomCases.map((c) => (
@@ -295,48 +460,38 @@ function App() {
                     <button type="button" className="case-list__item" onClick={() => openCase(c)}>
                       <span className="case-list__dot" style={{ background: c.color }} />
                       <span>
-                        <strong>{c.title}</strong>
+                        <strong>{c.isFavorite && <span className="case-list__star" aria-label="เคสโปรด">★ </span>}{c.title}</strong>
                         <small>{c.subtitle}</small>
                       </span>
                     </button>
                     <div className="case-list__actions">
-                      <button type="button" onClick={() => openEditor(c)} aria-label={`แก้ไขเคส ${c.title}`}>
-                        แก้ไข
-                      </button>
                       <button
                         type="button"
-                        onClick={() => duplicateCase(c.id)}
-                        aria-label={`คัดลอกเคส ${c.title}`}
-                        title="คัดลอก"
+                        className={c.isFavorite ? 'is-favorite' : undefined}
+                        onClick={() => toggleFavorite(c.id)}
+                        aria-pressed={Boolean(c.isFavorite)}
+                        aria-label={c.isFavorite ? `เอา ${c.title} ออกจากเคสโปรด` : `เพิ่ม ${c.title} เป็นเคสโปรด`}
+                        title={c.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
                       >
+                        {c.isFavorite ? '★' : '☆'}
+                      </button>
+                      <button type="button" onClick={() => openEditor(c)} aria-label={`แก้ไขเคส ${c.title}`} title="แก้ไข">
+                        ✏️
+                      </button>
+                      <button type="button" onClick={() => handleDuplicate(c)} aria-label={`คัดลอกเคส ${c.title}`} title="คัดลอก">
                         📋
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => { setPrintCase(c); setView('print') }}
-                        aria-label={`ส่งออก PDF เคส ${c.title}`}
-                        title="บันทึก PDF / แชร์"
-                      >
+                      <button type="button" onClick={() => openPrint(c)} aria-label={`ส่งออก PDF เคส ${c.title}`} title="บันทึก PDF / พิมพ์">
                         📤
                       </button>
                       <button
                         type="button"
                         className="danger"
                         aria-label={`ลบเคส ${c.title}`}
-                        onClick={() => {
-                          setConfirmDialog({
-                            isOpen: true,
-                            title: 'ลบเคส',
-                            message: `ลบเคส "${c.title}"? การกระทำนี้ไม่สามารถยกเลิกได้`,
-                            onConfirm: () => {
-                              deleteCase(c.id)
-                              setConfirmDialog(prev => ({ ...prev, isOpen: false }))
-                            },
-                            variant: 'danger',
-                          })
-                        }}
+                        title="ลบ"
+                        onClick={() => handleDeleteCase(c)}
                       >
-                        ลบ
+                        🗑️
                       </button>
                     </div>
                   </li>
@@ -347,7 +502,7 @@ function App() {
 
           {!roomQuery.trim() && (
             <section className="sections-guide">
-              <h2>โครงสร้างในแต่ละเคส (8 หัวข้อ)</h2>
+              <h2>โครงสร้างในแต่ละเคส ({SECTIONS.length} หัวข้อ)</h2>
               <div className="sections-guide__grid">
                 {[
                   ['1', 'Dx', 'การวินิจฉัย'],
@@ -374,64 +529,61 @@ function App() {
       {/* ── Case Reader ── */}
       {view === 'read' && selectedCase && (
         <CaseReader
+          key={selectedCase.id}
           surgicalCase={selectedCase}
-          onUpdate={(updatedCase) => {
-            upsertCase(updatedCase)
-            setSelectedCase(updatedCase)
-          }}
-          onClose={() => {
-            setView('room')
-            setSelectedCase(null)
-          }}
+          onUpdate={upsertCase}
+          onToggleFavorite={() => toggleFavorite(selectedCase.id)}
+          onEdit={() => openEditor(selectedCase)}
+          onPrint={() => openPrint(selectedCase)}
+          onClose={goBack}
         />
       )}
 
-      {/* ── Case Editor ── */}
-      {view === 'edit' && (
-        <CaseEditor
-          initial={editingCase}
-          categories={categories}
-          defaultCategoryId={activeCategoryId ?? UNCATEGORIZED_ID}
-          onSave={handleSave}
-          onCancel={() => setView('room')}
-        />
-      )}
+      <Suspense fallback={<LoadingScreen />}>
+        {/* ── Case Editor ── */}
+        {view === 'edit' && (
+          <CaseEditor
+            initial={editingCase}
+            categories={categories}
+            defaultCategoryId={activeCategoryId ?? UNCATEGORIZED_ID}
+            onSave={handleSave}
+            onCancel={() => { setEditingCase(undefined); goBack() }}
+          />
+        )}
 
-      {/* ── Category Editor ── */}
-      {view === 'editCategory' && (
-        <CategoryEditor
-          initial={editingCategory}
-          onSave={(cat) => {
-            upsertCategory(cat)
-            setView('lobby')
-            setEditingCategory(undefined)
-          }}
-          onCancel={() => {
-            setView('lobby')
-            setEditingCategory(undefined)
-          }}
-        />
-      )}
-      {/* ── Print / PDF View ── */}
-      {view === 'print' && printCase && (
-        <CasePrintView
-          surgicalCase={printCase}
-          onClose={() => {
-            setView('room')
-            setPrintCase(null)
-          }}
-        />
-      )}
+        {/* ── Category Editor ── */}
+        {view === 'editCategory' && (
+          <CategoryEditor
+            initial={editingCategory}
+            onSave={(cat) => {
+              upsertCategory(cat)
+              setEditingCategory(undefined)
+              goBack()
+            }}
+            onCancel={() => {
+              setEditingCategory(undefined)
+              goBack()
+            }}
+          />
+        )}
 
-      {/* Confirm Dialog */}
+        {/* ── Print / PDF View ── */}
+        {view === 'print' && printCase && (
+          <CasePrintView surgicalCase={printCase} onClose={goBack} />
+        )}
+      </Suspense>
+
       <ConfirmDialog
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
         message={confirmDialog.message}
+        confirmText={confirmDialog.confirmText}
         onConfirm={confirmDialog.onConfirm}
-        onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
+        onCancel={closeConfirm}
         variant={confirmDialog.variant}
       />
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
     </ErrorBoundary>
   )

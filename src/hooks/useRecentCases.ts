@@ -11,15 +11,17 @@ export interface RecentCase {
 }
 
 export function useRecentCases() {
-  const [recentCases, setRecentCases] = useState<RecentCase[]>([])
-
-  // Load from localStorage on mount
-  useEffect(() => {
+  // Load synchronously so the save effect below never overwrites storage with []
+  const [recentCases, setRecentCases] = useState<RecentCase[]>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY)
-      if (stored) setRecentCases(JSON.parse(stored))
-    } catch { /* ignore */ }
-  }, [])
+      const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+      return Array.isArray(parsed)
+        ? parsed.filter((r): r is RecentCase => typeof r?.id === 'string' && typeof r?.openedAt === 'string')
+        : []
+    } catch {
+      return []
+    }
+  })
 
   // Save to localStorage whenever updated
   useEffect(() => {

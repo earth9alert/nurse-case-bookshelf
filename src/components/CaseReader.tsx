@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { sanitizeForDisplay } from '../utils/sanitizer'
 import { AnatomyGallery } from './AnatomyGallery'
 import { HandwritingPad } from './HandwritingPad'
@@ -10,11 +10,40 @@ const READING_FONT_SIZES = [16, 18, 20, 22, 24, 26, 28]
 
 type ReadingSettings = typeof DEFAULT_READING_SETTINGS
 
+const READ_PROGRESS_KEY = 'nurse-bookshelf-read-progress'
+
 interface CaseReaderProps {
   surgicalCase: SurgicalCase
   onUpdate: (surgicalCase: SurgicalCase) => void
   onClose: () => void
+  onToggleFavorite?: () => void
+  onEdit?: () => void
+  onPrint?: () => void
 }
+
+function loadReadProgress(caseId: string): Set<SectionKey> {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(READ_PROGRESS_KEY) ?? '{}')
+    const keys = (all as Record<string, unknown>)?.[caseId]
+    if (Array.isArray(keys)) {
+      const valid = new Set(SECTIONS.map((s) => s.key))
+      return new Set(keys.filter((k): k is SectionKey => valid.has(k)))
+    }
+  } catch { /* ignore */ }
+  return new Set()
+}
+
+function saveReadProgress(caseId: string, keys: Set<SectionKey>) {
+  try {
+    const all = JSON.parse(localStorage.getItem(READ_PROGRESS_KEY) ?? '{}') as Record<string, string[]>
+    all[caseId] = [...keys]
+    localStorage.setItem(READ_PROGRESS_KEY, JSON.stringify(all))
+  } catch { /* ignore */ }
+}
+
+const isTypingTarget = (el: Element | null) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
 function getInitialReadingSettings(): ReadingSettings {
   try {
@@ -140,6 +169,9 @@ function TextBlock({ content }: { content: string }) {
       />
     )
   }
+  if (!content.trim()) {
+    return <p className="text-block__empty">ยังไม่มีข้อมูลในหัวข้อนี้ — กด ✏️ แก้ไข เพื่อเพิ่ม</p>
+  }
   const bulletMarkers = content.match(/\*\s+/g)?.length ?? 0
   const bulletItems = content.split(/\*\s+/).map((item) => item.trim()).filter(Boolean)
   if (bulletMarkers >= 2 && bulletItems.length > 1) {
@@ -162,11 +194,35 @@ function TextBlock({ content }: { content: string }) {
       </ul>
     )
   }
+  // Group consecutive "- item" / "\u2022 item" lines into real bullet lists and
+  // "1. item" lines into numbered lists so plain-text cases read like the rich ones.
+  type Block = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[]; start: number }
+  const blocks: Block[] = []
+  for (const line of content.split('\n')) {
+    const bullet = line.match(/^\s*[-\u2022\u00B7]\s+(.*)$/)
+    const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
+    const last = blocks[blocks.length - 1]
+    if (bullet) {
+      if (last?.kind === 'ul') last.items.push(bullet[1])
+      else blocks.push({ kind: 'ul', items: [bullet[1]], start: 1 })
+    } else if (numbered) {
+      if (last?.kind === 'ol') last.items.push(numbered[2])
+      else blocks.push({ kind: 'ol', items: [numbered[2]], start: Number(numbered[1]) })
+    } else if (line.trim()) {
+      blocks.push({ kind: 'p', text: line })
+    }
+  }
   return (
     <div className="text-block">
-      {content.split('\n').map((line, i) => (
-        <p key={i}>{line || '\u00A0'}</p>
-      ))}
+      {blocks.map((b, i) =>
+        b.kind === 'p' ? (
+          <p key={i}>{b.text}</p>
+        ) : b.kind === 'ul' ? (
+          <ul key={i} className="text-block__bullets">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>
+        ) : (
+          <ol key={i} className="text-block__steps" start={b.start}>{b.items.map((t, j) => <li key={j}>{t}</li>)}</ol>
+        ),
+      )}
     </div>
   )
 }
@@ -186,14 +242,18 @@ function EquipmentList({ title, items, icon }: { title: string; items: string[];
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint }: CaseReaderProps) {
   const [activeSection, setActiveSection] = useState<SectionKey>('dx')
-  const [readSections, setReadSections] = useState<Set<SectionKey>>(new Set())
+  const [readSections, setReadSections] = useState<Set<SectionKey>>(() => loadReadProgress(surgicalCase.id))
   const [readingSettings, setReadingSettings] = useState<ReadingSettings>(getInitialReadingSettings)
   const [isWritingOpen, setIsWritingOpen] = useState(false)
   const [isNotesOpen, setIsNotesOpen] = useState(false)
+  const [isDisplayOpen, setIsDisplayOpen] = useState(false)
   const [noteMode, setNoteMode] = useState<'type' | 'write'>('type')
   const [noteScope, setNoteScope] = useState<'section' | 'general'>('section')
+  const contentRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     try {
@@ -203,18 +263,65 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
     }
   }, [readingSettings])
 
+  useEffect(() => {
+    saveReadProgress(surgicalCase.id, readSections)
+  }, [surgicalCase.id, readSections])
+
   const markRead = useCallback((key: SectionKey) => {
-    setReadSections((prev) => new Set(prev).add(key))
+    setReadSections((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
   }, [])
 
   const goToSection = useCallback(
     (key: SectionKey) => {
+      if (key === activeSection) return
       markRead(activeSection)
       setActiveSection(key)
       setNoteScope('section')
     },
     [activeSection, markRead],
   )
+
+  const sectionIndex = SECTIONS.findIndex((s) => s.key === activeSection)
+  const prevSection = SECTIONS[sectionIndex - 1]
+  const nextSection = SECTIONS[sectionIndex + 1]
+
+  // New section → start at the top and keep its tab visible in the nav strip
+  useEffect(() => {
+    contentRef.current?.closest('.case-reader-overlay')?.scrollTo({ top: 0 })
+    contentRef.current?.scrollTo?.({ top: 0 })
+    navRef.current
+      ?.querySelector<HTMLElement>('.section-nav__btn.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+  }, [activeSection])
+
+  // ← / → switch sections (desktop & iPad keyboards)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(document.activeElement)) return
+      if (e.key === 'ArrowRight' && nextSection) goToSection(nextSection.key)
+      if (e.key === 'ArrowLeft' && prevSection) goToSection(prevSection.key)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [goToSection, nextSection, prevSection])
+
+  // Horizontal swipe switches sections on phones (disabled while drawing)
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (isWritingOpen || e.touches.length !== 1) return
+    // Ignore gestures inside the image viewer, notebooks and horizontally scrolling areas
+    if ((e.target as Element).closest('.anatomy-lightbox, .case-personal-notes, .anatomy-gallery__grid, table')) return
+    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start || isWritingOpen) return
+    const dx = e.changedTouches[0].clientX - start.x
+    const dy = e.changedTouches[0].clientY - start.y
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return
+    if (dx < 0 && nextSection) goToSection(nextSection.key)
+    if (dx > 0 && prevSection) goToSection(prevSection.key)
+  }
 
   const handleClose = useCallback(() => {
     markRead(activeSection)
@@ -281,27 +388,46 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
     <div className="case-reader-overlay" role="dialog" aria-modal="true" aria-labelledby="reader-title">
       <div className="case-reader">
         <header className="case-reader__header">
-          <button type="button" className="btn-back" onClick={handleClose}>
-            ← กลับชั้นวาง
+          <button type="button" className="btn-back" onClick={handleClose} aria-label="กลับชั้นวาง">
+            ← <span className="btn-back__label">กลับ</span>
           </button>
           <div className="case-reader__title-block">
             <h1 id="reader-title">{surgicalCase.title}</h1>
-            <p>{surgicalCase.subtitle}</p>
+            {surgicalCase.subtitle && <p>{surgicalCase.subtitle}</p>}
             <span className="case-reader__meta">
               อัปเดตล่าสุด: {formatUpdatedAt(surgicalCase.updatedAt)}
               {totalImages > 0 && ` · 🖼 ${totalImages} รูป`}
             </span>
           </div>
           <div className="case-reader__header-end">
-            <button
-              type="button"
-              className="btn-print"
-              onClick={() => window.print()}
-              aria-label="พิมพ์เคสนี้"
-              title="พิมพ์ / บันทึก PDF"
-            >
-              🖨️
-            </button>
+            <div className="case-reader__tools">
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  className={`reader-tool ${surgicalCase.isFavorite ? 'is-favorite' : ''}`}
+                  onClick={onToggleFavorite}
+                  aria-pressed={Boolean(surgicalCase.isFavorite)}
+                  aria-label={surgicalCase.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
+                  title={surgicalCase.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
+                >
+                  {surgicalCase.isFavorite ? '★' : '☆'}
+                </button>
+              )}
+              {onEdit && (
+                <button type="button" className="reader-tool" onClick={onEdit} aria-label="แก้ไขเคสนี้" title="แก้ไข">
+                  ✏️
+                </button>
+              )}
+              <button
+                type="button"
+                className="reader-tool"
+                onClick={onPrint ?? (() => window.print())}
+                aria-label="บันทึก PDF หรือพิมพ์เคสนี้"
+                title="บันทึก PDF / พิมพ์"
+              >
+                🖨️
+              </button>
+            </div>
             <div
               className="read-progress"
               role="progressbar"
@@ -320,7 +446,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
           </div>
         </header>
 
-        <nav className="section-nav" aria-label="หัวข้อในเคส">
+        <nav className="section-nav" aria-label="หัวข้อในเคส" ref={navRef}>
           {SECTIONS.map((section, idx) => {
             const hasImages = (surgicalCase.images[section.key]?.length ?? 0) > 0
             const hasHandwriting = (surgicalCase.annotations?.[section.key]?.length ?? 0) > 0
@@ -332,6 +458,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
                 type="button"
                 className={`section-nav__btn ${activeSection === section.key ? 'active' : ''} ${readSections.has(section.key) ? 'read' : ''}`}
                 onClick={() => goToSection(section.key)}
+                aria-current={activeSection === section.key ? 'step' : undefined}
+                title={section.label}
               >
                 <span className="section-nav__num">
                   {readSections.has(section.key) ? '✓' : idx + 1}
@@ -352,9 +480,35 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
           })}
         </nav>
 
-        <main className="case-reader__content">
+        <main
+          className="case-reader__content"
+          ref={contentRef}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
           <div className="reading-controls" role="group" aria-label="ปรับแต่งการอ่าน">
-            <span className="reading-controls__label">ปรับการอ่าน</span>
+            <span className="reading-controls__label">
+              หัวข้อ {sectionIndex + 1}/{totalSections}
+            </span>
+            <button
+              type="button"
+              className={`reading-controls__toggle ${isDisplayOpen ? 'is-active' : ''}`}
+              aria-expanded={isDisplayOpen}
+              onClick={() => setIsDisplayOpen((open) => !open)}
+              title="ขนาดตัวอักษรและระยะบรรทัด"
+            >
+              <span aria-hidden="true">Aa</span> <span className="reading-controls__toggle-text">การแสดงผล</span>
+            </button>
+            <button
+              type="button"
+              className="reading-controls__notes"
+              aria-expanded={isNotesOpen}
+              onClick={() => setIsNotesOpen((open) => !open)}
+            >
+              {isNotesOpen ? '✕ ปิดสมุดจด' : '📝 สมุดจด'}
+            </button>
+            {isDisplayOpen && (
+            <div className="reading-controls__panel">
             <div className="reading-controls__size">
               <button
                 type="button"
@@ -405,14 +559,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
             >
               คืนค่า
             </button>
-            <button
-              type="button"
-              className="reading-controls__notes"
-              aria-expanded={isNotesOpen}
-              onClick={() => setIsNotesOpen((open) => !open)}
-            >
-              {isNotesOpen ? '✕ ปิดสมุดจด' : '📝 สมุดจด'}
-            </button>
+            </div>
+            )}
           </div>
           {isNotesOpen && (
             <section className="case-personal-notes" aria-labelledby="personal-notes-title">
@@ -489,7 +637,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
               )}
             </section>
           )}
-          <h2>{SECTIONS.find((s) => s.key === activeSection)?.label}</h2>
+          <h2 key={`title-${activeSection}`} className="case-reader__section-title">{SECTIONS[sectionIndex]?.label}</h2>
           <section className="case-handwriting" aria-label="บันทึกลายมือประจำหัวข้อ">
             <button
               type="button"
@@ -504,7 +652,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
             </button>
           </section>
           <div
-            className="case-reader__text case-reader__text--annotated"
+            key={`body-${activeSection}`}
+            className="case-reader__text case-reader__text--annotated section-enter"
             style={{ fontSize: `${readingSettings.fontSize}px`, lineHeight: readingSettings.lineHeight }}
           >
             <HandwritingPad
@@ -524,22 +673,34 @@ export function CaseReader({ surgicalCase, onUpdate, onClose }: CaseReaderProps)
         <footer className="case-reader__footer">
           <button
             type="button"
+            className="btn-prev"
+            onClick={() => prevSection && goToSection(prevSection.key)}
+            disabled={!prevSection}
+            aria-label={prevSection ? `ก่อนหน้า: ${prevSection.label}` : 'ไม่มีหัวข้อก่อนหน้า'}
+          >
+            ←
+          </button>
+          <button
+            type="button"
             className="btn-mark-read"
             onClick={() => markRead(activeSection)}
             disabled={readSections.has(activeSection)}
           >
-            {readSections.has(activeSection) ? 'อ่านแล้ว ✓' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
+            {readSections.has(activeSection) ? 'อ่านแล้ว ✓' : 'อ่านแล้ว'}
           </button>
-          {(() => {
-            const idx = SECTIONS.findIndex((s) => s.key === activeSection)
-            const next = SECTIONS[idx + 1]
-            if (!next) return null
-            return (
-              <button type="button" className="btn-next" onClick={() => goToSection(next.key)}>
-                ถัดไป: {next.label} →
-              </button>
-            )
-          })()}
+          {nextSection ? (
+            <button type="button" className="btn-next" onClick={() => goToSection(nextSection.key)}>
+              <span className="btn-next__label">ถัดไป: {nextSection.shortLabel}</span> →
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-next btn-next--finish"
+              onClick={() => { markRead(activeSection); handleClose() }}
+            >
+              {allRead ? '✓ พร้อมเข้าเคส' : 'จบแล้ว'} — ปิด
+            </button>
+          )}
         </footer>
       </div>
     </div>
