@@ -14,6 +14,10 @@ const STORAGE_KEY = 'nurse-case-bookshelf-cases'
 const UPLOAD_DEBOUNCE_MS = 2000
 const CACHE_DEBOUNCE_MS = 400
 const SKIP_FLUSH_KEY = 'nurse-case-bookshelf-skip-flush'
+/** Ids edited/deleted on this device that the cloud has not confirmed yet (survives reloads) */
+const PENDING_KEY = 'nurse-case-bookshelf-pending'
+/** One-time copy of this device's cases taken before the cloud copy replaced them */
+export const LOCAL_BACKUP_KEY = 'nurse-case-bookshelf-local-backup'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type SyncStatus = 'local' | 'loading' | 'synced' | 'pending' | 'syncing' | 'error'
@@ -57,6 +61,50 @@ function saveCasesToCache(cases: SurgicalCase[]): void {
   }
 }
 
+interface PendingChanges {
+  dirty: Set<string>
+  deleted: Set<string>
+}
+
+function loadPending(): PendingChanges {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as { dirty?: unknown; deleted?: unknown }
+      const ids = (v: unknown) => new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+      return { dirty: ids(parsed.dirty), deleted: ids(parsed.deleted) }
+    }
+  } catch {
+    // ignore corrupt data
+  }
+  return { dirty: new Set(), deleted: new Set() }
+}
+
+function savePending(p: PendingChanges): void {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ dirty: [...p.dirty], deleted: [...p.deleted] }))
+  } catch {
+    // storage full — sync still works for this session
+  }
+}
+
+/**
+ * Combine the cloud copy with this device's unsynced work: cases edited here while
+ * offline win over the cloud version, and cases deleted here stay deleted.
+ */
+function mergeWithPending(remote: SurgicalCase[], local: SurgicalCase[], pending: PendingChanges): SurgicalCase[] {
+  const localById = new Map(local.map((c) => [c.id, c]))
+  const remoteIds = new Set(remote.map((c) => c.id))
+  const merged = remote
+    .filter((c) => !pending.deleted.has(c.id))
+    .map((c) => (pending.dirty.has(c.id) ? localById.get(c.id) ?? c : c))
+  for (const id of pending.dirty) {
+    const c = localById.get(id)
+    if (c && !remoteIds.has(id)) merged.push(c)
+  }
+  return merged
+}
+
 // ── Hook ────────────────────────────────────────────────────────────────────
 
 export function useCases() {
@@ -71,7 +119,10 @@ export function useCases() {
   const remoteIds = useRef(new Set<string>())
   const latestCases = useRef<SurgicalCase[]>([])
   const loadStarted = useRef(false)
+  const pending = useRef<PendingChanges>(loadPending())
   const syncing = useRef(false)
+  /** True until the cloud has been reached once this session (keeps the badge honest) */
+  const cloudUnreachable = useRef(false)
 
   useEffect(() => {
     latestCases.current = cases
@@ -90,6 +141,8 @@ export function useCases() {
     }
 
     // Show the cached copy immediately while the cloud copy loads
+    const hadCache = localStorage.getItem(STORAGE_KEY) !== null
+    const hadPendingRecord = localStorage.getItem(PENDING_KEY) !== null
     const cached = loadCasesFromCache()
     latestCases.current = cached
     setCases(cached)
@@ -102,8 +155,23 @@ export function useCases() {
             syncedJson.current.set(c.id, JSON.stringify(c))
             remoteIds.current.add(c.id)
           }
-          // Migrate base64 images to Storage; changed cases are re-uploaded by the sync effect.
-          const migrated = await migrateCasesToStorageUrls(remote, userId)
+          const merged = mergeWithPending(remote, cached, pending.current)
+          // Devices updated from an older version have no record of unsynced edits, so keep a
+          // one-time copy of what was here before the cloud copy replaces it.
+          if (hadCache && !hadPendingRecord && !localStorage.getItem(LOCAL_BACKUP_KEY)) {
+            const mergedJson = new Map(merged.map((c) => [c.id, JSON.stringify(c)]))
+            const differs = cached.some((c) => mergedJson.get(c.id) !== JSON.stringify(c))
+            if (differs) {
+              try {
+                localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), cases: cached }))
+              } catch (err) {
+                console.error('[useCases] Could not keep a pre-sync copy:', err)
+              }
+            }
+          }
+          savePending(pending.current)
+          // Migrate base64 images to Storage; changed cases are uploaded by the sync effect.
+          const migrated = await migrateCasesToStorageUrls(merged, userId)
           setCases(migrated)
         } else {
           console.log('[useCases] Supabase empty - seeding from local cache')
@@ -112,8 +180,13 @@ export function useCases() {
       })
       .catch((err) => {
         console.error('[useCases] Failed to load from Supabase, using cache:', err)
-        // Assume cached cases exist remotely so deletions made while offline still propagate.
-        for (const c of cached) remoteIds.current.add(c.id)
+        // Treat the cache as the last cloud state: only edits made from now on are uploaded,
+        // and deletions made while offline still propagate.
+        for (const c of cached) {
+          remoteIds.current.add(c.id)
+          if (!pending.current.dirty.has(c.id)) syncedJson.current.set(c.id, JSON.stringify(c))
+        }
+        cloudUnreachable.current = true
         setSyncStatus('error')
       })
       .finally(() => setIsInitialized(true))
@@ -127,7 +200,7 @@ export function useCases() {
   }, [cases, isInitialized])
 
   const syncNow = useCallback(async () => {
-    if (!isSupabaseEnabled() || syncing.current) return
+    if (!isSupabaseEnabled()) return
     const userId = getAnonymousUserId()
     const current = latestCases.current
 
@@ -139,9 +212,18 @@ export function useCases() {
       if (syncedJson.current.get(c.id) !== json) changed.push({ c, json })
     }
     if (removed.length === 0 && changed.length === 0) {
-      setSyncStatus('synced')
+      if (!syncing.current) setSyncStatus(cloudUnreachable.current ? 'error' : 'synced')
       return
     }
+
+    // Record unsynced work first, so it survives the app being closed or the upload failing
+    for (const { c } of changed) pending.current.dirty.add(c.id)
+    for (const id of removed) {
+      pending.current.deleted.add(id)
+      pending.current.dirty.delete(id)
+    }
+    savePending(pending.current)
+    if (syncing.current) return
 
     syncing.current = true
     setSyncStatus('syncing')
@@ -150,9 +232,14 @@ export function useCases() {
       if (changed.length > 0) {
         const uploaded = await uploadCasesToSupabase(userId, changed.map((x) => x.c))
         if (uploaded) {
+          cloudUnreachable.current = false
+          const latestJson = new Map(latestCases.current.map((c) => [c.id, c]))
           for (const { c, json } of changed) {
             syncedJson.current.set(c.id, json)
             remoteIds.current.add(c.id)
+            const latest = latestJson.get(c.id)
+            // Still dirty if it was edited again while uploading
+            if (!latest || JSON.stringify(latest) === json) pending.current.dirty.delete(c.id)
           }
         } else ok = false
       }
@@ -163,11 +250,13 @@ export function useCases() {
           for (const id of removed) {
             remoteIds.current.delete(id)
             syncedJson.current.delete(id)
+            pending.current.deleted.delete(id)
           }
         } else ok = false
       }
     } finally {
       syncing.current = false
+      savePending(pending.current)
     }
 
     // If more edits arrived mid-sync, the debounced effect will pick them up.

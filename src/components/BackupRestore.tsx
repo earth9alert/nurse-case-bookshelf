@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SurgicalCase } from '../types/case'
-import type { SyncStatus } from '../hooks/useCases'
+import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 
 interface BackupRestoreProps {
@@ -22,6 +22,18 @@ type ImportState =
 type ExportState =
   | { status: 'idle' }
   | { status: 'done'; fileName: string }
+
+function readLocalBackup(): { savedAt: string; cases: SurgicalCase[] } | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_BACKUP_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { savedAt?: unknown; cases?: unknown }
+    if (!Array.isArray(parsed.cases) || typeof parsed.savedAt !== 'string') return null
+    return { savedAt: parsed.savedAt, cases: parsed.cases as SurgicalCase[] }
+  } catch {
+    return null
+  }
+}
 
 export function BackupRestore({
   cases, onImport, onNavigate, open, onClose, syncStatus, onResetSample,
@@ -47,6 +59,22 @@ export function BackupRestore({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  // Copy of this device's data kept before the cloud copy replaced it (see useCases)
+  const localBackup = open ? readLocalBackup() : null
+
+  const handleExportLocalBackup = () => {
+    if (!localBackup) return
+    const fileName = exportBackup(localBackup.cases)
+    setExportState({ status: 'done', fileName })
+    setTimeout(() => setExportState({ status: 'idle' }), 8000)
+  }
+
+  const handleDiscardLocalBackup = () => {
+    if (!window.confirm('ลบสำเนาข้อมูลเดิมในเครื่องนี้? (ควรดาวน์โหลดเก็บไว้ก่อน)')) return
+    localStorage.removeItem(LOCAL_BACKUP_KEY)
+    onClose()
+  }
 
   const handleExport = () => {
     const fileName = exportBackup(cases)
@@ -171,6 +199,28 @@ export function BackupRestore({
                 <span><strong>นำเข้าข้อมูล</strong><small>เลือกไฟล์ backup (.json) เพื่อผสมหรือแทนที่</small></span>
               </button>
             </div>
+
+            {localBackup && (
+              <>
+                <h3 className="sheet__section">ข้อมูลเดิมในเครื่องนี้</h3>
+                <div className="sheet__list">
+                  <button type="button" className="sheet__item" onClick={() => { handleExportLocalBackup(); onClose() }}>
+                    <span className="sheet__item-icon" aria-hidden="true">🛟</span>
+                    <span>
+                      <strong>ดาวน์โหลดข้อมูลก่อนซิงก์</strong>
+                      <small>
+                        {localBackup.cases.length} เคส · เก็บไว้เมื่อ {new Date(localBackup.savedAt).toLocaleString('th-TH')}
+                        {' '}— นำเข้าแบบ "ผสม" เพื่อกู้งานที่หายได้
+                      </small>
+                    </span>
+                  </button>
+                  <button type="button" className="sheet__item" onClick={handleDiscardLocalBackup}>
+                    <span className="sheet__item-icon" aria-hidden="true">🗑️</span>
+                    <span><strong>ลบสำเนานี้</strong><small>เมื่อกู้ข้อมูลเสร็จแล้ว</small></span>
+                  </button>
+                </div>
+              </>
+            )}
 
             <h3 className="sheet__section">ขั้นสูง</h3>
             <div className="sheet__list">
