@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AnatomyImage, HandwritingStroke, HandwritingTool } from '../types/case'
-import {
-  DEFAULT_HIGHLIGHTER_COLOR,
-  HANDWRITING_PEN_COLORS,
-  prefersStylusOnlyInput,
-} from '../utils/handwriting'
-import {
-  HandwritingCanvas,
-  HandwritingToolbar,
-} from './HandwritingPad'
+import type { AnatomyImage } from '../types/case'
 
 interface AnatomyGalleryProps {
   images: AnatomyImage[]
   title?: string
-  onUpdateImage: (image: AnatomyImage) => void
 }
 
 interface PointerPosition {
@@ -28,19 +18,11 @@ interface PinchStart {
   midpoint: PointerPosition
 }
 
-export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryProps) {
+export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
   const [lightbox, setLightbox] = useState<AnatomyImage | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
-  const [imageWriting, setImageWriting] = useState(false)
-  const [tool, setTool] = useState<HandwritingTool>('pen')
-  const [penColor, setPenColor] = useState(HANDWRITING_PEN_COLORS[0].color)
-  const [highlighterColor, setHighlighterColor] = useState(DEFAULT_HIGHLIGHTER_COLOR)
-  const [penWidth, setPenWidth] = useState(4)
-  const [highlighterWidth, setHighlighterWidth] = useState(25)
-  const [stylusOnly, setStylusOnly] = useState(prefersStylusOnlyInput)
-  const redoHistory = useRef<HandwritingStroke[]>([])
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null)
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   const pointerStart = useRef<{ pointerId: number; x: number; y: number } | null>(null)
@@ -50,19 +32,15 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
 
   const openLightbox = (image: AnatomyImage) => {
     setLightbox(image)
-    redoHistory.current = []
     setZoom(1)
     setPan({ x: 0, y: 0 })
     setNaturalSize(null)
-    setImageWriting(false)
   }
 
   const closeLightbox = useCallback(() => {
     setLightbox(null)
-    redoHistory.current = []
     setZoom(1)
     setPan({ x: 0, y: 0 })
-    setImageWriting(false)
     setNaturalSize(null)
     pointerStart.current = null
     activePointers.current.clear()
@@ -96,7 +74,6 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // While writing on the image, the pen draws; fingers may still pan/pinch in pen-only mode
-    if (imageWriting && (!stylusOnly || e.pointerType === 'pen')) return
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     e.currentTarget.setPointerCapture(e.pointerId)
     if (activePointers.current.size >= 2) {
@@ -210,25 +187,6 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
     ? { width: naturalSize.width * imageScale, height: naturalSize.height * imageScale }
     : null
 
-  const updateImageAnnotations = (annotations: AnatomyImage['annotations']) => {
-    if (!lightbox) return
-    const updatedImage = { ...lightbox, annotations }
-    setLightbox(updatedImage)
-    onUpdateImage(updatedImage)
-  }
-  const undoImageAnnotation = () => {
-    const annotations = lightbox?.annotations ?? []
-    const lastStroke = annotations[annotations.length - 1]
-    if (!lastStroke) return
-    redoHistory.current.push(lastStroke)
-    updateImageAnnotations(annotations.slice(0, -1))
-  }
-  const redoImageAnnotation = () => {
-    const nextStroke = redoHistory.current.pop()
-    if (nextStroke) updateImageAnnotations([...(lightbox?.annotations ?? []), nextStroke])
-  }
-  const activeColor = tool === 'highlighter' ? highlighterColor : penColor
-  const activeWidth = tool === 'highlighter' ? highlighterWidth : penWidth
 
   if (images.length === 0) return null
 
@@ -271,7 +229,7 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
           <figure onClick={(e) => e.stopPropagation()}>
             <div
               ref={viewportRef}
-              className={`anatomy-lightbox__viewport${zoom > 1 && !imageWriting ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`}
+              className={`anatomy-lightbox__viewport${zoom > 1 ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -287,32 +245,18 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
                   transform: `translate(-50%, -50%) scale(${zoom})`,
                 }}
               >
-                <HandwritingCanvas
-                  strokes={lightbox.annotations ?? []}
-                  isActive={imageWriting}
-                  tool={tool}
-                  color={activeColor}
-                  strokeWidth={activeWidth}
-                  stylusOnly={stylusOnly}
-                  onChange={(annotations) => {
-                    redoHistory.current = []
-                    updateImageAnnotations(annotations)
+                                <img
+                  className="anatomy-lightbox__image"
+                  src={lightbox.imageUrl}
+                  alt={lightbox.caption || 'รูป anatomy'}
+                  draggable={false}
+                  onLoad={(event) => {
+                    setNaturalSize({
+                      width: event.currentTarget.naturalWidth,
+                      height: event.currentTarget.naturalHeight,
+                    })
                   }}
-                  surfaceClassName="handwriting-pad__surface--image"
-                >
-                  <img
-                    className="anatomy-lightbox__image"
-                    src={lightbox.imageUrl}
-                    alt={lightbox.caption || 'รูป anatomy'}
-                    draggable={false}
-                    onLoad={(event) => {
-                      setNaturalSize({
-                        width: event.currentTarget.naturalWidth,
-                        height: event.currentTarget.naturalHeight,
-                      })
-                    }}
-                  />
-                </HandwritingCanvas>
+                />
               </div>
             </div>
             <div className="anatomy-lightbox__zoom-controls" role="group" aria-label="ควบคุมการซูมรูปภาพ">
@@ -343,46 +287,7 @@ export function AnatomyGallery({ images, title, onUpdateImage }: AnatomyGalleryP
               >
                 พอดีจอ
               </button>
-              <button
-                type="button"
-                className={imageWriting ? 'is-annotating' : ''}
-                aria-pressed={imageWriting}
-                onClick={() => setImageWriting((active) => !active)}
-              >
-                {imageWriting ? '✓ ปิดโหมดเขียน' : '✎ เขียนบนรูป'}
-              </button>
             </div>
-            {imageWriting && (
-              <div className="anatomy-lightbox__annotation-tools">
-                <HandwritingToolbar
-                  tool={tool}
-                  color={activeColor}
-                  strokeWidth={activeWidth}
-                  stylusOnly={stylusOnly}
-                  strokeCount={lightbox.annotations?.length ?? 0}
-                  onToolChange={setTool}
-                  onColorChange={(nextColor) => tool === 'highlighter'
-                    ? setHighlighterColor(nextColor)
-                    : setPenColor(nextColor)}
-                  onStrokeWidthChange={(nextWidth) => tool === 'highlighter'
-                    ? setHighlighterWidth(nextWidth)
-                    : setPenWidth(nextWidth)}
-                  onStylusOnlyChange={setStylusOnly}
-                  onUndo={undoImageAnnotation}
-                  onRedo={redoImageAnnotation}
-                  redoCount={redoHistory.current.length}
-                  onClear={() => {
-                    if (
-                      lightbox.annotations?.length &&
-                      window.confirm('ล้างบันทึกลายมือทั้งหมดบนรูปนี้หรือไม่?')
-                    ) {
-                      redoHistory.current = []
-                      updateImageAnnotations([])
-                    }
-                  }}
-                />
-              </div>
-            )}
             {lightbox.caption && (
               <figcaption id="lightbox-caption">{lightbox.caption}</figcaption>
             )}

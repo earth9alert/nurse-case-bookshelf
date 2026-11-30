@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sanitizeForDisplay } from '../utils/sanitizer'
 import { AnatomyGallery } from './AnatomyGallery'
-import { HandwritingPad } from './HandwritingPad'
-import { SECTIONS, type HandwritingStroke, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
+import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
 const READING_SETTINGS_KEY = 'nurse-bookshelf-reading-settings'
 const DEFAULT_READING_SETTINGS = { fontSize: 18, lineHeight: 1.8 }
@@ -86,11 +85,9 @@ function formatUpdatedAt(iso: string): string {
 function SectionContent({
   sectionKey,
   surgicalCase,
-  onUpdateCase,
 }: {
   sectionKey: SectionKey
   surgicalCase: SurgicalCase
-  onUpdateCase: (surgicalCase: SurgicalCase) => void
 }) {
   const imgs = surgicalCase.images[sectionKey] ?? []
   // Map section key → gallery title
@@ -109,16 +106,6 @@ function SectionContent({
     <AnatomyGallery
       images={imgs}
       title={title}
-      onUpdateImage={(image) => {
-        const sectionImages = surgicalCase.images[sectionKey] ?? []
-        onUpdateCase({
-          ...surgicalCase,
-          images: {
-            ...surgicalCase.images,
-            [sectionKey]: sectionImages.map((existing) => existing.id === image.id ? image : existing),
-          },
-        })
-      }}
     />
   )
 
@@ -246,10 +233,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   const [activeSection, setActiveSection] = useState<SectionKey>('dx')
   const [readSections, setReadSections] = useState<Set<SectionKey>>(() => loadReadProgress(surgicalCase.id))
   const [readingSettings, setReadingSettings] = useState<ReadingSettings>(getInitialReadingSettings)
-  const [isWritingOpen, setIsWritingOpen] = useState(false)
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [isDisplayOpen, setIsDisplayOpen] = useState(false)
-  const [noteMode, setNoteMode] = useState<'type' | 'write'>('type')
   const [noteScope, setNoteScope] = useState<'section' | 'general'>('section')
   const contentRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
@@ -305,9 +290,9 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
     return () => window.removeEventListener('keydown', onKey)
   }, [goToSection, nextSection, prevSection])
 
-  // Horizontal swipe switches sections on phones (disabled while drawing)
+  // Horizontal swipe switches sections on phones
   const onTouchStart = (e: React.TouchEvent) => {
-    if (isWritingOpen || e.touches.length !== 1) return
+    if (e.touches.length !== 1) return
     // Ignore gestures inside the image viewer, notebooks and horizontally scrolling areas
     if ((e.target as Element).closest('.anatomy-lightbox, .case-personal-notes, .anatomy-gallery__grid, table')) return
     touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
@@ -315,7 +300,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchStart.current
     touchStart.current = null
-    if (!start || isWritingOpen) return
+    if (!start) return
     const dx = e.changedTouches[0].clientX - start.x
     const dy = e.changedTouches[0].clientY - start.y
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return
@@ -328,20 +313,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
     onClose()
   }, [activeSection, markRead, onClose])
 
-  const sectionStrokes = surgicalCase.annotations?.[activeSection] ?? []
   const activeSectionNote = surgicalCase.sectionNotes?.[activeSection]
-  const updateSectionStrokes = (strokes: HandwritingStroke[]) => {
-    const annotations = { ...surgicalCase.annotations }
-    if (strokes.length > 0) annotations[activeSection] = strokes
-    else delete annotations[activeSection]
-    onUpdate({ ...surgicalCase, annotations })
-  }
-  const updatePersonalNoteStrokes = (strokes: HandwritingStroke[]) => {
-    const updatedCase = { ...surgicalCase }
-    if (strokes.length > 0) updatedCase.personalNoteStrokes = strokes
-    else delete updatedCase.personalNoteStrokes
-    onUpdate(updatedCase)
-  }
   const updateSectionNote = (changes: Partial<SectionNote>) => {
     const sectionNotes = { ...surgicalCase.sectionNotes }
     const currentNote = sectionNotes[activeSection] ?? { text: '' }
@@ -350,21 +322,13 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
     else delete sectionNotes[activeSection]
     onUpdate({ ...surgicalCase, sectionNotes })
   }
-  const generalNoteStrokes = surgicalCase.personalNoteStrokes ?? []
   const noteText = noteScope === 'general'
     ? surgicalCase.personaNotes ?? ''
     : activeSectionNote?.text ?? ''
-  const noteStrokes = noteScope === 'general'
-    ? generalNoteStrokes
-    : activeSectionNote?.strokes ?? []
-  const hasGeneralNotes = Boolean(surgicalCase.personaNotes || generalNoteStrokes.length > 0)
+  const hasGeneralNotes = Boolean(surgicalCase.personaNotes)
   const updateNoteText = (text: string) => {
     if (noteScope === 'general') onUpdate({ ...surgicalCase, personaNotes: text })
     else updateSectionNote({ text })
-  }
-  const updateNoteStrokes = (strokes: HandwritingStroke[]) => {
-    if (noteScope === 'general') updatePersonalNoteStrokes(strokes)
-    else updateSectionNote(strokes.length > 0 ? { strokes } : { strokes: undefined })
   }
 
   useEffect(() => {
@@ -449,9 +413,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
         <nav className="section-nav" aria-label="หัวข้อในเคส" ref={navRef}>
           {SECTIONS.map((section, idx) => {
             const hasImages = (surgicalCase.images[section.key]?.length ?? 0) > 0
-            const hasHandwriting = (surgicalCase.annotations?.[section.key]?.length ?? 0) > 0
             const note = surgicalCase.sectionNotes?.[section.key]
-            const hasNotes = Boolean(note?.text || note?.strokes?.length)
+            const hasNotes = Boolean(note?.text)
             return (
               <button
                 key={section.key}
@@ -465,12 +428,11 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                   {readSections.has(section.key) ? '✓' : idx + 1}
                 </span>
                 <span className="section-nav__label">{section.shortLabel}</span>
-                {(hasImages || hasHandwriting || hasNotes) && (
+                {(hasImages || hasNotes) && (
                   <span
                     className="section-nav__img-dot"
                     aria-label={[
                       hasImages ? 'มีรูป' : '',
-                      hasHandwriting ? 'มีบันทึกลายมือ' : '',
                       hasNotes ? 'มีสมุดจด' : '',
                     ].filter(Boolean).join(' และ ')}
                   />
@@ -571,25 +533,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                     ? 'สมุดจดทั่วไป'
                     : `สมุดจด — ${SECTIONS.find((section) => section.key === activeSection)?.label}`}
                 </h3>
-                  <p>จดเพิ่มได้ทั้งแบบพิมพ์และเขียนด้วยมือ · บันทึกอัตโนมัติ</p>
-                </div>
-                <div className="case-personal-notes__modes" role="group" aria-label="วิธีจดบันทึก">
-                  <button
-                    type="button"
-                    className={noteMode === 'type' ? 'is-active' : ''}
-                    aria-pressed={noteMode === 'type'}
-                    onClick={() => setNoteMode('type')}
-                  >
-                    พิมพ์
-                  </button>
-                  <button
-                    type="button"
-                    className={noteMode === 'write' ? 'is-active' : ''}
-                    aria-pressed={noteMode === 'write'}
-                    onClick={() => setNoteMode('write')}
-                  >
-                    ✎ เขียน
-                  </button>
+                  <p>บันทึกอัตโนมัติ</p>
                 </div>
               </header>
               {(hasGeneralNotes || noteScope === 'general') && (
@@ -612,61 +556,30 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                   </button>
                 </div>
               )}
-              {noteMode === 'type' ? (
-                <div className="case-personal-notes__typed">
-                  <textarea
-                    value={noteText}
-                    maxLength={5000}
-                    onChange={(event) => updateNoteText(event.target.value)}
-                    placeholder={noteScope === 'general'
-                      ? 'พิมพ์บันทึกทั่วไปของคุณที่นี่...'
-                      : 'พิมพ์บันทึกสำหรับขั้นตอนนี้...'}
-                    aria-label="บันทึกแบบพิมพ์"
-                  />
-                  <span>{noteText.length}/5000</span>
-                </div>
-              ) : (
-                <HandwritingPad
-                  strokes={noteStrokes}
-                  onChange={updateNoteStrokes}
-                  isActive
-                  stylusOnly
-                >
-                  <div className="case-personal-notes__paper" aria-label={`พื้นที่เขียนบันทึก ${SECTIONS.find((section) => section.key === activeSection)?.label} ด้วยมือ`} />
-                </HandwritingPad>
-              )}
+              <div className="case-personal-notes__typed">
+                <textarea
+                  value={noteText}
+                  maxLength={5000}
+                  onChange={(event) => updateNoteText(event.target.value)}
+                  placeholder={noteScope === 'general'
+                    ? 'พิมพ์บันทึกทั่วไปของคุณที่นี่...'
+                    : 'พิมพ์บันทึกสำหรับขั้นตอนนี้...'}
+                  aria-label="บันทึกแบบพิมพ์"
+                />
+                <span>{noteText.length}/5000</span>
+              </div>
             </section>
           )}
           <h2 key={`title-${activeSection}`} className="case-reader__section-title">{SECTIONS[sectionIndex]?.label}</h2>
-          <section className="case-handwriting" aria-label="บันทึกลายมือประจำหัวข้อ">
-            <button
-              type="button"
-              className="case-handwriting__toggle"
-              aria-expanded={isWritingOpen}
-              onClick={() => setIsWritingOpen((open) => !open)}
-            >
-              <span>{isWritingOpen ? '✕ ปิดโหมดเขียน' : '✎ เขียนทับบนเนื้อหา'}</span>
-              {sectionStrokes.length > 0 && (
-                <span className="case-handwriting__count">{sectionStrokes.length} เส้น</span>
-              )}
-            </button>
-          </section>
           <div
             key={`body-${activeSection}`}
-            className="case-reader__text case-reader__text--annotated section-enter"
+            className="case-reader__text section-enter"
             style={{ fontSize: `${readingSettings.fontSize}px`, lineHeight: readingSettings.lineHeight }}
           >
-            <HandwritingPad
-              strokes={sectionStrokes}
-              onChange={updateSectionStrokes}
-              isActive={isWritingOpen}
-            >
-              <SectionContent
-                sectionKey={activeSection}
-                surgicalCase={surgicalCase}
-                onUpdateCase={onUpdate}
-              />
-            </HandwritingPad>
+            <SectionContent
+              sectionKey={activeSection}
+              surgicalCase={surgicalCase}
+            />
           </div>
         </main>
 
