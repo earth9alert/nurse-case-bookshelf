@@ -21,6 +21,7 @@ import type { Category, SurgicalCase } from './types/case'
 import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
+import { runViewTransition } from './utils/viewTransition'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -108,6 +109,8 @@ function App() {
   // ── Navigation (integrated with browser history so the phone Back button works) ──
 
   const viewRef = useRef(view)
+  /** History depth of the screen on display, to tell Back from Forward on popstate */
+  const depthRef = useRef(0)
   useEffect(() => {
     viewRef.current = view
   }, [view])
@@ -115,15 +118,18 @@ function App() {
   const navigate = useCallback((next: View) => {
     const depth = (window.history.state?.depth ?? 0) + 1
     window.history.pushState({ view: next, depth }, '')
-    setView(next)
-    window.scrollTo({ top: 0 })
+    depthRef.current = depth
+    runViewTransition(() => {
+      setView(next)
+      window.scrollTo({ top: 0 })
+    }, 'forward')
   }, [])
 
   const goBack = useCallback(() => {
     if ((window.history.state?.depth ?? 0) > 0) {
       window.history.back() // popstate handler below applies the view
     } else {
-      setView('lobby')
+      runViewTransition(() => setView('lobby'), 'back')
     }
   }, [])
 
@@ -132,11 +138,20 @@ function App() {
     window.history.replaceState({ view: 'lobby', depth: 0 }, '')
     const onPop = (e: PopStateEvent) => {
       const next: View = e.state?.view ?? 'lobby'
-      setView(next)
-      if (next === 'lobby') {
-        setActiveCategoryId(null)
-        setRoomQuery('')
+      const depth: number = e.state?.depth ?? 0
+      const direction = depth < depthRef.current ? 'back' : 'forward'
+      depthRef.current = depth
+      const apply = () => {
+        setView(next)
+        if (next === 'lobby') {
+          setActiveCategoryId(null)
+          setRoomQuery('')
+        }
       }
+      // Skip our animation when the browser already animated (Safari swipe-back) or nothing changes
+      const uaAnimated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+      if (uaAnimated || next === viewRef.current) apply()
+      else runViewTransition(apply, direction)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -168,7 +183,7 @@ function App() {
       }
       // D → toggle dark mode (never while typing in a field, note or rich-text editor)
       if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(document.activeElement)) {
-        toggleDark()
+        runViewTransition(toggleDark, 'fade')
         return
       }
       // Escape → go back. The reader handles its own Escape; editors keep their form
@@ -282,9 +297,12 @@ function App() {
   function goHome() {
     // Unwind every pushed entry so Back from the lobby leaves the app as expected
     const depth: number = window.history.state?.depth ?? 0
-    setView('lobby')
-    setActiveCategoryId(null)
-    setRoomQuery('')
+    runViewTransition(() => {
+      setView('lobby')
+      setActiveCategoryId(null)
+      setRoomQuery('')
+    }, 'back')
+    depthRef.current = 0
     if (depth > 0) window.history.go(-depth)
   }
 
@@ -328,7 +346,7 @@ function App() {
           <button
             type="button"
             className="icon-btn"
-            onClick={toggleDark}
+            onClick={() => runViewTransition(toggleDark, 'fade')}
             aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}
             title={dark ? 'โหมดสว่าง (D)' : 'โหมดมืด (D)'}
           >

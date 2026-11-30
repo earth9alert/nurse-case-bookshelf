@@ -61,7 +61,17 @@ export function BackupRestore({
   }, [open, onClose])
 
   // Copy of this device's data kept before the cloud copy replaced it (see useCases)
-  const localBackup = open ? readLocalBackup() : null
+  // Keep the sheet mounted briefly after closing so it can slide away instead of vanishing
+  const [shown, setShown] = useState(open)
+  if (open && !shown) setShown(true)
+  const closing = shown && !open
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(() => setShown(false), 220)
+    return () => window.clearTimeout(timer)
+  }, [closing])
+
+  const localBackup = shown ? readLocalBackup() : null
 
   const handleExportLocalBackup = () => {
     if (!localBackup) return
@@ -163,8 +173,8 @@ export function BackupRestore({
         onChange={handleFileChange}
       />
 
-      {open && (
-        <div className="sheet-overlay" onClick={onClose}>
+      {shown && (
+        <div className={`sheet-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
           <div
             ref={sheetRef}
             className="sheet"

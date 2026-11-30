@@ -1235,3 +1235,138 @@ body:has(.case-reader__footer) .toast-region {
     display: none;
   }
 }
+
+/* ══════════ Motion: smooth screen transitions ══════════
+   Screens change through the View Transitions API (see utils/viewTransition.ts):
+   going deeper slides the new screen in from the right, going back from the left.
+   Short distances and quick fades keep it calm and easy on the eyes. */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: var(--ease-out);
+}
+
+/* The old screen leaves a little faster so the two never blur together */
+::view-transition-old(root) {
+  animation-duration: 0.2s;
+}
+
+html[data-nav='forward']::view-transition-old(root) { animation-name: vt-out-left; }
+html[data-nav='forward']::view-transition-new(root) { animation-name: vt-in-right; }
+html[data-nav='back']::view-transition-old(root) { animation-name: vt-out-right; }
+html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
+
+/* Theme switch: a slower, soft cross-fade */
+html[data-nav='fade']::view-transition-old(root),
+html[data-nav='fade']::view-transition-new(root) {
+  animation-duration: 0.35s;
+  animation-timing-function: ease-in-out;
+}
+
+/* The top bar stays put and only cross-fades its contents */
+.app-header {
+  view-transition-name: app-header;
+}
+
+::view-transition-group(app-header) {
+  animation-duration: 0.25s;
+  animation-timing-function: var(--ease-out);
+}
+
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(32px); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-32px); } }
+
+/* Browsers without View Transitions (iPadOS 17 and older): soft rise-in on each screen */
+@supports not (view-transition-name: none) {
+  .app-main,
+  .case-reader {
+    animation: pop-in 0.3s var(--ease-out);
+  }
+}
+
+/* ── Reader: sections slide in from the side you are moving towards ── */
+.section-enter--next {
+  animation: section-in-next 0.32s var(--ease-out);
+}
+
+.section-enter--prev {
+  animation: section-in-prev 0.32s var(--ease-out);
+}
+
+@keyframes section-in-next {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes section-in-prev {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+
+.case-reader__section-title {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* Section tabs and progress ease between states instead of jumping */
+.section-nav__btn {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s var(--ease-out);
+}
+
+/* ── Menu sheet slides away when closed ── */
+.sheet-overlay.is-closing {
+  animation: fade-out 0.22s ease-in forwards;
+}
+
+.sheet-overlay.is-closing .sheet {
+  animation: sheet-down 0.22s ease-in forwards;
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes sheet-down {
+  to { transform: translateY(100%); }
+}
+
+/* ── Gentle press feedback on tappable cards ── */
+.lobby__door,
+.favorites__item,
+.recent-cases__item,
+.case-list__item,
+.book-spine {
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s ease, background-color 0.2s ease;
+}
+
+.favorites__item:active,
+.recent-cases__item:active,
+.case-list__item:active {
+  transform: scale(0.98);
+}
+
+/* Theme colors fade instead of snapping (for browsers without View Transitions) */
+.app-header,
+.app-main,
+.sheet,
+.case-reader__content {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .section-enter--next,
+  .section-enter--prev,
+  .case-reader__section-title,
+  .sheet-overlay.is-closing,
+  .sheet-overlay.is-closing .sheet {
+    animation: none !important;
+  }
+}

@@ -267,6 +267,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [isDisplayOpen, setIsDisplayOpen] = useState(false)
   const [noteScope, setNoteScope] = useState<'section' | 'general'>('section')
+  /** Direction of the last section change, so the new section slides in from that side */
+  const [sectionDir, setSectionDir] = useState<'next' | 'prev' | null>(null)
   const contentRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
@@ -291,6 +293,9 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
     (key: SectionKey) => {
       if (key === activeSection) return
       markRead(activeSection)
+      const from = SECTIONS.findIndex((s) => s.key === activeSection)
+      const to = SECTIONS.findIndex((s) => s.key === key)
+      setSectionDir(to > from ? 'next' : 'prev')
       setActiveSection(key)
       setNoteScope('section')
     },
@@ -604,7 +609,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
           <h2 key={`title-${activeSection}`} className="case-reader__section-title">{SECTIONS[sectionIndex]?.label}</h2>
           <div
             key={`body-${activeSection}`}
-            className="case-reader__text section-enter"
+            className={`case-reader__text section-enter${sectionDir ? ` section-enter--${sectionDir}` : ''}`}
             style={{ fontSize: `${readingSettings.fontSize}px`, lineHeight: readingSettings.lineHeight }}
           >
             <SectionContent
