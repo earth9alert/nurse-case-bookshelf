@@ -23,9 +23,10 @@ function RichContent({ content }: { content: string }) {
   }
   return (
     <div className="print-plain">
-      {content.split('\n').map((line, i) => (
-        <p key={i}>{line || '\u00A0'}</p>
-      ))}
+      {content.split('\n').map((line, i) => {
+        const heading = line.match(/^\s*#{1,3}\s+(.*)$/)
+        return heading ? <h4 key={i}>{heading[1]}</h4> : <p key={i}>{line || '\u00A0'}</p>
+      })}
     </div>
   )
 }

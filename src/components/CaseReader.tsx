@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { sanitizeForDisplay } from '../utils/sanitizer'
+import { isHtmlContent, sanitizeForDisplay } from '../utils/sanitizer'
+import { HighlightScope } from './HighlightScope'
 import { AnatomyGallery } from './AnatomyGallery'
 import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
@@ -82,13 +83,25 @@ function formatUpdatedAt(iso: string): string {
   }
 }
 
+type TextSectionKey = 'dx' | 'operation' | 'anatomy' | 'roomSetup' | 'positioning' | 'draping' | 'steps'
+
 function SectionContent({
   sectionKey,
   surgicalCase,
+  onUpdateCase,
 }: {
   sectionKey: SectionKey
   surgicalCase: SurgicalCase
+  onUpdateCase: (surgicalCase: SurgicalCase) => void
 }) {
+  // Highlights made while reading are saved straight back into the section text
+  const text = (field: TextSectionKey) => (
+    <TextBlock
+      key={surgicalCase[field]}
+      content={surgicalCase[field]}
+      onChange={(html) => onUpdateCase({ ...surgicalCase, [field]: html })}
+    />
+  )
   const imgs = surgicalCase.images[sectionKey] ?? []
   // Map section key → gallery title
   const galleryTitle: Record<SectionKey, string> = {
@@ -111,13 +124,13 @@ function SectionContent({
 
   switch (sectionKey) {
     case 'dx':
-      return <><TextBlock content={surgicalCase.dx} />{gallery}</>
+      return <>{text('dx')}{gallery}</>
     case 'operation':
-      return <><TextBlock content={surgicalCase.operation} />{gallery}</>
+      return <>{text('operation')}{gallery}</>
     case 'anatomy':
-      return <><TextBlock content={surgicalCase.anatomy} />{gallery}</>
+      return <>{text('anatomy')}{gallery}</>
     case 'roomSetup':
-      return <><TextBlock content={surgicalCase.roomSetup} />{gallery}</>
+      return <>{text('roomSetup')}{gallery}</>
     case 'equipment':
       return (
         <>
@@ -130,23 +143,31 @@ function SectionContent({
         </>
       )
     case 'positioning':
-      return <><TextBlock content={surgicalCase.positioning} />{gallery}</>
+      return <>{text('positioning')}{gallery}</>
     case 'draping':
-      return <><TextBlock content={surgicalCase.draping} />{gallery}</>
+      return <>{text('draping')}{gallery}</>
     case 'steps':
       return (
         <>
-          <TextBlock content={surgicalCase.steps} />
+          {text('steps')}
           {gallery}
         </>
       )
   }
 }
 
-function TextBlock({ content }: { content: string }) {
+function TextBlock({ content, onChange }: { content: string; onChange: (html: string) => void }) {
+  if (!content.trim()) return <TextBlockView content={content} />
+  return (
+    <HighlightScope onSave={onChange}>
+      <TextBlockView content={content} />
+    </HighlightScope>
+  )
+}
+
+function TextBlockView({ content }: { content: string }) {
   // Content may be plain text (legacy) or HTML (rich text)
-  const isHtml = /<[a-z][\s\S]*>/i.test(content)
-  if (isHtml) {
+  if (isHtmlContent(content)) {
     // Sanitize HTML before rendering
     const sanitized = sanitizeForDisplay(content)
     return (
@@ -183,9 +204,17 @@ function TextBlock({ content }: { content: string }) {
   }
   // Group consecutive "- item" / "\u2022 item" lines into real bullet lists and
   // "1. item" lines into numbered lists so plain-text cases read like the rich ones.
-  type Block = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[]; start: number }
+  type Block =
+    | { kind: 'p'; text: string }
+    | { kind: 'h'; text: string }
+    | { kind: 'ul' | 'ol'; items: string[]; start: number }
   const blocks: Block[] = []
   for (const line of content.split('\n')) {
+    const heading = line.match(/^\s*#{1,3}\s+(.*)$/)
+    if (heading) {
+      blocks.push({ kind: 'h', text: heading[1] })
+      continue
+    }
     const bullet = line.match(/^\s*[-\u2022\u00B7]\s+(.*)$/)
     const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
     const last = blocks[blocks.length - 1]
@@ -204,6 +233,8 @@ function TextBlock({ content }: { content: string }) {
       {blocks.map((b, i) =>
         b.kind === 'p' ? (
           <p key={i}>{b.text}</p>
+        ) : b.kind === 'h' ? (
+          <h4 key={i}>{b.text}</h4>
         ) : b.kind === 'ul' ? (
           <ul key={i} className="text-block__bullets">{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>
         ) : (
@@ -292,7 +323,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
 
   // Horizontal swipe switches sections on phones
   const onTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) return
+    if (e.touches.length !== 1 || !(window.getSelection()?.isCollapsed ?? true)) return
     // Ignore gestures inside the image viewer, notebooks and horizontally scrolling areas
     if ((e.target as Element).closest('.anatomy-lightbox, .case-personal-notes, .anatomy-gallery__grid, table')) return
     touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
@@ -300,7 +331,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchStart.current
     touchStart.current = null
-    if (!start) return
+    if (!start || !(window.getSelection()?.isCollapsed ?? true)) return
     const dx = e.changedTouches[0].clientX - start.x
     const dy = e.changedTouches[0].clientY - start.y
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return
@@ -579,6 +610,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
             <SectionContent
               sectionKey={activeSection}
               surgicalCase={surgicalCase}
+              onUpdateCase={onUpdate}
             />
           </div>
         </main>

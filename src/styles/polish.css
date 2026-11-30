@@ -1106,3 +1106,132 @@ body:has(.case-reader__footer) .toast-region {
     display: none !important;
   }
 }
+
+/* ══════════ Subheadings, lists and highlights in case text ══════════ */
+
+/* Subheading made with the editor's "หัวข้อย่อย" button (or a "# " line in plain text) */
+.text-block h3,
+.text-block h4,
+.text-block--rich h3,
+.text-block--rich h4,
+.rte-content h3,
+.rte-content h4,
+.print-rich h3,
+.print-rich h4,
+.print-plain h4 {
+  margin: 1.1rem 0 0.45rem;
+  padding: 0.15rem 0 0.15rem 0.65rem;
+  border-left: 3px solid var(--accent);
+  color: var(--accent-dark);
+  font-size: 1.08em;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.text-block > h4:first-child,
+.text-block--rich > h4:first-child,
+.text-block--rich > h3:first-child,
+.rte-content > h4:first-child {
+  margin-top: 0.2rem;
+}
+
+/* Lists inside rich text (editor list buttons, or saved from plain-text lists) */
+.text-block--rich ul,
+.text-block--rich ol,
+.rte-content ul,
+.rte-content ol,
+.print-rich ul,
+.print-rich ol {
+  margin: 0.35rem 0 0.8rem;
+  padding-left: 1.4rem;
+  white-space: normal;
+}
+
+.text-block--rich li,
+.rte-content li {
+  margin: 0.2rem 0;
+}
+
+.text-block--rich ul li::marker {
+  color: var(--accent);
+}
+
+.text-block--rich ol li::marker {
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+/* Highlighted words keep dark text so they stay readable in dark mode */
+.text-block span[style*='background-color']:not([style*='transparent']),
+.rte-content span[style*='background-color']:not([style*='transparent']),
+.print-rich span[style*='background-color']:not([style*='transparent']) {
+  padding: 0.05em 0.12em;
+  border-radius: 3px;
+  color: #1f2933;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Editor toolbar: text button for "หัวข้อย่อย" */
+.rte-btn--text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Reader: floating highlight bar shown when text is selected */
+.highlight-toolbar {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg, 0 10px 30px rgba(31, 42, 58, 0.18));
+  transform: translateX(-50%);
+  animation: fade-in 0.15s ease-out;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.highlight-toolbar__label {
+  padding: 0 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.highlight-toolbar__swatch {
+  width: 32px;
+  height: 32px;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.highlight-toolbar__swatch:active {
+  transform: scale(0.9);
+}
+
+.highlight-toolbar__clear {
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media print {
+  .highlight-toolbar {
+    display: none;
+  }
+}

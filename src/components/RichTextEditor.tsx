@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { sanitizeHtml } from '../utils/sanitizer'
+import { isHtmlContent, plainTextToHtml, sanitizeHtml } from '../utils/sanitizer'
 
 interface RichTextEditorProps {
   value: string
@@ -36,7 +36,8 @@ export function RichTextEditor({ value, onChange, placeholder, rows = 4, id }: R
     const el = editorRef.current
     if (!el) return
     if (skipNextSync.current) { skipNextSync.current = false; return }
-    const sanitized = sanitizeHtml(value)
+    // Legacy plain text gets one block per line so subheading/list tools apply per line
+    const sanitized = sanitizeHtml(isHtmlContent(value) ? value : plainTextToHtml(value))
     if (el.innerHTML !== sanitized) el.innerHTML = sanitized
   }, [value])
 
@@ -85,6 +86,19 @@ export function RichTextEditor({ value, onChange, placeholder, rows = 4, id }: R
 
   const queryActive = (cmd: string) => {
     try { return document.queryCommandState(cmd) } catch { return false }
+  }
+
+  const isInSubheading = () => {
+    try { return /^h[1-6]$/i.test(document.queryCommandValue('formatBlock')) } catch { return false }
+  }
+
+  /** Toggle the current line(s) between a subheading and normal text */
+  const toggleSubheading = () => {
+    editorRef.current?.focus()
+    // Safari needs the angle-bracket form; Chrome accepts both
+    execCmd('formatBlock', isInSubheading() ? '<div>' : '<h4>')
+    handleInput()
+    setTimeout(updateFloat, 50)
   }
 
   const minHeight = `${rows * 1.65 * 16}px`
@@ -144,6 +158,33 @@ export function RichTextEditor({ value, onChange, placeholder, rows = 4, id }: R
           title="ขีดเส้นใต้ (Ctrl+U)" aria-label="ขีดเส้นใต้"
         >
           <span style={{ textDecoration: 'underline' }}>U</span>
+        </button>
+
+        <div className="rte-divider" aria-hidden="true" />
+
+        <button
+          type="button"
+          className={`rte-btn rte-btn--text ${isInSubheading() ? 'rte-btn--active' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); toggleSubheading() }}
+          title="หัวข้อย่อย — ทำบรรทัดนี้เป็นหัวข้อ" aria-label="หัวข้อย่อย"
+        >
+          หัวข้อย่อย
+        </button>
+        <button
+          type="button"
+          className={`rte-btn ${queryActive('insertUnorderedList') ? 'rte-btn--active' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); applyFormat('insertUnorderedList') }}
+          title="รายการแบบจุด" aria-label="รายการแบบจุด"
+        >
+          •≡
+        </button>
+        <button
+          type="button"
+          className={`rte-btn ${queryActive('insertOrderedList') ? 'rte-btn--active' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); applyFormat('insertOrderedList') }}
+          title="รายการแบบเลขลำดับ" aria-label="รายการแบบเลขลำดับ"
+        >
+          1.≡
         </button>
 
         <div className="rte-divider" aria-hidden="true" />
