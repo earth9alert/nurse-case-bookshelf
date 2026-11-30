@@ -184,7 +184,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
               onChange={(e) => setRoomText(e.target.value)} />
           </label>
           <label>
-            ของในตะกร้า
+            ของในรถ
             <textarea rows={4} maxLength={MAX_LONG_TEXT} value={basketText}
               onChange={(e) => setBasketText(e.target.value)} />
           </label>

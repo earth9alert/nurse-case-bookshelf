@@ -137,7 +137,7 @@ function SectionContent({
           <div className="equipment-grid">
             <EquipmentList title="ของใน Store" items={surgicalCase.equipment.store} icon="📦" />
             <EquipmentList title="ของในห้องเวช" items={surgicalCase.equipment.room} icon="🏥" />
-            <EquipmentList title="ของในตะกร้า" items={surgicalCase.equipment.basket} icon="🧺" />
+            <EquipmentList title="ของในรถ" items={surgicalCase.equipment.basket} icon="🛒" />
           </div>
           {gallery}
         </>

@@ -132,7 +132,7 @@ export function CasePrintView({ surgicalCase, onClose }: CasePrintViewProps) {
                     ))}</ul>
                   </div>
                   <div className="print-equipment__col">
-                    <h3>🧺 ของในตะกร้า</h3>
+                    <h3>🛒 ของในรถ</h3>
                     <ul>{surgicalCase.equipment.basket.map((item, i) => (
                       <li key={i} className={item.trim() ? undefined : 'equipment-list__blank'}>
                         {item.trim() ? item : '\u00a0'}
