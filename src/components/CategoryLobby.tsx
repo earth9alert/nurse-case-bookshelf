@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { DEFAULT_CATEGORIES, UNCATEGORIZED_ID, type Category, type SurgicalCase } from '../types/case'
+import { Icon } from './Icon'
 
 interface CategoryLobbyProps {
   categories: Category[]
@@ -140,7 +141,7 @@ export function CategoryLobby({
               >
                 {/* Drag handle */}
                 <div className="lobby__drag-handle" aria-hidden="true" title="ลากเพื่อเรียงลำดับ">
-                  ⠿
+                  <Icon name="grip" size={18} />
                 </div>
 
                 <button
@@ -169,7 +170,7 @@ export function CategoryLobby({
                       aria-label={`แก้ไขหมวด ${cat.name}`}
                       title="แก้ไข"
                     >
-                      ✏️
+                      <Icon name="pencil" size={16} />
                     </button>
                     {!isDefault(cat.id) && (
                       <button
@@ -182,7 +183,7 @@ export function CategoryLobby({
                         aria-label={`ลบหมวด ${cat.name}`}
                         title="ลบ"
                       >
-                        🗑️
+                        <Icon name="trash" size={16} />
                       </button>
                     )}
                   </div>

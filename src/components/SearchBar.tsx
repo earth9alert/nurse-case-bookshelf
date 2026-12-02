@@ -10,7 +10,7 @@ export function SearchBar({ query, onChange, placeholder = 'ค้นหา...',
   return (
     <div className="search-bar" role="search">
       <label htmlFor={id} className="search-bar__label">
-        <span className="search-bar__icon" aria-hidden="true">🔍</span>
+        <span className="search-bar__icon" aria-hidden="true"><Icon name="search" size={18} /></span>
       </label>
       <input
         id={id}
@@ -30,9 +30,11 @@ export function SearchBar({ query, onChange, placeholder = 'ค้นหา...',
           onClick={() => onChange('')}
           aria-label="ล้างการค้นหา"
         >
-          ✕
+          <Icon name="x" size={16} />
         </button>
       )}
     </div>
   )
 }
+
+import { Icon } from './Icon'

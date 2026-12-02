@@ -1,5 +1,6 @@
 import type { RecentCase } from '../hooks/useRecentCases'
 import type { SurgicalCase } from '../types/case'
+import { Icon } from './Icon'
 
 interface RecentCasesPanelProps {
   recentCases: RecentCase[]
@@ -28,14 +29,14 @@ export function RecentCasesPanel({
   return (
     <section className="recent-cases">
       <div className="recent-cases__header">
-        <h3>📖 เคสที่เปิดล่าสุด</h3>
+        <h3><Icon name="bookOpen" size={19} /> เคสที่เปิดล่าสุด</h3>
         <button
           type="button"
           className="btn-clear-recent"
           onClick={onClearRecent}
           title="ล้างประวัติ"
         >
-          ×
+          <Icon name="x" size={16} />
         </button>
       </div>
       <ul className="recent-cases__list">

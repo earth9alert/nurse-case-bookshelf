@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { AnatomyImage } from '../types/case'
 import { processImageFile, canAddMoreImages } from '../utils/imageUpload'
+import { Icon } from './Icon'
 
 interface AnatomyImageUploadProps {
   images: AnatomyImage[]
@@ -10,7 +11,7 @@ interface AnatomyImageUploadProps {
   onBusyChange?: (busy: boolean) => void
 }
 
-export function AnatomyImageUpload({ images, label = '📷 อัปโหลดรูป', onChange, onBusyChange }: AnatomyImageUploadProps) {
+export function AnatomyImageUpload({ images, label = 'อัปโหลดรูป', onChange, onBusyChange }: AnatomyImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -75,6 +76,7 @@ export function AnatomyImageUpload({ images, label = '📷 อัปโหลด
           disabled={loading || !canAddMoreImages(images.length)}
           onClick={() => inputRef.current?.click()}
         >
+          <Icon name={loading ? 'sync' : 'camera'} size={18} className={loading ? 'icon--spin' : undefined} />
           {loading ? 'กำลังอัปโหลด...' : label}
         </button>
         <span className="anatomy-upload__hint">

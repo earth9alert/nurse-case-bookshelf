@@ -37,7 +37,7 @@ export function BookSpine({ surgicalCase, onClick }: BookSpineProps) {
       <span className="book-spine__subtitle">{surgicalCase.subtitle}</span>
       {totalImages > 0 && (
         <span className="book-spine__img-badge" aria-hidden="true">
-          🖼{totalImages}
+          {totalImages} รูป
         </span>
       )}
       <span className="book-spine__date" aria-hidden="true">{dateStr}</span>

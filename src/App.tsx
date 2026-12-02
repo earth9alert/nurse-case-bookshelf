@@ -23,7 +23,9 @@ import './App.css'
 import './styles/polish.css'
 import { runViewTransition } from './utils/viewTransition'
 import { LobbyHero } from './components/LobbyHero'
+import { AppLogo, Icon } from './components/Icon'
 import './styles/refresh.css'
+import './styles/refresh-v2.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -347,11 +349,11 @@ function App() {
         <div className="app-header__brand">
           {view !== 'lobby' && (
             <button type="button" className="btn-back-lobby" onClick={goBack} aria-label="ย้อนกลับ" title="ย้อนกลับ">
-              ←
+              <Icon name="arrowLeft" size={22} />
             </button>
           )}
           <button type="button" className="app-header__home" onClick={goHome} aria-label="หน้าหลัก">
-            <span className="app-header__icon" aria-hidden="true">📚</span>
+            <span className="app-header__icon" aria-hidden="true"><AppLogo size={40} /></span>
           </button>
           <div className="app-header__titles">
             <h1>
@@ -372,7 +374,7 @@ function App() {
             aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}
             title={dark ? 'โหมดสว่าง (D)' : 'โหมดมืด (D)'}
           >
-            {dark ? '☀️' : '🌙'}
+            <Icon name={dark ? 'sun' : 'moon'} size={20} />
           </button>
           <button
             type="button"
@@ -383,7 +385,7 @@ function App() {
             aria-expanded={menuOpen}
             title="สำรอง / นำเข้าข้อมูล"
           >
-            ☰
+            <Icon name="menu" size={21} />
           </button>
         </div>
 
@@ -396,7 +398,7 @@ function App() {
             )}
             {view === 'room' && (
               <button type="button" className="btn-add-case" onClick={() => openEditor()}>
-                <span aria-hidden="true">＋</span> เพิ่มเคส
+                <Icon name="plus" size={18} /> เพิ่มเคส
               </button>
             )}
           </div>
@@ -496,10 +498,10 @@ function App() {
             </div>
             {roomCases.length === 0 ? (
               <div className="empty-state">
-                <span className="empty-state__icon" aria-hidden="true">📖</span>
+                <span className="empty-state__icon" aria-hidden="true"><Icon name="bookOpen" size={34} /></span>
                 <strong>ห้องนี้ยังไม่มีเคส</strong>
                 <p>เพิ่มเคสแรกเพื่อเริ่มเตรียมตัวก่อนเข้าผ่าตัด</p>
-                <button type="button" className="btn-primary" onClick={() => openEditor()}>＋ เพิ่มเคสแรก</button>
+                <button type="button" className="btn-primary" onClick={() => openEditor()}><Icon name="plus" size={18} /> เพิ่มเคสแรก</button>
               </div>
             ) : (
               <ul>
@@ -508,7 +510,7 @@ function App() {
                     <button type="button" className="case-list__item" onClick={() => openCase(c)}>
                       <span className="case-list__dot" style={{ background: c.color }} />
                       <span>
-                        <strong>{c.isFavorite && <span className="case-list__star" aria-label="เคสโปรด">★ </span>}{c.title}</strong>
+                        <strong>{c.title}</strong>
                         <small>{c.subtitle}</small>
                       </span>
                     </button>
@@ -521,16 +523,16 @@ function App() {
                         aria-label={c.isFavorite ? `เอา ${c.title} ออกจากเคสโปรด` : `เพิ่ม ${c.title} เป็นเคสโปรด`}
                         title={c.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
                       >
-                        {c.isFavorite ? '★' : '☆'}
+                        <Icon name="star" size={18} filled={Boolean(c.isFavorite)} />
                       </button>
                       <button type="button" onClick={() => openEditor(c)} aria-label={`แก้ไขเคส ${c.title}`} title="แก้ไข">
-                        ✏️
+                        <Icon name="pencil" size={18} />
                       </button>
                       <button type="button" onClick={() => handleDuplicate(c)} aria-label={`คัดลอกเคส ${c.title}`} title="คัดลอก">
-                        📋
+                        <Icon name="copy" size={18} />
                       </button>
                       <button type="button" onClick={() => openPrint(c)} aria-label={`ส่งออก PDF เคส ${c.title}`} title="บันทึก PDF / พิมพ์">
-                        📤
+                        <Icon name="printer" size={18} />
                       </button>
                       <button
                         type="button"
@@ -539,7 +541,7 @@ function App() {
                         title="ลบ"
                         onClick={() => handleDeleteCase(c)}
                       >
-                        🗑️
+                        <Icon name="trash" size={18} />
                       </button>
                     </div>
                   </li>

@@ -4,6 +4,7 @@ import { RichTextEditor } from './RichTextEditor'
 import { TemplateSelector } from './TemplateSelector'
 import type { AnatomyImage, Category, SectionKey, SurgicalCase } from '../types/case'
 import { UNCATEGORIZED_ID } from '../types/case'
+import { Icon } from './Icon'
 
 interface CaseEditorProps {
   initial?: SurgicalCase
@@ -124,7 +125,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
   const imgUpload = (key: SectionKey) => (
     <AnatomyImageUpload
       images={sectionImages(key)}
-      label={`📷 เพิ่มรูป (${sectionImages(key).length} รูป)`}
+      label={`เพิ่มรูป (${sectionImages(key).length} รูป)`}
       onChange={(next) => updateImages(key, next)}
       onBusyChange={handleBusyChange}
     />
@@ -136,7 +137,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         <header className="editor-form__header">
           <h2 id="editor-title">{initial ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'}</h2>
           <button type="button" className="btn-close" onClick={handleCancel} aria-label="ปิด">
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </header>
 

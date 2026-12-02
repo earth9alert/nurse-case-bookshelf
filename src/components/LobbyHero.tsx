@@ -1,4 +1,5 @@
 import type { SurgicalCase } from '../types/case'
+import { Icon } from './Icon'
 
 interface LobbyHeroProps {
   cases: SurgicalCase[]
@@ -53,7 +54,7 @@ export function LobbyHero({ cases, roomCount, onOpenCase, continueCase }: LobbyH
             <small>อ่านต่อ</small>
             <strong>{continueCase.title}</strong>
           </span>
-          <span className="lobby-hero__continue-arrow" aria-hidden="true">→</span>
+          <span className="lobby-hero__continue-arrow" aria-hidden="true"><Icon name="arrowRight" size={18} /></span>
         </button>
       )}
     </section>

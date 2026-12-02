@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isHtmlContent, sanitizeForDisplay } from '../utils/sanitizer'
 import { HighlightScope } from './HighlightScope'
+import { Icon } from './Icon'
 import { AnatomyGallery } from './AnatomyGallery'
 import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
@@ -11,6 +12,7 @@ const READING_FONT_SIZES = [16, 18, 20, 22, 24, 26, 28]
 type ReadingSettings = typeof DEFAULT_READING_SETTINGS
 
 const READ_PROGRESS_KEY = 'nurse-bookshelf-read-progress'
+const EQUIPMENT_CHECK_KEY = 'nurse-bookshelf-equipment-check'
 
 interface CaseReaderProps {
   surgicalCase: SurgicalCase
@@ -134,11 +136,7 @@ function SectionContent({
     case 'equipment':
       return (
         <>
-          <div className="equipment-grid">
-            <EquipmentList title="ของใน Store" items={surgicalCase.equipment.store} icon="📦" />
-            <EquipmentList title="ของในห้องเวช" items={surgicalCase.equipment.room} icon="🏥" />
-            <EquipmentList title="ของในรถ" items={surgicalCase.equipment.basket} icon="🛒" />
-          </div>
+          <EquipmentChecklist surgicalCase={surgicalCase} />
           {gallery}
         </>
       )
@@ -178,7 +176,7 @@ function TextBlockView({ content }: { content: string }) {
     )
   }
   if (!content.trim()) {
-    return <p className="text-block__empty">ยังไม่มีข้อมูลในหัวข้อนี้ — กด ✏️ แก้ไข เพื่อเพิ่ม</p>
+    return <p className="text-block__empty">ยังไม่มีข้อมูลในหัวข้อนี้ — กดปุ่มแก้ไขด้านบนเพื่อเพิ่ม</p>
   }
   const bulletMarkers = content.match(/\*\s+/g)?.length ?? 0
   const bulletItems = content.split(/\*\s+/).map((item) => item.trim()).filter(Boolean)
@@ -245,16 +243,144 @@ function TextBlockView({ content }: { content: string }) {
   )
 }
 
-function EquipmentList({ title, items, icon }: { title: string; items: string[]; icon: string }) {
+function loadEquipmentChecks(caseId: string): Set<string> {
+  try {
+    const all = JSON.parse(localStorage.getItem(EQUIPMENT_CHECK_KEY) ?? '{}') as Record<string, unknown>
+    const keys = all[caseId]
+    return new Set(Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function saveEquipmentChecks(caseId: string, keys: Set<string>) {
+  try {
+    const all = JSON.parse(localStorage.getItem(EQUIPMENT_CHECK_KEY) ?? '{}') as Record<string, string[]>
+    if (keys.size > 0) all[caseId] = [...keys]
+    else delete all[caseId]
+    localStorage.setItem(EQUIPMENT_CHECK_KEY, JSON.stringify(all))
+  } catch { /* ignore */ }
+}
+
+type EquipmentGroup = 'store' | 'room' | 'basket'
+
+const EQUIPMENT_GROUPS: { key: EquipmentGroup; title: string; icon: string }[] = [
+  { key: 'store', title: 'ของใน Store', icon: '📦' },
+  { key: 'room', title: 'ของในห้องเวช', icon: '🏥' },
+  { key: 'basket', title: 'ของในรถ', icon: '🛒' },
+]
+
+/** Equipment as a pre-op checklist: tap an item when it's ready. Saved on this device. */
+function EquipmentChecklist({ surgicalCase }: { surgicalCase: SurgicalCase }) {
+  const [checked, setChecked] = useState<Set<string>>(() => loadEquipmentChecks(surgicalCase.id))
+  // Key by group + position + text, so editing the list never ticks the wrong item
+  const keyOf = (group: EquipmentGroup, index: number, item: string) => `${group}:${index}:${item.trim()}`
+  const allKeys = EQUIPMENT_GROUPS.flatMap(({ key }) =>
+    surgicalCase.equipment[key].flatMap((item, i) => (item.trim() ? [keyOf(key, i, item)] : [])),
+  )
+  const doneCount = allKeys.filter((k) => checked.has(k)).length
+
+  const update = (next: Set<string>) => {
+    setChecked(next)
+    saveEquipmentChecks(surgicalCase.id, next)
+  }
+  const toggle = (key: string) => {
+    const next = new Set(checked)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    update(next)
+  }
+
+  if (allKeys.length === 0) {
+    return <p className="text-block__empty">ยังไม่มีรายการอุปกรณ์ — กดปุ่มแก้ไขด้านบนเพื่อเพิ่ม</p>
+  }
+
+  const allDone = doneCount === allKeys.length
+
+  return (
+    <div className="equipment-check">
+      <div className={`equipment-check__bar${allDone ? ' is-done' : ''}`}>
+        <span className="equipment-check__icon" aria-hidden="true">
+          <Icon name={allDone ? 'check' : 'listCheck'} size={20} />
+        </span>
+        <div className="equipment-check__text">
+          <strong>{allDone ? 'เตรียมของครบแล้ว' : 'เช็กของก่อนเข้าเคส'}</strong>
+          <span>แตะรายการที่เตรียมแล้ว · {doneCount}/{allKeys.length}</span>
+        </div>
+        {doneCount > 0 && (
+          <button type="button" className="equipment-check__reset" onClick={() => update(new Set())}>
+            เริ่มใหม่
+          </button>
+        )}
+        <div
+          className="equipment-check__meter"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={allKeys.length}
+          aria-valuenow={doneCount}
+          aria-label={`เตรียมแล้ว ${doneCount} จาก ${allKeys.length}`}
+        >
+          <span style={{ width: `${(doneCount / allKeys.length) * 100}%` }} />
+        </div>
+      </div>
+      <div className="equipment-grid">
+        {EQUIPMENT_GROUPS.map(({ key, title, icon }) => (
+          <EquipmentList
+            key={key}
+            title={title}
+            icon={icon}
+            items={surgicalCase.equipment[key]}
+            isChecked={(i, item) => checked.has(keyOf(key, i, item))}
+            onToggle={(i, item) => toggle(keyOf(key, i, item))}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function EquipmentList({
+  title,
+  items,
+  icon,
+  isChecked,
+  onToggle,
+}: {
+  title: string
+  items: string[]
+  icon: string
+  isChecked: (index: number, item: string) => boolean
+  onToggle: (index: number, item: string) => void
+}) {
+  const realCount = items.filter((item) => item.trim()).length
+  const done = items.filter((item, i) => item.trim() && isChecked(i, item)).length
   return (
     <div className="equipment-list">
-      <h3><span aria-hidden="true">{icon}</span> {title}</h3>
+      <h3>
+        <span aria-hidden="true">{icon}</span> {title}
+        {realCount > 0 && <span className="equipment-list__count">{done}/{realCount}</span>}
+      </h3>
       <ul>
-        {items.map((item, i) => (
-          <li key={i} className={item.trim() ? undefined : 'equipment-list__blank'}>
-            {item.trim() ? item : '\u00a0'}
-          </li>
-        ))}
+        {items.map((item, i) =>
+          item.trim() ? (
+            <li key={i}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={isChecked(i, item)}
+                className={`equipment-item${isChecked(i, item) ? ' is-checked' : ''}`}
+                onClick={() => onToggle(i, item)}
+              >
+                <span className="equipment-item__box" aria-hidden="true">
+                  <Icon name="check" size={14} />
+                </span>
+                <span className="equipment-item__text">{item}</span>
+              </button>
+            </li>
+          ) : (
+            <li key={i} className="equipment-list__blank">{'\u00a0'}</li>
+          ),
+        )}
       </ul>
     </div>
   )
@@ -390,14 +516,14 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
       <div className="case-reader">
         <header className="case-reader__header">
           <button type="button" className="btn-back" onClick={handleClose} aria-label="กลับชั้นวาง">
-            ← <span className="btn-back__label">กลับ</span>
+            <Icon name="arrowLeft" size={20} /> <span className="btn-back__label">กลับ</span>
           </button>
           <div className="case-reader__title-block">
             <h1 id="reader-title">{surgicalCase.title}</h1>
             {surgicalCase.subtitle && <p>{surgicalCase.subtitle}</p>}
             <span className="case-reader__meta">
               อัปเดตล่าสุด: {formatUpdatedAt(surgicalCase.updatedAt)}
-              {totalImages > 0 && ` · 🖼 ${totalImages} รูป`}
+              {totalImages > 0 && ` · ${totalImages} รูป`}
             </span>
           </div>
           <div className="case-reader__header-end">
@@ -411,12 +537,12 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                   aria-label={surgicalCase.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
                   title={surgicalCase.isFavorite ? 'เอาออกจากเคสโปรด' : 'เพิ่มเป็นเคสโปรด'}
                 >
-                  {surgicalCase.isFavorite ? '★' : '☆'}
+                  <Icon name="star" size={20} filled={Boolean(surgicalCase.isFavorite)} />
                 </button>
               )}
               {onEdit && (
                 <button type="button" className="reader-tool" onClick={onEdit} aria-label="แก้ไขเคสนี้" title="แก้ไข">
-                  ✏️
+                  <Icon name="pencil" size={20} />
                 </button>
               )}
               <button
@@ -426,7 +552,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                 aria-label="บันทึก PDF หรือพิมพ์เคสนี้"
                 title="บันทึก PDF / พิมพ์"
               >
-                🖨️
+                <Icon name="printer" size={20} />
               </button>
             </div>
             <div
@@ -462,7 +588,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                 title={section.label}
               >
                 <span className="section-nav__num">
-                  {readSections.has(section.key) ? '✓' : idx + 1}
+                  {readSections.has(section.key) ? <Icon name="check" size={13} /> : idx + 1}
                 </span>
                 <span className="section-nav__label">{section.shortLabel}</span>
                 {(hasImages || hasNotes) && (
@@ -496,7 +622,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               onClick={() => setIsDisplayOpen((open) => !open)}
               title="ขนาดตัวอักษรและระยะบรรทัด"
             >
-              <span aria-hidden="true">Aa</span> <span className="reading-controls__toggle-text">การแสดงผล</span>
+              <span className="reading-controls__aa" aria-hidden="true">Aa</span> <span className="reading-controls__toggle-text">การแสดงผล</span>
             </button>
             <button
               type="button"
@@ -504,7 +630,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               aria-expanded={isNotesOpen}
               onClick={() => setIsNotesOpen((open) => !open)}
             >
-              {isNotesOpen ? '✕ ปิดสมุดจด' : '📝 สมุดจด'}
+              <Icon name={isNotesOpen ? 'x' : 'notebook'} size={17} /> {isNotesOpen ? 'ปิดสมุดจด' : 'สมุดจด'}
             </button>
             {isDisplayOpen && (
             <div className="reading-controls__panel">
@@ -607,7 +733,10 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               </div>
             </section>
           )}
-          <h2 key={`title-${activeSection}`} className="case-reader__section-title">{SECTIONS[sectionIndex]?.label}</h2>
+          <h2 key={`title-${activeSection}`} className="case-reader__section-title">
+            <span className="case-reader__section-num" aria-hidden="true">{sectionIndex + 1}</span>
+            <span>{SECTIONS[sectionIndex]?.label}</span>
+          </h2>
           <div
             key={`body-${activeSection}`}
             className={`case-reader__text section-enter${sectionDir ? ` section-enter--${sectionDir}` : ''}`}
@@ -629,7 +758,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
             disabled={!prevSection}
             aria-label={prevSection ? `ก่อนหน้า: ${prevSection.label}` : 'ไม่มีหัวข้อก่อนหน้า'}
           >
-            ←
+            <Icon name="arrowLeft" size={20} />
           </button>
           <button
             type="button"
@@ -637,11 +766,11 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
             onClick={() => markRead(activeSection)}
             disabled={readSections.has(activeSection)}
           >
-            {readSections.has(activeSection) ? 'อ่านแล้ว ✓' : 'อ่านแล้ว'}
+            {readSections.has(activeSection) && <Icon name="check" size={17} />} อ่านแล้ว
           </button>
           {nextSection ? (
             <button type="button" className="btn-next" onClick={() => goToSection(nextSection.key)}>
-              <span className="btn-next__label">ถัดไป: {nextSection.shortLabel}</span> →
+              <span className="btn-next__label">ถัดไป: {nextSection.shortLabel}</span> <Icon name="arrowRight" size={19} />
             </button>
           ) : (
             <button
@@ -649,7 +778,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               className="btn-next btn-next--finish"
               onClick={() => { markRead(activeSection); handleClose() }}
             >
-              {allRead ? '✓ พร้อมเข้าเคส' : 'จบแล้ว'} — ปิด
+              <Icon name="check" size={19} /> {allRead ? 'พร้อมเข้าเคส — ปิด' : 'จบแล้ว — ปิด'}
             </button>
           )}
         </footer>

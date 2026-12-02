@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SurgicalCase } from '../types/case'
 import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
+import { Icon } from './Icon'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
@@ -185,27 +186,27 @@ export function BackupRestore({
           >
             <header className="sheet__header">
               <h2 id="app-menu-title">ข้อมูลของฉัน</h2>
-              <button type="button" className="icon-btn" onClick={onClose} aria-label="ปิดเมนู">✕</button>
+              <button type="button" className="icon-btn" onClick={onClose} aria-label="ปิดเมนู"><Icon name="x" size={20} /></button>
             </header>
 
             <div className="sheet__stats">
               <div><strong>{cases.length}</strong><span>เคส</span></div>
               <div><strong>{imageCount}</strong><span>รูปภาพ</span></div>
-              <div><strong>{cloudEnabled ? '☁️' : '📱'}</strong><span>{cloudEnabled ? 'ซิงก์ cloud' : 'เก็บในเครื่อง'}</span></div>
+              <div><strong><Icon name={cloudEnabled ? 'cloudCheck' : 'device'} size={22} /></strong><span>{cloudEnabled ? 'ซิงก์ cloud' : 'เก็บในเครื่อง'}</span></div>
             </div>
 
             <h3 className="sheet__section">สำรองข้อมูล</h3>
             <div className="sheet__list">
               <button type="button" className="sheet__item" onClick={() => { handleExport(); onClose() }}>
-                <span className="sheet__item-icon" aria-hidden="true">💾</span>
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="download" /></span>
                 <span><strong>สำรองแบบเต็ม</strong><small>ไฟล์ JSON พร้อมรูปภาพ — ใช้กู้คืนได้ครบ</small></span>
               </button>
               <button type="button" className="sheet__item" onClick={() => { handleExportReadable(); onClose() }}>
-                <span className="sheet__item-icon" aria-hidden="true">📄</span>
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="fileText" /></span>
                 <span><strong>Export แบบอ่านง่าย</strong><small>ไฟล์ JSON ไม่มีรูป ขนาดเล็ก</small></span>
               </button>
               <button type="button" className="sheet__item" onClick={() => { fileInputRef.current?.click(); onClose() }}>
-                <span className="sheet__item-icon" aria-hidden="true">📂</span>
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="upload" /></span>
                 <span><strong>นำเข้าข้อมูล</strong><small>เลือกไฟล์ backup (.json) เพื่อผสมหรือแทนที่</small></span>
               </button>
             </div>
@@ -215,7 +216,7 @@ export function BackupRestore({
                 <h3 className="sheet__section">ข้อมูลเดิมในเครื่องนี้</h3>
                 <div className="sheet__list">
                   <button type="button" className="sheet__item" onClick={() => { handleExportLocalBackup(); onClose() }}>
-                    <span className="sheet__item-icon" aria-hidden="true">🛟</span>
+                    <span className="sheet__item-icon" aria-hidden="true"><Icon name="lifebuoy" /></span>
                     <span>
                       <strong>ดาวน์โหลดข้อมูลก่อนซิงก์</strong>
                       <small>
@@ -225,7 +226,7 @@ export function BackupRestore({
                     </span>
                   </button>
                   <button type="button" className="sheet__item" onClick={handleDiscardLocalBackup}>
-                    <span className="sheet__item-icon" aria-hidden="true">🗑️</span>
+                    <span className="sheet__item-icon" aria-hidden="true"><Icon name="trash" /></span>
                     <span><strong>ลบสำเนานี้</strong><small>เมื่อกู้ข้อมูลเสร็จแล้ว</small></span>
                   </button>
                 </div>
@@ -241,7 +242,7 @@ export function BackupRestore({
                   onClick={handleClearLocalStorage}
                   disabled={!canClearCache}
                 >
-                  <span className="sheet__item-icon" aria-hidden="true">🧹</span>
+                  <span className="sheet__item-icon" aria-hidden="true"><Icon name="broom" /></span>
                   <span>
                     <strong>ล้างแคชในเครื่อง</strong>
                     <small>{canClearCache ? 'โหลดข้อมูลใหม่จาก cloud' : 'รอให้ซิงก์เสร็จก่อน เพื่อไม่ให้ข้อมูลหาย'}</small>
@@ -249,7 +250,7 @@ export function BackupRestore({
                 </button>
               )}
               <button type="button" className="sheet__item sheet__item--danger" onClick={onResetSample}>
-                <span className="sheet__item-icon" aria-hidden="true">↺</span>
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="rotate" /></span>
                 <span><strong>รีเซ็ตเป็นเคสตัวอย่าง</strong><small>แทนที่เคสทั้งหมด — ควรสำรองก่อน</small></span>
               </button>
             </div>

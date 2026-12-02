@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { type Category } from '../types/case'
+import { Icon } from './Icon'
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
@@ -84,7 +85,7 @@ export function CategoryEditor({ initial, onSave, onCancel }: CategoryEditorProp
         <header className="editor-form__header">
           <h2 id="cat-editor-title">{initial ? 'แก้ไขหมวดหมู่' : 'เพิ่มห้องใหม่'}</h2>
           <button type="button" className="btn-close" onClick={onCancel} aria-label="ปิด">
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </header>
 
