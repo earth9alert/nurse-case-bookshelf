@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AnatomyImageUpload } from './AnatomyImageUpload'
 import { RichTextEditor } from './RichTextEditor'
 import { TemplateSelector } from './TemplateSelector'
@@ -49,6 +49,38 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
   const [roomText, setRoomText] = useState(arrayToLines(initial?.equipment.room ?? []))
   const [basketText, setBasketText] = useState(arrayToLines(initial?.equipment.basket ?? []))
   const [showTemplates, setShowTemplates] = useState(!initial) // show templates only for new case
+  const [uploadsRunning, setUploadsRunning] = useState(0)
+  const handleBusyChange = useCallback((busy: boolean) => {
+    setUploadsRunning((n) => Math.max(0, n + (busy ? 1 : -1)))
+  }, [])
+
+  // Snapshot of the starting state, to warn before throwing away unsaved changes
+  const [startSnapshot] = useState(() => JSON.stringify({
+    form: initial ?? null,
+    store: arrayToLines(initial?.equipment.store ?? []),
+    room: arrayToLines(initial?.equipment.room ?? []),
+    basket: arrayToLines(initial?.equipment.basket ?? []),
+  }))
+  const isDirty = useMemo(() => {
+    const now = JSON.stringify({
+      form: initial ? form : null,
+      store: storeText,
+      room: roomText,
+      basket: basketText,
+    })
+    if (initial) return now !== startSnapshot
+    // New case: anything typed or added counts
+    return Boolean(
+      form.title || form.subtitle || form.dx || form.operation || form.anatomy || form.roomSetup ||
+      form.positioning || form.draping || form.steps || storeText || roomText || basketText ||
+      Object.values(form.images).some((imgs) => (imgs?.length ?? 0) > 0),
+    )
+  }, [initial, form, storeText, roomText, basketText, startSnapshot])
+
+  const handleCancel = () => {
+    if (isDirty && !window.confirm('ยังไม่ได้บันทึกการแก้ไข — ออกโดยไม่บันทึกใช่ไหม?')) return
+    onCancel()
+  }
 
   const update = <K extends keyof SurgicalCase>(key: K, value: SurgicalCase[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -75,6 +107,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (uploadsRunning > 0) return // wait for photos, or they would be left out of the case
     const color = HEX_COLOR_RE.test(form.color) ? form.color : '#c2607a'
     onSave({
       ...form,
@@ -93,6 +126,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
       images={sectionImages(key)}
       label={`📷 เพิ่มรูป (${sectionImages(key).length} รูป)`}
       onChange={(next) => updateImages(key, next)}
+      onBusyChange={handleBusyChange}
     />
   )
 
@@ -101,7 +135,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
       <form className="editor-form" onSubmit={handleSubmit}>
         <header className="editor-form__header">
           <h2 id="editor-title">{initial ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'}</h2>
-          <button type="button" className="btn-close" onClick={onCancel} aria-label="ปิด">
+          <button type="button" className="btn-close" onClick={handleCancel} aria-label="ปิด">
             ✕
           </button>
         </header>
@@ -214,8 +248,10 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         </fieldset>
 
         <footer className="editor-form__footer">
-          <button type="button" className="btn-secondary" onClick={onCancel}>ยกเลิก</button>
-          <button type="submit" className="btn-primary">บันทึก</button>
+          <button type="button" className="btn-secondary" onClick={handleCancel}>ยกเลิก</button>
+          <button type="submit" className="btn-primary" disabled={uploadsRunning > 0}>
+            {uploadsRunning > 0 ? 'รอรูปอัปโหลด…' : 'บันทึก'}
+          </button>
         </footer>
       </form>
     </div>

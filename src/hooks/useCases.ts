@@ -105,6 +105,37 @@ function mergeWithPending(remote: SurgicalCase[], local: SurgicalCase[], pending
   return merged
 }
 
+/**
+ * Cases are replaced (never mutated) on every edit, so a different object than the one
+ * loaded from the cache means it was edited while the cloud copy was loading.
+ */
+function applyEditsMadeDuringLoad(
+  loaded: SurgicalCase[],
+  cached: SurgicalCase[],
+  current: SurgicalCase[],
+  pending: PendingChanges,
+): SurgicalCase[] {
+  const cachedById = new Map(cached.map((c) => [c.id, c]))
+  const currentById = new Map(current.map((c) => [c.id, c]))
+  const edited = current.filter((c) => cachedById.get(c.id) !== c)
+  const deleted = cached.filter((c) => !currentById.has(c.id)).map((c) => c.id)
+  if (edited.length === 0 && deleted.length === 0) return loaded
+
+  for (const c of edited) pending.dirty.add(c.id)
+  for (const id of deleted) {
+    pending.deleted.add(id)
+    pending.dirty.delete(id)
+  }
+  const editedById = new Map(edited.map((c) => [c.id, c]))
+  const deletedIds = new Set(deleted)
+  const result = loaded
+    .filter((c) => !deletedIds.has(c.id))
+    .map((c) => editedById.get(c.id) ?? c)
+  const resultIds = new Set(result.map((c) => c.id))
+  for (const c of edited) if (!resultIds.has(c.id)) result.push(c)
+  return result
+}
+
 // ── Hook ────────────────────────────────────────────────────────────────────
 
 export function useCases() {
@@ -172,7 +203,10 @@ export function useCases() {
           savePending(pending.current)
           // Migrate base64 images to Storage; changed cases are uploaded by the sync effect.
           const migrated = await migrateCasesToStorageUrls(merged, userId)
-          setCases(migrated)
+          // The cached list was on screen (and editable) while downloading/migrating: keep
+          // anything changed in the meantime instead of overwriting it with the cloud copy.
+          setCases(applyEditsMadeDuringLoad(migrated, cached, latestCases.current, pending.current))
+          savePending(pending.current)
         } else {
           console.log('[useCases] Supabase empty - seeding from local cache')
         }
@@ -315,6 +349,16 @@ export function useCases() {
     setCases((prev) => prev.map((c) => (ids.has(c.id) ? change(c) : c)))
   }, [])
 
+  /** Put a deleted case back at its old position (undo) */
+  const restoreCase = useCallback((surgicalCase: SurgicalCase, index: number) => {
+    setCases((prev) => {
+      if (prev.some((c) => c.id === surgicalCase.id)) return prev
+      const next = [...prev]
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, surgicalCase)
+      return next
+    })
+  }, [])
+
   const deleteCase = useCallback((id: string) => {
     // Removal is propagated to Supabase by the sync effect.
     setCases((prev) => prev.filter((c) => c.id !== id))
@@ -358,6 +402,7 @@ export function useCases() {
     upsertCase,
     updateManyCases,
     deleteCase,
+    restoreCase,
     importCases,
     duplicateCase,
     toggleFavorite,

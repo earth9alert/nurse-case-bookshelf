@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react'
 import type { AnatomyImage } from '../types/case'
-import { processImageFile, canAddMoreImages, deleteImageFile } from '../utils/imageUpload'
+import { processImageFile, canAddMoreImages } from '../utils/imageUpload'
 
 interface AnatomyImageUploadProps {
   images: AnatomyImage[]
   label?: string
   onChange: (images: AnatomyImage[]) => void
+  /** Tells the editor an upload is running, so it can wait before saving */
+  onBusyChange?: (busy: boolean) => void
 }
 
-export function AnatomyImageUpload({ images, label = '📷 อัปโหลดรูป', onChange }: AnatomyImageUploadProps) {
+export function AnatomyImageUpload({ images, label = '📷 อัปโหลดรูป', onChange, onBusyChange }: AnatomyImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -24,9 +26,10 @@ export function AnatomyImageUpload({ images, label = '📷 อัปโหลด
 
     setError(null)
     setLoading(true)
+    onBusyChange?.(true)
 
+    const next = [...images]
     try {
-      const next = [...images]
       const fileArray = Array.from(files)
       
       for (const file of fileArray) {
@@ -42,11 +45,13 @@ export function AnatomyImageUpload({ images, label = '📷 อัปโหลด
           imageUrl: dataUrl,
         })
       }
-      onChange(next)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ')
     } finally {
+      // Keep every image that did upload, even if a later file in the batch failed
+      if (next.length > images.length) onChange(next)
       setLoading(false)
+      onBusyChange?.(false)
       if (inputRef.current) inputRef.current.value = ''
     }
   }
@@ -56,11 +61,8 @@ export function AnatomyImageUpload({ images, label = '📷 อัปโหลด
   }
 
   const removeImage = (id: string) => {
-    const imgToRemove = images.find(img => img.id === id)
-    if (imgToRemove) {
-      // Delete from Supabase Storage
-      deleteImageFile(imgToRemove.imageUrl)
-    }
+    // Only drop it from the case. The stored file is left alone: the edit may still be
+    // cancelled, and deleting it now would break the saved case (and other devices).
     onChange(images.filter((img) => img.id !== id))
   }
 

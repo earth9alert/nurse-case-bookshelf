@@ -14,12 +14,13 @@ export function RecentCasesPanel({
   onSelectCase,
   onClearRecent,
 }: RecentCasesPanelProps) {
-  if (recentCases.length === 0) return null
-
-  const handleSelectRecent = (caseId: string) => {
-    const found = allCases.find((c) => c.id === caseId)
-    if (found) onSelectCase(found)
-  }
+  // Only cases that still exist, with their current title (they may have been renamed or deleted)
+  const byId = new Map(allCases.map((c) => [c.id, c]))
+  const entries = recentCases.flatMap((r) => {
+    const found = byId.get(r.id)
+    return found ? [{ recent: r, surgicalCase: found }] : []
+  })
+  if (entries.length === 0) return null
 
   return (
     <section className="recent-cases">
@@ -35,14 +36,14 @@ export function RecentCasesPanel({
         </button>
       </div>
       <ul className="recent-cases__list">
-        {recentCases.map((r) => (
+        {entries.map(({ recent: r, surgicalCase }) => (
           <li key={r.id}>
             <button
               type="button"
-              onClick={() => handleSelectRecent(r.id)}
+              onClick={() => onSelectCase(surgicalCase)}
               className="recent-cases__item"
             >
-              <span className="recent-cases__title">{r.title}</span>
+              <span className="recent-cases__title">{surgicalCase.title}</span>
               <span className="recent-cases__time">
                 {formatTimeAgo(r.openedAt)}
               </span>

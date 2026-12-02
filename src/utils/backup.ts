@@ -121,10 +121,11 @@ export interface ImportError {
 }
 
 const MAX_IMPORT_CASES = 1000
-const MAX_FILE_SIZE_MB = 20
+// Full backups embed photos, so allow room for them
+const MAX_FILE_SIZE_MB = 60
 
 export async function importBackup(file: File): Promise<ImportResult | ImportError> {
-  if (!file.name.endsWith('.json') && file.type !== 'application/json') {
+  if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
     return { ok: false, message: 'ไฟล์ต้องเป็น .json เท่านั้น' }
   }
 

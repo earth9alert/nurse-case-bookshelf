@@ -12,6 +12,17 @@ interface SearchResult {
   matches: string[] // หัวข้อที่ตรงกัน เช่น ['title', 'dx', 'steps']
 }
 
+const ENTITIES: Record<string, string> = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
+
+/** Visible text of a section: markup removed (a highlight may split a word), entities decoded */
+function plainText(html: string): string {
+  if (!html.includes('<') && !html.includes('&')) return html
+  return html
+    .replace(/<\/?(p|div|br|li|ul|ol|h[1-6])\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (m) => ENTITIES[m] ?? m)
+}
+
 export function SearchContent({
   query,
   cases,
@@ -20,7 +31,7 @@ export function SearchContent({
 }: SearchContentProps) {
   if (!query.trim()) return null
 
-  const normalize = (s: string) => s.toLowerCase().trim()
+  const normalize = (s: string) => plainText(s).toLowerCase().trim()
   const q = normalize(query)
 
   const results: SearchResult[] = []
@@ -47,6 +58,8 @@ export function SearchContent({
     if (normalize(c.positioning).includes(q)) matches.push('การจัดท่า')
     if (normalize(c.draping).includes(q)) matches.push('การปูผ้า')
     if (normalize(c.steps).includes(q)) matches.push('ขั้นตอน')
+    const notes = [c.personaNotes ?? '', ...Object.values(c.sectionNotes ?? {}).map((n) => n?.text ?? '')]
+    if (notes.some((n) => n && normalize(n).includes(q))) matches.push('สมุดจด')
 
     if (matches.length > 0) {
       results.push({ case: c, matches })

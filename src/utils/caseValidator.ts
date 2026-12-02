@@ -53,7 +53,8 @@ function validateAnatomyImage(img: unknown): AnatomyImage | null {
     imageUrl = o.dataUrl
   }
   
-  if (!imageUrl) return null
+  // Only real images: embedded data URLs or https links (never javascript:, file:, etc.)
+  if (!imageUrl || !(DATA_IMAGE_RE.test(imageUrl) || imageUrl.toLowerCase().startsWith('https://'))) return null
   const annotations = validateHandwritingStrokes(o.annotations)
   return {
     id: o.id,
@@ -254,5 +255,8 @@ export function validateCase(raw: unknown): SurgicalCase | null {
     ...(Object.keys(sectionNotes).length > 0 ? { sectionNotes } : {}),
     ...(typeof o.personaNotes === 'string' ? { personaNotes: o.personaNotes } : {}),
     ...(personalNoteStrokes.length > 0 ? { personalNoteStrokes } : {}),
+    // Keep favorites and template link when restoring a backup
+    ...(o.isFavorite === true ? { isFavorite: true } : {}),
+    ...(typeof o.templateId === 'string' && o.templateId ? { templateId: o.templateId } : {}),
   }
 }

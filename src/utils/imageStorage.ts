@@ -50,14 +50,16 @@ export async function uploadImageToStorage(file: File, userId: string): Promise<
     // Generate unique filename
     const timestamp = Date.now()
     const random = Math.random().toString(36).substring(7)
-    const filename = `${userId}/${timestamp}-${random}-${file.name}`
+    // Storage rejects some characters (Thai, spaces, emoji) in keys — keep only a safe extension
+    const ext = (file.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'jpg'
+    const filename = `${userId}/${timestamp}-${random}.${ext}`
 
     console.log(`[imageStorage] Uploading ${file.name} (${(file.size / 1024).toFixed(1)}KB) to bucket "${BUCKET_NAME}"...`)
 
     // Upload to storage
     const { data, error } = await client.storage
       .from(BUCKET_NAME)
-      .upload(filename, file, { upsert: false })
+      .upload(filename, file, { upsert: false, contentType: file.type || 'image/jpeg' })
 
     if (error) {
       console.error('[imageStorage] Upload error:', error)

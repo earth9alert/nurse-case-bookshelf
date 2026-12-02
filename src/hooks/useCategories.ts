@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_CATEGORIES, type Category } from '../types/case'
 
 const STORAGE_KEY = 'nurse-case-bookshelf-categories'
-const SAVE_DEBOUNCE_MS = 500
 
 function loadCategories(): Category[] {
   try {
@@ -38,14 +37,11 @@ function saveCategories(cats: Category[]): void {
 
 export function useCategories() {
   const [categories, setCategories] = useState<Category[]>(loadCategories)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Rooms change rarely and the list is tiny: save right away, so a room created just
+  // before the app is closed is not lost
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => saveCategories(categories), SAVE_DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
+    saveCategories(categories)
   }, [categories])
 
   const upsertCategory = useCallback((cat: Category) => {

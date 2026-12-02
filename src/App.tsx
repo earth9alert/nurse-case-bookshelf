@@ -65,7 +65,7 @@ function LoadingScreen() {
 
 function App() {
   const {
-    cases, resetToSample, upsertCase, updateManyCases, deleteCase, importCases,
+    cases, resetToSample, upsertCase, updateManyCases, deleteCase, restoreCase, importCases,
     duplicateCase, toggleFavorite, isInitialized, syncStatus,
   } = useCases()
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
@@ -200,15 +200,23 @@ function App() {
 
   const activeCategory = categories.find((c) => c.id === activeCategoryId) ?? null
 
+  // Rooms are stored per device, so a case filed under a room made on another device has no
+  // room here. Show such cases in "ไม่ระบุหมวด" instead of hiding them.
+  const knownCategoryIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories])
+  const roomOf = useCallback(
+    (c: SurgicalCase) => (knownCategoryIds.has(c.categoryId) ? c.categoryId : UNCATEGORIZED_ID),
+    [knownCategoryIds],
+  )
+
   const roomCases = useMemo(() => {
-    const inRoom = cases.filter((c) => c.categoryId === activeCategoryId)
+    const inRoom = cases.filter((c) => roomOf(c) === activeCategoryId)
     const sorted = [...inRoom]
     if (sortMode === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title, 'th'))
     if (sortMode === 'updated') sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     // Favorites float to the top in every mode (stable sort keeps the rest in order)
     sorted.sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)))
     return sorted
-  }, [cases, activeCategoryId, sortMode])
+  }, [cases, activeCategoryId, sortMode, roomOf])
 
   const filteredRoomCases = useMemo(() => {
     const q = normalize(roomQuery)
@@ -219,6 +227,8 @@ function App() {
   const favoriteCases = useMemo(() => cases.filter((c) => c.isFavorite), [cases])
 
   // ── Actions ──
+
+  const dismissToast = useCallback(() => setToast(null), [])
 
   const showToast = useCallback((t: Omit<ToastState, 'id'>) => {
     setToast({ ...t, id: Date.now() })
@@ -232,7 +242,7 @@ function App() {
 
   const openCase = (surgicalCase: SurgicalCase) => {
     setSelectedCaseId(surgicalCase.id)
-    setActiveCategoryId(surgicalCase.categoryId)
+    setActiveCategoryId(roomOf(surgicalCase))
     addRecent(surgicalCase)
     navigate('read')
   }
@@ -250,18 +260,19 @@ function App() {
   const handleSave = (surgicalCase: SurgicalCase) => {
     const isNew = !editingCase
     upsertCase(surgicalCase)
-    setActiveCategoryId(surgicalCase.categoryId)
+    setActiveCategoryId(roomOf(surgicalCase))
     setEditingCase(undefined)
     goBack()
     showToast({ message: isNew ? `เพิ่มเคส "${surgicalCase.title}" แล้ว` : 'บันทึกการแก้ไขแล้ว', tone: 'success' })
   }
 
   const handleDeleteCase = (c: SurgicalCase) => {
+    const index = cases.findIndex((x) => x.id === c.id)
     deleteCase(c.id)
     showToast({
       message: `ลบเคส "${c.title}" แล้ว`,
       actionLabel: 'เลิกทำ',
-      onAction: () => upsertCase(c),
+      onAction: () => restoreCase(c, index),
       duration: 7000,
     })
   }
@@ -601,7 +612,7 @@ function App() {
         variant={confirmDialog.variant}
       />
 
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      <Toast toast={toast} onDismiss={dismissToast} />
     </div>
     </ErrorBoundary>
   )

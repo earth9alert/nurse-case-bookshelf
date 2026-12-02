@@ -1,5 +1,5 @@
 import { uploadImageToStorage, deleteImageFromStorage } from './imageStorage'
-import { getAnonymousUserId } from '../hooks/useSupabase'
+import { getAnonymousUserId, isSupabaseEnabled } from '../hooks/useSupabase'
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_INPUT_MB = 10
@@ -70,6 +70,15 @@ async function compressImage(file: File): Promise<Blob> {
   }
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่ได้'))
+    reader.readAsDataURL(blob)
+  })
+}
+
 /**
  * Process and upload image to Supabase Storage
  * Returns public URL (not base64)
@@ -89,15 +98,20 @@ export async function processImageFile(file: File): Promise<string> {
       throw new Error('ไฟล์ไม่ถูกต้อง — ไม่ใช่ไฟล์รูปภาพจริง')
     }
 
-    // Compress image
+    // Compress image (the canvas may re-encode as JPEG, so use the blob's real type)
     const compressedBlob = await compressImage(file)
-    const compressedFile = new File([compressedBlob], file.name, { type: file.type })
+    const type = compressedBlob.type || 'image/jpeg'
+    const compressedFile = new File([compressedBlob], file.name, { type })
 
-    // Upload to Supabase Storage
-    const userId = getAnonymousUserId()
-    const publicUrl = await uploadImageToStorage(compressedFile, userId)
-
-    return publicUrl
+    // Without cloud sync, or when the upload fails (offline, flaky network), keep the image
+    // inside the case. It is moved to Storage automatically the next time the app loads online.
+    if (!isSupabaseEnabled()) return blobToDataUrl(compressedBlob)
+    try {
+      return await uploadImageToStorage(compressedFile, getAnonymousUserId())
+    } catch (uploadErr) {
+      console.warn('[imageUpload] Upload failed, keeping the image locally for now:', uploadErr)
+      return blobToDataUrl(compressedBlob)
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการประมวลผลรูป'
     console.error('[imageUpload]', err)

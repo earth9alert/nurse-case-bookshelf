@@ -369,7 +369,8 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose()
+      // Escape closes the image viewer first (it handles its own key), not the whole case
+      if (e.key === 'Escape' && !document.querySelector('.anatomy-lightbox')) handleClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)

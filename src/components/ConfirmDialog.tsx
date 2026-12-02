@@ -22,12 +22,14 @@ export function ConfirmDialog({
   variant = 'warning',
 }: ConfirmDialogProps) {
   const confirmBtnRef = useRef<HTMLButtonElement>(null)
+  const cancelBtnRef = useRef<HTMLButtonElement>(null)
 
+  // Destructive actions start on "cancel", so a stray Enter never deletes anything
   useEffect(() => {
-    if (isOpen) {
-      confirmBtnRef.current?.focus()
-    }
-  }, [isOpen])
+    if (!isOpen) return
+    if (variant === 'danger') cancelBtnRef.current?.focus()
+    else confirmBtnRef.current?.focus()
+  }, [isOpen, variant])
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -48,10 +50,10 @@ export function ConfirmDialog({
         <p className="confirm-message">{message}</p>
         <div className="confirm-actions">
           <button
+            ref={cancelBtnRef}
             type="button"
             className="btn-secondary"
             onClick={onCancel}
-            autoFocus={variant !== 'danger'}
           >
             {cancelText}
           </button>
@@ -60,7 +62,6 @@ export function ConfirmDialog({
             type="button"
             className={variant === 'danger' ? 'btn-danger' : 'btn-primary'}
             onClick={onConfirm}
-            autoFocus={variant === 'danger'}
           >
             {confirmText}
           </button>

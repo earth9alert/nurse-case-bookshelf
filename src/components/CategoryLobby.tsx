@@ -27,9 +27,12 @@ export function CategoryLobby({
   const touchDragIndex = useRef<number | null>(null)
   const touchOverIndex = useRef<number | null>(null)
 
+  // Cases from a room that only exists on another device are counted under "ไม่ระบุหมวด"
+  const knownIds = new Set(categories.map((c) => c.id))
+  const roomOf = (categoryId: string) => (knownIds.has(categoryId) ? categoryId : UNCATEGORIZED_ID)
   const categoriesWithCount = categories.map((cat) => ({
     ...cat,
-    count: cases.filter((c) => c.categoryId === cat.id).length,
+    count: cases.filter((c) => roomOf(c.categoryId) === cat.id).length,
   }))
 
   const isDefault = (id: string) => DEFAULT_CATEGORIES.some((d) => d.id === id)
@@ -67,12 +70,17 @@ export function CategoryLobby({
 
   // ── Touch drag handlers ───────────────────────────────────────────────────
 
-  const handleTouchStart = (index: number) => {
+  // Touch reordering starts only from the ⠿ handle: a finger that just scrolls the page
+  // across the doors must never move rooms around.
+  const handleTouchStart = (e: React.TouchEvent, index: number) => {
+    if (!(e.target as Element).closest('.lobby__drag-handle')) return
     touchDragIndex.current = index
     touchOverIndex.current = index
+    setDragIndex(index)
   }
 
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchDragIndex.current === null) return
     const touch = e.touches[0]
     const el = document.elementFromPoint(touch.clientX, touch.clientY)
     const wrapper = el?.closest('[data-door-index]')
@@ -86,6 +94,7 @@ export function CategoryLobby({
   }
 
   const handleTouchEnd = () => {
+    if (touchDragIndex.current === null) return
     const from = touchDragIndex.current
     const to = touchOverIndex.current
     if (from !== null && to !== null && from !== to) {
@@ -125,7 +134,7 @@ export function CategoryLobby({
                 onDragEnd={handleDragEnd}
                 onMouseEnter={() => setHoveredId(cat.id)}
                 onMouseLeave={() => setHoveredId(null)}
-                onTouchStart={() => handleTouchStart(index)}
+                onTouchStart={(e) => handleTouchStart(e, index)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
               >
