@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Category } from '../types/case'
 import { Icon } from './Icon'
+import { ColorSwatchPicker } from './ColorSwatchPicker'
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
@@ -83,22 +84,20 @@ export function CategoryEditor({ initial, onSave, onCancel }: CategoryEditorProp
     <div className="editor-overlay" role="dialog" aria-modal="true" aria-labelledby="cat-editor-title">
       <form className="editor-form category-editor-form" onSubmit={handleSubmit}>
         <header className="editor-form__header">
-          <h2 id="cat-editor-title">{initial ? 'แก้ไขหมวดหมู่' : 'เพิ่มห้องใหม่'}</h2>
+          <h2 id="cat-editor-title">{initial ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่'}</h2>
           <button type="button" className="btn-close" onClick={onCancel} aria-label="ปิด">
             <Icon name="x" size={20} />
           </button>
         </header>
 
         {/* Preview */}
-        <div className="cat-preview">
-          <span
-            className="cat-preview__door"
-            style={{ background: color }}
-            aria-hidden="true"
-          >
-            {icon}
+        <div className="cat-preview" aria-hidden="true">
+          <span className="cat-preview__label">ตัวอย่าง</span>
+          <span className="lobby__door cat-preview__card" style={{ '--door-color': color } as React.CSSProperties}>
+            <span className="lobby__door-icon">{icon}</span>
+            <span className="lobby__door-name">{name || 'ชื่อห้อง'}</span>
+            <span className="lobby__door-count">{initial ? 'ห้องของคุณ' : 'ห้องใหม่'}</span>
           </span>
-          <span className="cat-preview__name">{name || 'ชื่อห้อง'}</span>
         </div>
 
         <label>
@@ -157,27 +156,10 @@ export function CategoryEditor({ initial, onSave, onCancel }: CategoryEditorProp
           </div>
         </fieldset>
 
-        <label>
-          สีประตู
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-            <span
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: color,
-                border: '1px solid rgba(0,0,0,0.15)',
-                flexShrink: 0,
-              }}
-              aria-hidden="true"
-            />
-          </div>
-        </label>
+        <div className="editor-field">
+          <span className="editor-field__label">สีประจำห้อง</span>
+          <ColorSwatchPicker value={color} onChange={setColor} label="สีประจำห้อง" />
+        </div>
 
         <footer className="editor-form__footer">
           <button type="button" className="btn-secondary" onClick={onCancel}>

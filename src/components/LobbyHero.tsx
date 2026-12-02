@@ -1,9 +1,11 @@
 import type { SurgicalCase } from '../types/case'
 import { Icon } from './Icon'
+import { TOTAL_SECTIONS } from '../utils/readProgress'
 
 interface LobbyHeroProps {
   cases: SurgicalCase[]
-  roomCount: number
+  /** Sections read per case id */
+  readCounts: Map<string, number>
   onOpenCase: (c: SurgicalCase) => void
   /** Most recently opened case that still exists, for a one-tap "continue reading" */
   continueCase: SurgicalCase | null
@@ -17,10 +19,12 @@ function greeting(hour: number): string {
 }
 
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
-export function LobbyHero({ cases, roomCount, onOpenCase, continueCase }: LobbyHeroProps) {
+export function LobbyHero({ cases, readCounts, onOpenCase, continueCase }: LobbyHeroProps) {
   const now = new Date()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
   const favorites = cases.filter((c) => c.isFavorite).length
+  const fullyRead = cases.filter((c) => (readCounts.get(c.id) ?? 0) >= TOTAL_SECTIONS).length
+  const continueRead = continueCase ? readCounts.get(continueCase.id) ?? 0 : 0
 
   return (
     <section className="lobby-hero" aria-label="ภาพรวม">
@@ -38,8 +42,8 @@ export function LobbyHero({ cases, roomCount, onOpenCase, continueCase }: LobbyH
           <dd>{cases.length}</dd>
         </div>
         <div>
-          <dt>ห้อง</dt>
-          <dd>{roomCount}</dd>
+          <dt>อ่านครบ</dt>
+          <dd>{fullyRead}</dd>
         </div>
         <div>
           <dt>เคสโปรด</dt>
@@ -51,8 +55,15 @@ export function LobbyHero({ cases, roomCount, onOpenCase, continueCase }: LobbyH
         <button type="button" className="lobby-hero__continue" onClick={() => onOpenCase(continueCase)}>
           <span className="lobby-hero__continue-dot" style={{ background: continueCase.color }} aria-hidden="true" />
           <span className="lobby-hero__continue-text">
-            <small>อ่านต่อ</small>
+            <small>
+              อ่านต่อ{continueRead > 0 && continueRead < TOTAL_SECTIONS ? ` · หัวข้อ ${continueRead}/${TOTAL_SECTIONS}` : ''}
+            </small>
             <strong>{continueCase.title}</strong>
+            {continueRead > 0 && (
+              <span className="lobby-hero__continue-meter" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, (continueRead / TOTAL_SECTIONS) * 100)}%` }} />
+              </span>
+            )}
           </span>
           <span className="lobby-hero__continue-arrow" aria-hidden="true"><Icon name="arrowRight" size={18} /></span>
         </button>

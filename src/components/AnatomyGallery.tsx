@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AnatomyImage } from '../types/case'
+import { Icon } from './Icon'
 
 interface AnatomyGalleryProps {
   images: AnatomyImage[]
@@ -29,6 +30,8 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
   const activePointers = useRef(new Map<number, PointerPosition>())
   const pinchStart = useRef<PinchStart | null>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
+  /** Where a one-finger swipe started (only used at 100% zoom, to flip between images) */
+  const swipeStart = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   const openLightbox = (image: AnatomyImage) => {
     setLightbox(image)
@@ -47,6 +50,16 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
     pinchStart.current = null
     setDragging(false)
   }, [])
+
+  const currentIndex = lightbox ? images.findIndex((img) => img.id === lightbox.id) : -1
+  const showImageAt = useCallback((index: number) => {
+    const next = images[index]
+    if (!next) return
+    setLightbox(next)
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
+    setNaturalSize(null)
+  }, [images])
 
   const changeZoom = useCallback((amount: number) => {
     const nextZoom = Math.min(3, Math.max(1, Number((zoom + amount).toFixed(2))))
@@ -83,6 +96,8 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
     if (zoom > 1) {
       pointerStart.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
       setDragging(true)
+    } else {
+      swipeStart.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
     }
   }
 
@@ -125,6 +140,16 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    // A horizontal swipe at normal size flips to the neighbouring image
+    const swipe = swipeStart.current
+    swipeStart.current = null
+    if (swipe && swipe.pointerId === e.pointerId && zoom === 1 && activePointers.current.size === 1) {
+      const dx = e.clientX - swipe.x
+      const dy = e.clientY - swipe.y
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        showImageAt(currentIndex + (dx < 0 ? 1 : -1))
+      }
+    }
     activePointers.current.delete(e.pointerId)
     pinchStart.current = null
     pointerStart.current = null
@@ -161,10 +186,12 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
     if (!lightbox) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeLightbox()
+      if (e.key === 'ArrowRight') showImageAt(currentIndex + 1)
+      if (e.key === 'ArrowLeft') showImageAt(currentIndex - 1)
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [lightbox, closeLightbox])
+  }, [lightbox, closeLightbox, showImageAt, currentIndex])
 
   useEffect(() => {
     if (!lightbox) return
@@ -204,7 +231,8 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
               aria-label={img.caption ? `ดูรูป: ${img.caption}` : 'ดูรูป anatomy ขนาดใหญ่'}
             >
               <img src={img.imageUrl} alt={img.caption || 'รูป anatomy'} loading="lazy" />
-              {img.caption && <span>{img.caption}</span>}
+              <span className="anatomy-gallery__zoom" aria-hidden="true"><Icon name="search" size={16} /></span>
+              {img.caption && <span className="anatomy-gallery__caption">{img.caption}</span>}
             </button>
           ))}
         </div>
@@ -224,8 +252,30 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
             onClick={closeLightbox}
             aria-label="ปิด"
           >
-            ✕
+            <Icon name="x" size={22} />
           </button>
+          {images.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="anatomy-lightbox__nav anatomy-lightbox__nav--prev"
+                onClick={(e) => { e.stopPropagation(); showImageAt(currentIndex - 1) }}
+                disabled={currentIndex <= 0}
+                aria-label="รูปก่อนหน้า"
+              >
+                <Icon name="arrowLeft" size={22} />
+              </button>
+              <button
+                type="button"
+                className="anatomy-lightbox__nav anatomy-lightbox__nav--next"
+                onClick={(e) => { e.stopPropagation(); showImageAt(currentIndex + 1) }}
+                disabled={currentIndex >= images.length - 1}
+                aria-label="รูปถัดไป"
+              >
+                <Icon name="arrowRight" size={22} />
+              </button>
+            </>
+          )}
           <figure onClick={(e) => e.stopPropagation()}>
             <div
               ref={viewportRef}
@@ -287,6 +337,11 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
               >
                 พอดีจอ
               </button>
+              {images.length > 1 && (
+                <span className="anatomy-lightbox__counter" aria-live="polite">
+                  {currentIndex + 1} / {images.length}
+                </span>
+              )}
             </div>
             {lightbox.caption && (
               <figcaption id="lightbox-caption">{lightbox.caption}</figcaption>

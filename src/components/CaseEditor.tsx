@@ -5,6 +5,7 @@ import { TemplateSelector } from './TemplateSelector'
 import type { AnatomyImage, Category, SectionKey, SurgicalCase } from '../types/case'
 import { UNCATEGORIZED_ID } from '../types/case'
 import { Icon } from './Icon'
+import { ColorSwatchPicker } from './ColorSwatchPicker'
 
 interface CaseEditorProps {
   initial?: SurgicalCase
@@ -170,10 +171,10 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
               ))}
             </select>
           </label>
-          <label>
-            สีปกหนังสือ
-            <input type="color" value={form.color} onChange={(e) => update('color', e.target.value)} />
-          </label>
+          <div className="editor-field editor-field--wide">
+            <span className="editor-field__label">สีปกหนังสือ</span>
+            <ColorSwatchPicker value={form.color} onChange={(c) => update('color', c)} label="สีปกหนังสือ" />
+          </div>
         </div>
 
         {/* Rich-text sections */}

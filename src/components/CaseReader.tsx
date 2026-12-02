@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isHtmlContent, sanitizeForDisplay } from '../utils/sanitizer'
 import { HighlightScope } from './HighlightScope'
 import { Icon } from './Icon'
+import { loadReadProgress, saveReadProgress } from '../utils/readProgress'
 import { AnatomyGallery } from './AnatomyGallery'
 import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
@@ -11,7 +12,6 @@ const READING_FONT_SIZES = [16, 18, 20, 22, 24, 26, 28]
 
 type ReadingSettings = typeof DEFAULT_READING_SETTINGS
 
-const READ_PROGRESS_KEY = 'nurse-bookshelf-read-progress'
 const EQUIPMENT_CHECK_KEY = 'nurse-bookshelf-equipment-check'
 
 interface CaseReaderProps {
@@ -21,26 +21,6 @@ interface CaseReaderProps {
   onToggleFavorite?: () => void
   onEdit?: () => void
   onPrint?: () => void
-}
-
-function loadReadProgress(caseId: string): Set<SectionKey> {
-  try {
-    const all: unknown = JSON.parse(localStorage.getItem(READ_PROGRESS_KEY) ?? '{}')
-    const keys = (all as Record<string, unknown>)?.[caseId]
-    if (Array.isArray(keys)) {
-      const valid = new Set(SECTIONS.map((s) => s.key))
-      return new Set(keys.filter((k): k is SectionKey => valid.has(k)))
-    }
-  } catch { /* ignore */ }
-  return new Set()
-}
-
-function saveReadProgress(caseId: string, keys: Set<SectionKey>) {
-  try {
-    const all = JSON.parse(localStorage.getItem(READ_PROGRESS_KEY) ?? '{}') as Record<string, string[]>
-    all[caseId] = [...keys]
-    localStorage.setItem(READ_PROGRESS_KEY, JSON.stringify(all))
-  } catch { /* ignore */ }
 }
 
 const isTypingTarget = (el: Element | null) =>
@@ -445,6 +425,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(document.activeElement)) return
+      if (document.querySelector('.anatomy-lightbox')) return // the image viewer uses ← / →
       if (e.key === 'ArrowRight' && nextSection) goToSection(nextSection.key)
       if (e.key === 'ArrowLeft' && prevSection) goToSection(prevSection.key)
     }
@@ -694,7 +675,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                 <h3 id="personal-notes-title">
                   {noteScope === 'general'
                     ? 'สมุดจดทั่วไป'
-                    : `สมุดจด — ${SECTIONS.find((section) => section.key === activeSection)?.label}`}
+                    : `สมุดจด · ${SECTIONS.find((section) => section.key === activeSection)?.label}`}
                 </h3>
                   <p>บันทึกอัตโนมัติ</p>
                 </div>

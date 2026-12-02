@@ -24,8 +24,10 @@ import './styles/polish.css'
 import { runViewTransition } from './utils/viewTransition'
 import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
+import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
 import './styles/refresh.css'
 import './styles/refresh-v2.css'
+import './styles/refresh-v3.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -56,6 +58,20 @@ function loadSort(): SortMode {
     if (v === 'manual' || v === 'updated' || v === 'title') return v
   } catch { /* ignore */ }
   return 'manual'
+}
+
+/** "5/8" while reading, a green check once every section has been read */
+function ReadBadge({ count }: { count: number }) {
+  if (count <= 0) return null
+  const done = count >= TOTAL_SECTIONS
+  return (
+    <span
+      className={`read-badge${done ? ' is-done' : ''}`}
+      title={done ? 'อ่านครบทุกหัวข้อแล้ว' : `อ่านแล้ว ${count} จาก ${TOTAL_SECTIONS} หัวข้อ`}
+    >
+      {done ? <><Icon name="check" size={13} /> อ่านครบ</> : `${count}/${TOTAL_SECTIONS}`}
+    </span>
+  )
 }
 
 function LoadingScreen() {
@@ -229,6 +245,12 @@ function App() {
   }, [roomCases, roomQuery])
 
   const favoriteCases = useMemo(() => cases.filter((c) => c.isFavorite), [cases])
+
+  // Sections read per case (saved by the reader). Re-read whenever a list screen shows.
+  const readCounts = useMemo(
+    () => (view === 'lobby' || view === 'room' ? loadReadCounts() : new Map<string, number>()),
+    [view],
+  )
 
   // Newest recently-opened case that still exists, for the "continue reading" button
   const continueCase = useMemo(() => {
@@ -435,12 +457,12 @@ function App() {
                 <>
                   <LobbyHero
                     cases={cases}
-                    roomCount={categories.length}
+                    readCounts={readCounts}
                     continueCase={continueCase}
                     onOpenCase={openCase}
                   />
 
-                  <FavoriteCasesPanel cases={favoriteCases} categories={categories} onSelectCase={openCase} />
+                  <FavoriteCasesPanel cases={favoriteCases} categories={categories} readCounts={readCounts} onSelectCase={openCase} />
 
                   <RecentCasesPanel
                     recentCases={recentCases}
@@ -472,7 +494,7 @@ function App() {
           {!roomQuery.trim() && roomCases.length > 0 && (
             <>
               <p className="shelf-hint">เลือกหนังสือเพื่ออ่านก่อนเข้าเคส — ครบ {SECTIONS.length} หัวข้อ</p>
-              <Bookshelf cases={roomCases} onSelectCase={openCase} />
+              <Bookshelf cases={roomCases} readCounts={readCounts} onSelectCase={openCase} />
             </>
           )}
 
@@ -513,6 +535,7 @@ function App() {
                         <strong>{c.title}</strong>
                         <small>{c.subtitle}</small>
                       </span>
+                      <ReadBadge count={readCounts.get(c.id) ?? 0} />
                     </button>
                     <div className="case-list__actions">
                       <button

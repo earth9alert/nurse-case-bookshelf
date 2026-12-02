@@ -1,0 +1,464 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Refresh v3 — reading progress everywhere, color swatches, room preview,
+   templates, photo gallery + viewer, notebook. Loaded after refresh-v2.css.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Reading progress ── */
+.read-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.read-badge.is-done {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.case-list__item {
+  width: 100%;
+}
+
+/* A ribbon bookmark hangs from fully-read books */
+.book-spine__ribbon {
+  position: absolute;
+  top: -2px;
+  right: 9px;
+  width: 10px;
+  height: 34px;
+  background: linear-gradient(180deg, #f6c453, #e0a400);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Partly read: a thin gauge along the spine's edge */
+.book-spine__progress {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 3px;
+  display: flex;
+  align-items: flex-end;
+  width: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.book-spine__progress span {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  background: #ffe6a8;
+}
+
+.favorites__progress {
+  display: block;
+  height: 4px;
+  margin-top: 0.55rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.favorites__progress span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.lobby-hero__continue-meter {
+  display: block;
+  height: 4px;
+  margin-top: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.lobby-hero__continue-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* ── Color swatches ── */
+.editor-field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.editor-field--wide {
+  grid-column: 1 / -1;
+}
+
+.editor-field__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.swatch-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.swatch-picker__swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s ease;
+}
+
+.swatch-picker__swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatch-picker__swatch.is-selected {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--swatch);
+}
+
+.swatch-picker__custom {
+  background: conic-gradient(from 0deg, #f16b6b, #f6c453, #7fd19b, #5bb0e6, #a77be0, #f16b6b);
+}
+
+.swatch-picker__custom.is-selected {
+  background: var(--swatch);
+}
+
+.swatch-picker__custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch-picker__custom .icon {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
+/* ── Room editor: live preview of the actual room card ── */
+.cat-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.cat-preview__label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cat-preview__card.lobby__door {
+  width: 200px;
+  min-height: 150px;
+  cursor: default;
+}
+
+.cat-preview__card.lobby__door:hover {
+  transform: none;
+}
+
+.cat-icon-btn {
+  border-radius: 12px;
+}
+
+.cat-icon-btn.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* ── Templates for a new case ── */
+.template-selector {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.template-selector h3 {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.template-selector__card,
+[data-theme='dark'] .template-selector__card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+
+.template-selector__card:hover,
+[data-theme='dark'] .template-selector__card:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
+}
+
+.template-selector__card small {
+  color: var(--text-muted);
+}
+
+/* ── Photo gallery tiles ── */
+.anatomy-gallery {
+  border-top: 1px solid var(--line);
+}
+
+.anatomy-gallery h3,
+[data-theme='dark'] .case-reader__content .anatomy-gallery h3 {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.anatomy-gallery__grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+
+.anatomy-gallery__item,
+[data-theme='dark'] .anatomy-gallery__item {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: var(--card-shadow);
+}
+
+.anatomy-gallery__item:hover {
+  border-color: var(--line);
+  transform: translateY(-2px);
+  box-shadow: var(--card-shadow-hover);
+}
+
+.anatomy-gallery__item img {
+  border-radius: 0;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.anatomy-gallery__item:hover img {
+  transform: scale(1.04);
+}
+
+.anatomy-gallery__item .anatomy-gallery__caption {
+  display: block;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.anatomy-gallery__item .anatomy-gallery__zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 10px;
+  background: rgba(17, 24, 33, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.anatomy-gallery__item:hover .anatomy-gallery__zoom,
+.anatomy-gallery__item:focus-visible .anatomy-gallery__zoom {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .anatomy-gallery__item .anatomy-gallery__zoom {
+    opacity: 0.85;
+  }
+}
+
+/* ── Image viewer ── */
+.anatomy-lightbox {
+  background: rgba(10, 14, 20, 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: fade-in 0.2s ease-out;
+}
+
+.anatomy-lightbox__close {
+  top: max(1rem, env(safe-area-inset-top));
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.anatomy-lightbox__close .icon,
+.anatomy-lightbox__nav .icon {
+  color: #fff;
+}
+
+.anatomy-lightbox__nav {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-50%);
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.anatomy-lightbox__nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.anatomy-lightbox__nav:disabled {
+  opacity: 0.25;
+}
+
+.anatomy-lightbox__nav--prev {
+  left: max(1rem, env(safe-area-inset-left));
+}
+
+.anatomy-lightbox__nav--next {
+  right: max(1rem, env(safe-area-inset-right));
+}
+
+.anatomy-lightbox__image {
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.anatomy-lightbox__zoom-controls {
+  justify-self: center;
+  padding: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.anatomy-lightbox__zoom-controls button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.anatomy-lightbox__zoom-controls output,
+.anatomy-lightbox__counter {
+  min-width: 3.5rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.anatomy-lightbox__counter {
+  padding: 0 0.6rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.anatomy-lightbox figcaption {
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .anatomy-lightbox__nav {
+    top: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+    transform: none;
+  }
+}
+
+/* ── Notebook: a soft paper note, clearly apart from the case text ── */
+.case-personal-notes {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #e0a400 25%, var(--line));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, #fff6d6 55%, var(--surface));
+  box-shadow: var(--card-shadow);
+  animation: pop-in 0.25s var(--ease-out);
+}
+
+[data-theme='dark'] .case-personal-notes {
+  border-color: #4a3f22;
+  background: #262217;
+}
+
+.case-personal-notes__typed textarea {
+  border-color: color-mix(in srgb, #e0a400 18%, var(--line));
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, #fffbea 70%, var(--surface));
+}
+
+[data-theme='dark'] .case-personal-notes__typed textarea {
+  background-color: #1e1b13;
+}
+
+.case-personal-notes__scope button {
+  border-radius: 999px;
+}
+
+/* ── Phones ── */
+@media (max-width: 600px) {
+  .swatch-picker__swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .read-badge {
+    font-size: 0.72rem;
+  }
+}
+
+/* Leave room for the side arrows so they never sit on top of the image */
+@media (min-width: 601px) {
+  .anatomy-lightbox figure {
+    width: min(1100px, calc(100% - 8rem));
+  }
+}

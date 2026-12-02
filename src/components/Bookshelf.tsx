@@ -3,10 +3,11 @@ import { BookSpine } from './BookSpine'
 
 interface BookshelfProps {
   cases: SurgicalCase[]
+  readCounts: Map<string, number>
   onSelectCase: (surgicalCase: SurgicalCase) => void
 }
 
-export function Bookshelf({ cases, onSelectCase }: BookshelfProps) {
+export function Bookshelf({ cases, readCounts, onSelectCase }: BookshelfProps) {
   return (
     <div className="bookshelf">
       <div className="bookshelf__shelf">
@@ -15,6 +16,7 @@ export function Bookshelf({ cases, onSelectCase }: BookshelfProps) {
             <BookSpine
               key={surgicalCase.id}
               surgicalCase={surgicalCase}
+              readCount={readCounts.get(surgicalCase.id) ?? 0}
               onClick={() => onSelectCase(surgicalCase)}
             />
           ))}
