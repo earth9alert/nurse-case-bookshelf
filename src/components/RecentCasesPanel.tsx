@@ -4,6 +4,8 @@ import type { SurgicalCase } from '../types/case'
 interface RecentCasesPanelProps {
   recentCases: RecentCase[]
   allCases: SurgicalCase[]
+  /** Case already offered as "continue reading" elsewhere, so it isn't listed twice */
+  excludeId?: string
   onSelectCase: (c: SurgicalCase) => void
   onClearRecent: () => void
 }
@@ -11,6 +13,7 @@ interface RecentCasesPanelProps {
 export function RecentCasesPanel({
   recentCases,
   allCases,
+  excludeId,
   onSelectCase,
   onClearRecent,
 }: RecentCasesPanelProps) {
@@ -18,7 +21,7 @@ export function RecentCasesPanel({
   const byId = new Map(allCases.map((c) => [c.id, c]))
   const entries = recentCases.flatMap((r) => {
     const found = byId.get(r.id)
-    return found ? [{ recent: r, surgicalCase: found }] : []
+    return found && found.id !== excludeId ? [{ recent: r, surgicalCase: found }] : []
   })
   if (entries.length === 0) return null
 

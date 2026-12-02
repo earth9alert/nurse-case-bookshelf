@@ -22,6 +22,8 @@ import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
 import { runViewTransition } from './utils/viewTransition'
+import { LobbyHero } from './components/LobbyHero'
+import './styles/refresh.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -226,6 +228,15 @@ function App() {
 
   const favoriteCases = useMemo(() => cases.filter((c) => c.isFavorite), [cases])
 
+  // Newest recently-opened case that still exists, for the "continue reading" button
+  const continueCase = useMemo(() => {
+    for (const r of recentCases) {
+      const found = cases.find((c) => c.id === r.id)
+      if (found) return found
+    }
+    return null
+  }, [recentCases, cases])
+
   // ── Actions ──
 
   const dismissToast = useCallback(() => setToast(null), [])
@@ -420,11 +431,19 @@ function App() {
 
               {!lobbyQuery.trim() && (
                 <>
+                  <LobbyHero
+                    cases={cases}
+                    roomCount={categories.length}
+                    continueCase={continueCase}
+                    onOpenCase={openCase}
+                  />
+
                   <FavoriteCasesPanel cases={favoriteCases} categories={categories} onSelectCase={openCase} />
 
                   <RecentCasesPanel
                     recentCases={recentCases}
                     allCases={cases}
+                    excludeId={continueCase?.id}
                     onSelectCase={openCase}
                     onClearRecent={clearRecent}
                   />
