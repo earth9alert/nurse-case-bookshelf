@@ -42,6 +42,18 @@ async function fetchAllRows() {
   }
 }
 
+/** The schedule (ตารางเวร) as { 'YYYY-MM-DD': codes }. Skipped if the table doesn't exist yet. */
+async function fetchShifts() {
+  const url = `${SUPABASE_URL}/rest/v1/shifts?select=day,codes&user_id=eq.${SHARED_USER_ID}&order=day`
+  const res = await fetch(url, { headers })
+  if (!res.ok) {
+    console.log(`::warning::Shifts not backed up: HTTP ${res.status}`)
+    return null
+  }
+  const rows = await res.json()
+  return rows.length > 0 ? Object.fromEntries(rows.map((r) => [r.day, r.codes])) : null
+}
+
 /** Replace Supabase Storage URLs with data: URLs so the backup survives losing the project */
 async function embedImages(value, cache, stats) {
   if (typeof value === 'string') {
@@ -85,6 +97,8 @@ for (const row of rows) {
   else otherRows.push({ ...row, data })
 }
 
+const shifts = await fetchShifts()
+
 const exportedAt = new Date().toISOString()
 // Same shape as the app's "สำรองแบบเต็ม" export, so the decrypted file imports directly
 const backup = {
@@ -92,6 +106,7 @@ const backup = {
   exportedAt,
   source: 'supabase-weekly-backup',
   cases: sharedCases,
+  ...(shifts ? { shifts } : {}),
   ...(otherRows.length > 0 ? { otherUserRows: otherRows } : {}),
 }
 
@@ -101,6 +116,7 @@ const fileName = `nurse-cases-backup-${exportedAt.slice(0, 10)}.json.gz.enc`
 await writeFile(join(OUT_DIR, fileName), encrypted)
 
 console.log(`✓ ${sharedCases.length} cases (+${otherRows.length} rows of other users)`)
+console.log(`✓ ${shifts ? Object.keys(shifts).length : 0} shift days`)
 console.log(`✓ ${stats.embedded} images embedded (${(stats.bytes / 1048576).toFixed(1)} MB), ${stats.failed} failed`)
 console.log(`✓ ${fileName} — ${(encrypted.length / 1048576).toFixed(1)} MB encrypted`)
 if (stats.failed > 0) console.log('::warning::Some images could not be downloaded; their URLs were kept')

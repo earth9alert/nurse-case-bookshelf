@@ -99,7 +99,7 @@ function App() {
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
-  const { shifts, setDay: setShiftDay, toggleShift, importShifts } = useShifts()
+  const { shifts, setDay: setShiftDay, toggleShift, importShifts, syncStatus: shiftSyncStatus } = useShifts()
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -627,7 +627,7 @@ function App() {
 
       {/* ── Shift schedule ── */}
       {view === 'shifts' && (
-        <ShiftSchedule shifts={shifts} onSetDay={setShiftDay} onToggleShift={toggleShift} />
+        <ShiftSchedule shifts={shifts} onSetDay={setShiftDay} onToggleShift={toggleShift} syncStatus={shiftSyncStatus} />
       )}
 
       {/* ── Case Reader ── */}

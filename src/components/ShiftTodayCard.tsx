@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, dayKey, shiftHours, SHIFT_BY_CODE, SHIFTS,
+  addDays, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS,
   type ShiftCode, type ShiftInfo, type ShiftMap,
 } from '../utils/shifts'
 
@@ -107,7 +107,9 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
     const endAt = atHours(yesterday, info.end)
     if (now < endAt) list.push({ info, startAt: atHours(yesterday, info.start), endAt, carried: true })
   }
+  const isOffToday = (shifts[todayKey] ?? []).includes('off')
   for (const code of shifts[todayKey] ?? []) {
+    if (code === 'off') continue
     const info = SHIFT_BY_CODE[code]
     list.push({ info, startAt: atHours(today, info.start), endAt: atHours(today, info.end), carried: false })
   }
@@ -122,8 +124,8 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
   let next: { date: Date; codes: ShiftCode[] } | null = null
   for (let i = 1; i <= 60 && !next; i++) {
     const d = addDays(today, i)
-    const codes = shifts[dayKey(d)]
-    if (codes?.length) next = { date: d, codes }
+    const codes = (shifts[dayKey(d)] ?? []).filter((c) => c !== 'off')
+    if (codes.length) next = { date: d, codes }
   }
 
   const theme: ShiftCode | 'off' | 'done' =
@@ -140,7 +142,7 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
 
   const headline =
     list.length === 0
-      ? 'วันนี้วันหยุด'
+      ? isOffToday ? 'วันนี้ OFF' : 'วันนี้ไม่มีเวร'
       : `วันนี้ เวร${list.map((s) => s.info.label).join(' · ')}`
 
   const emoji = theme === 'off' ? '🌿' : theme === 'done' ? '💖' : SHIFT_BY_CODE[theme].emoji
@@ -152,7 +154,7 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
       diff === 1
         ? 'พรุ่งนี้'
         : next.date.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })
-    return `${when} · เวร${next.codes.map((c) => SHIFT_BY_CODE[c].label).join(' · ')}`
+    return `${when} · ${next.codes.map(shiftName).join(' · ')}`
   })()
 
   // Week strip: today and the next 6 days
@@ -224,7 +226,11 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
             <span className="shift-today__wdate">{d.getDate()}</span>
             <span className="shift-today__wpills">
               {codes.length === 0 ? (
-                <span className="shift-today__off">หยุด</span>
+                <span className="shift-today__off">–</span>
+              ) : codes.includes('off') ? (
+                <span className="shift-pill shift-pill--xs shift-pill--off" style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>
+                  OFF
+                </span>
               ) : (
                 SHIFTS.filter((s) => codes.includes(s.code)).map((s) => (
                   <span key={s.code} className="shift-pill shift-pill--xs" style={{ '--shift-color': s.color } as React.CSSProperties}>

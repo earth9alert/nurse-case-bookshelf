@@ -15,6 +15,11 @@
   line-height: 1;
 }
 
+.shift-pill--off {
+  font-size: 0.58rem;
+  letter-spacing: 0.02em;
+}
+
 .shift-pill--xs {
   min-width: 15px;
   height: 15px;
@@ -417,6 +422,10 @@
   background: var(--surface);
 }
 
+.shifts__day.is-off {
+  background: color-mix(in srgb, #3fa77a 9%, var(--surface));
+}
+
 .shifts__day.is-outside {
   opacity: 0.38;
 }
@@ -447,6 +456,24 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
+}
+
+.shifts__sync {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.shifts__sync.is-synced {
+  color: var(--success);
+}
+
+.shifts__sync.is-error,
+.shifts__sync.is-missing-table {
+  color: var(--warning);
 }
 
 .shifts__legend {

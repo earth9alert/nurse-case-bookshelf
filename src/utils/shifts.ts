@@ -1,7 +1,8 @@
 /** Work shifts (เวร), stored on this device */
 const SHIFTS_KEY = 'nurse-bookshelf-shifts'
 
-export type ShiftCode = 'morning' | 'afternoon' | 'night'
+/** A day holds work shifts, or OFF (a day off marked on the roster), never both */
+export type ShiftCode = 'morning' | 'afternoon' | 'night' | 'off'
 
 export interface ShiftInfo {
   code: ShiftCode
@@ -22,9 +23,17 @@ export const SHIFTS: ShiftInfo[] = [
   { code: 'night', label: 'ดึก', short: 'ด', emoji: '🌙', start: 24, end: 32, time: '24.00–08.00', color: '#5d6bd3' },
 ]
 
+/** Day off on the roster. Not a work shift: no hours, and it can't share a day with one. */
+export const OFF_DAY: ShiftInfo = {
+  code: 'off', label: 'OFF', short: 'OFF', emoji: '🌿', start: 0, end: 0, time: 'วันหยุด', color: '#3fa77a',
+}
+
 export const SHIFT_BY_CODE: Record<ShiftCode, ShiftInfo> = Object.fromEntries(
-  SHIFTS.map((s) => [s.code, s]),
+  [...SHIFTS, OFF_DAY].map((s) => [s.code, s]),
 ) as Record<ShiftCode, ShiftInfo>
+
+/** "เวรเช้า", or "OFF" */
+export const shiftName = (code: ShiftCode) => (code === 'off' ? 'OFF' : `เวร${SHIFT_BY_CODE[code].label}`)
 
 export const shiftHours = (s: ShiftInfo) => s.end - s.start
 
@@ -44,9 +53,13 @@ export function addDays(date: Date, days: number): Date {
   return d
 }
 
-const ORDER = SHIFTS.map((s) => s.code)
-export const sortCodes = (codes: ShiftCode[]) =>
-  ORDER.filter((c) => codes.includes(c))
+const ORDER: ShiftCode[] = [...SHIFTS.map((s) => s.code), 'off']
+
+/** เช้า · บ่าย · ดึก order; OFF only stays when the day has no work shift */
+export function sortCodes(codes: ShiftCode[]): ShiftCode[] {
+  const sorted = ORDER.filter((c) => codes.includes(c))
+  return sorted.length > 1 ? sorted.filter((c) => c !== 'off') : sorted
+}
 
 /** Keep only valid day keys and shift codes (from storage or a backup file) */
 export function parseShiftMap(raw: unknown): ShiftMap {

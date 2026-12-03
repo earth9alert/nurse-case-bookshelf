@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, dayKey, shiftHours, SHIFT_BY_CODE, SHIFTS,
+  addDays, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS,
   type ShiftCode, type ShiftMap,
 } from '../utils/shifts'
+import type { ShiftSyncStatus } from '../hooks/useShifts'
 
 interface ShiftScheduleProps {
   shifts: ShiftMap
   onSetDay: (key: string, codes: ShiftCode[]) => void
   onToggleShift: (key: string, code: ShiftCode) => void
+  syncStatus: ShiftSyncStatus
+}
+
+const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
+  local: 'เก็บในเครื่องนี้',
+  loading: 'กำลังโหลดจาก cloud…',
+  synced: 'บันทึกบน cloud แล้ว',
+  pending: 'รอบันทึกขึ้น cloud…',
+  syncing: 'กำลังบันทึกขึ้น cloud…',
+  error: 'ยังบันทึกขึ้น cloud ไม่ได้ — จะลองใหม่เอง (ข้อมูลในเครื่องยังอยู่)',
+  'missing-table': 'ยังไม่ได้สร้างตาราง shifts ใน Supabase — ตอนนี้เก็บในเครื่องนี้ก่อน',
 }
 
 /** What a tap on a day does: open the day's sheet, or "paint" one shift onto many days */
@@ -29,7 +41,7 @@ function fromKey(key: string): Date {
   return new Date(y, m - 1, d)
 }
 
-export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftScheduleProps) {
+export function ShiftSchedule({ shifts, onSetDay, onToggleShift, syncStatus }: ShiftScheduleProps) {
   const today = new Date()
   const todayKey = dayKey(today)
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
@@ -48,13 +60,13 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
   }, [month])
 
   const summary = useMemo(() => {
-    const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0 }
+    const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0, off: 0 }
     let hours = 0
     let workDays = 0
     for (const c of cells) {
       if (!c.inMonth) continue
       const codes = shifts[c.key] ?? []
-      if (codes.length) workDays += 1
+      if (codes.some((code) => code !== 'off')) workDays += 1
       for (const code of codes) {
         counts[code] += 1
         hours += shiftHours(SHIFT_BY_CODE[code])
@@ -78,8 +90,10 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
     brush === 'edit'
       ? 'แตะวันที่เพื่อเลือกเวร'
       : brush === 'clear'
-        ? 'แตะวันที่เพื่อล้างเวร (เป็นวันหยุด)'
-        : `แตะวันที่เพื่อเพิ่ม/เอาออก เวร${SHIFT_BY_CODE[brush].label} — แตะได้ต่อเนื่องหลายวัน`
+        ? 'แตะวันที่เพื่อล้างให้ว่าง'
+        : brush === 'off'
+          ? 'แตะวันที่เพื่อใส่/เอาออก OFF — แตะได้ต่อเนื่องหลายวัน'
+          : `แตะวันที่เพื่อเพิ่ม/เอาออก เวร${SHIFT_BY_CODE[brush].label} — แตะได้ต่อเนื่องหลายวัน`
 
   return (
     <main className="app-main shifts" id="main">
@@ -129,6 +143,16 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
           <button
             type="button"
             role="radio"
+            aria-checked={brush === 'off'}
+            className={`shifts__brush shifts__brush--shift${brush === 'off' ? ' is-active' : ''}`}
+            style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}
+            onClick={() => setBrush('off')}
+          >
+            <span aria-hidden="true">{OFF_DAY.emoji}</span> OFF
+          </button>
+          <button
+            type="button"
+            role="radio"
             aria-checked={brush === 'clear'}
             className={`shifts__brush shifts__brush--clear${brush === 'clear' ? ' is-active' : ''}`}
             onClick={() => setBrush('clear')}
@@ -145,7 +169,7 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
           {cells.map(({ date, key, inMonth }) => {
             const codes = shifts[key] ?? []
             const isToday = key === todayKey
-            const label = `${longDate(date)}: ${codes.length ? `เวร${codes.map((c) => SHIFT_BY_CODE[c].label).join(' ')}` : 'ไม่มีเวร'}`
+            const label = `${longDate(date)}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`
             return (
               <button
                 key={key}
@@ -156,6 +180,7 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
                   inMonth ? '' : 'is-outside',
                   isToday ? 'is-today' : '',
                   codes.length ? 'has-shift' : '',
+                  codes.includes('off') ? 'is-off' : '',
                 ].filter(Boolean).join(' ')}
                 onClick={() => tapDay(key)}
                 aria-label={label}
@@ -164,7 +189,7 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
                 <span className="shifts__date">{date.getDate()}</span>
                 <span className="shifts__pills">
                   {codes.map((c) => (
-                    <span key={c} className="shift-pill" style={{ '--shift-color': SHIFT_BY_CODE[c].color } as React.CSSProperties}>
+                    <span key={c} className={`shift-pill${c === 'off' ? ' shift-pill--off' : ''}`} style={{ '--shift-color': SHIFT_BY_CODE[c].color } as React.CSSProperties}>
                       {SHIFT_BY_CODE[c].short}
                     </span>
                   ))}
@@ -174,6 +199,14 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
           })}
         </div>
 
+        <p className={`shifts__sync is-${syncStatus}`} role="status">
+          <Icon
+            name={syncStatus === 'synced' ? 'cloudCheck' : syncStatus === 'local' ? 'device' : syncStatus === 'error' || syncStatus === 'missing-table' ? 'cloudOff' : 'sync'}
+            size={15}
+          />
+          {SYNC_TEXT[syncStatus]}
+        </p>
+
         <div className="shifts__legend" aria-hidden="true">
           {SHIFTS.map((s) => (
             <span key={s.code}>
@@ -181,6 +214,10 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
               {s.label} {s.time}
             </span>
           ))}
+          <span>
+            <span className="shift-pill shift-pill--off" style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>OFF</span>
+            วันหยุด
+          </span>
         </div>
       </div>
 
@@ -193,6 +230,10 @@ export function ShiftSchedule({ shifts, onSetDay, onToggleShift }: ShiftSchedule
               <dd>{summary.counts[s.code]}</dd>
             </div>
           ))}
+          <div style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>
+            <dt><span aria-hidden="true">{OFF_DAY.emoji}</span> OFF</dt>
+            <dd>{summary.counts.off}</dd>
+          </div>
           <div>
             <dt>วันทำงาน</dt>
             <dd>{summary.workDays}</dd>
@@ -238,6 +279,7 @@ function DaySheet({ dateKey, codes, onToggle, onClear, onMove, onClose }: DayShe
   const date = fromKey(dateKey)
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
+  const isOff = codes.includes('off')
 
   useEffect(() => {
     firstRef.current?.focus()
@@ -271,7 +313,7 @@ function DaySheet({ dateKey, codes, onToggle, onClear, onMove, onClose }: DayShe
           </button>
           <div className="day-sheet__title">
             <h3 id="day-sheet-title">{longDate(date)}</h3>
-            <p>{codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'วันหยุด · ยังไม่มีเวร'}</p>
+            <p>{isOff ? 'OFF · วันหยุด 🌿' : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}</p>
           </div>
           <button type="button" className="shifts__nav" onClick={() => onMove(1)} aria-label="วันถัดไป">
             <Icon name="arrowRight" size={20} />
@@ -279,7 +321,7 @@ function DaySheet({ dateKey, codes, onToggle, onClear, onMove, onClose }: DayShe
         </div>
 
         <div className="day-sheet__options">
-          {SHIFTS.map((s, i) => {
+          {[...SHIFTS, OFF_DAY].map((s, i) => {
             const on = codes.includes(s.code)
             return (
               <button
@@ -293,8 +335,8 @@ function DaySheet({ dateKey, codes, onToggle, onClear, onMove, onClose }: DayShe
               >
                 <span className="day-sheet__emoji" aria-hidden="true">{s.emoji}</span>
                 <span className="day-sheet__label">
-                  <strong>เวร{s.label}</strong>
-                  <small>{s.time} · {shiftHours(s)} ชม.</small>
+                  <strong>{shiftName(s.code)}</strong>
+                  <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${s.time} · ${shiftHours(s)} ชม.`}</small>
                 </span>
                 <span className="day-sheet__check" aria-hidden="true">
                   {on && <Icon name="check" size={18} />}
@@ -306,7 +348,7 @@ function DaySheet({ dateKey, codes, onToggle, onClear, onMove, onClose }: DayShe
 
         <div className="day-sheet__actions">
           <button type="button" className="day-sheet__clear" onClick={onClear} disabled={codes.length === 0}>
-            <Icon name="broom" size={17} /> วันหยุด
+            <Icon name="broom" size={17} /> ล้าง
           </button>
           <button type="button" className="day-sheet__next" onClick={() => onMove(1)}>
             วันถัดไป <Icon name="arrowRight" size={17} />
