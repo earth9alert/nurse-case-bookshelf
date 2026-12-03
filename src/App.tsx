@@ -99,7 +99,7 @@ function App() {
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
-  const { shifts, setDay: setShiftDay, toggleShift } = useShifts()
+  const { shifts, setDay: setShiftDay, toggleShift, importShifts } = useShifts()
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -450,6 +450,8 @@ function App() {
       <BackupRestore
         cases={cases}
         onImport={importCases}
+        shifts={shifts}
+        onImportShifts={importShifts}
         onNavigate={(v) => { if (v === 'lobby') goHome() }}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

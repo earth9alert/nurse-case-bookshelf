@@ -1,5 +1,6 @@
 import type { SurgicalCase } from '../types/case'
 import { validateCase } from './caseValidator'
+import { parseShiftMap, type ShiftMap } from './shifts'
 
 const BACKUP_VERSION = 1
 
@@ -7,11 +8,13 @@ export interface BackupFile {
   version: number
   exportedAt: string
   cases: SurgicalCase[]
+  /** Work schedule, date key → shifts (added later; older files have none) */
+  shifts?: ShiftMap
 }
 
 // ── Export (without images for readability) ──────────────────────────────
 
-export function exportBackupReadable(cases: SurgicalCase[]): string {
+export function exportBackupReadable(cases: SurgicalCase[], shifts?: ShiftMap): string {
   // Remove images to make JSON readable
   const casesWithoutImages = cases.map(c => ({
     ...c,
@@ -28,6 +31,7 @@ export function exportBackupReadable(cases: SurgicalCase[]): string {
     note: 'ไฟล์นี้ไม่มีรูปภาพ - ใช้สำหรับอ่านข้อมูลเท่านั้น ไม่สามารถนำเข้ากลับได้',
     totalCases: cases.length,
     cases: casesWithoutImages,
+    ...(shifts && Object.keys(shifts).length > 0 ? { shifts } : {}),
   }
 
   const json = JSON.stringify(payload, null, 2)
@@ -52,11 +56,12 @@ export function exportBackupReadable(cases: SurgicalCase[]): string {
 
 // ── Export ───────────────────────────────────────────────────────────────────
 
-export function exportBackup(cases: SurgicalCase[]): string {
+export function exportBackup(cases: SurgicalCase[], shifts?: ShiftMap): string {
   const payload: BackupFile = {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     cases,
+    ...(shifts && Object.keys(shifts).length > 0 ? { shifts } : {}),
   }
 
   const json = JSON.stringify(payload, null, 2)
@@ -113,6 +118,8 @@ export interface ImportResult {
   ok: true
   cases: SurgicalCase[]
   skipped: number
+  /** Work schedule in the file, or null when it has none */
+  shifts: ShiftMap | null
 }
 
 export interface ImportError {
@@ -149,6 +156,7 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
 
   // Accept both the versioned backup format and a plain array of cases
   let rawCases: unknown[]
+  let shifts: ShiftMap | null = null
   if (Array.isArray(parsed)) {
     rawCases = parsed
   } else if (
@@ -158,6 +166,8 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     Array.isArray((parsed as Record<string, unknown>).cases)
   ) {
     rawCases = (parsed as BackupFile).cases
+    const map = parseShiftMap((parsed as Record<string, unknown>).shifts)
+    if (Object.keys(map).length > 0) shifts = map
   } else {
     return { ok: false, message: 'รูปแบบไฟล์ไม่ถูกต้อง — ต้องเป็นไฟล์ backup จากแอปนี้' }
   }
@@ -179,9 +189,9 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     }
   }
 
-  if (valid.length === 0) {
+  if (valid.length === 0 && !shifts) {
     return { ok: false, message: `ไม่พบเคสที่ถูกต้องในไฟล์ (ถูกข้าม ${skipped} รายการ)` }
   }
 
-  return { ok: true, cases: valid, skipped }
+  return { ok: true, cases: valid, skipped, shifts }
 }

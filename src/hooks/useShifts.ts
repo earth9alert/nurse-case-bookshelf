@@ -43,5 +43,10 @@ export function useShifts() {
     })
   }, [update])
 
-  return { shifts, setDay, toggleShift }
+  /** From a backup file: merge (the file wins on days in both) or replace everything */
+  const importShifts = useCallback((map: ShiftMap, merge: boolean) => {
+    update((prev) => (merge ? { ...prev, ...map } : { ...map }))
+  }, [update])
+
+  return { shifts, setDay, toggleShift, importShifts }
 }

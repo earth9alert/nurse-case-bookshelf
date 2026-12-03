@@ -3,10 +3,13 @@ import type { SurgicalCase } from '../types/case'
 import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 import { Icon } from './Icon'
+import type { ShiftMap } from '../utils/shifts'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
   onImport: (cases: SurgicalCase[], merge?: boolean) => void
+  shifts: ShiftMap
+  onImportShifts: (shifts: ShiftMap, merge: boolean) => void
   onNavigate?: (view: 'lobby') => void
   open: boolean
   onClose: () => void
@@ -16,9 +19,9 @@ interface BackupRestoreProps {
 
 type ImportState =
   | { status: 'idle' }
-  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string }
+  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; shifts: ShiftMap | null }
   | { status: 'error'; message: string }
-  | { status: 'success'; count: number }
+  | { status: 'success'; count: number; shiftDays: number }
 
 type ExportState =
   | { status: 'idle' }
@@ -37,7 +40,7 @@ function readLocalBackup(): { savedAt: string; cases: SurgicalCase[] } | null {
 }
 
 export function BackupRestore({
-  cases, onImport, onNavigate, open, onClose, syncStatus, onResetSample,
+  cases, onImport, shifts, onImportShifts, onNavigate, open, onClose, syncStatus, onResetSample,
 }: BackupRestoreProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -88,7 +91,7 @@ export function BackupRestore({
   }
 
   const handleExport = () => {
-    const fileName = exportBackup(cases)
+    const fileName = exportBackup(cases, shifts)
     setImportState({ status: 'idle' }) // dismiss any import toast
     setExportState({ status: 'done', fileName })
     // Auto-dismiss after 8s
@@ -96,7 +99,7 @@ export function BackupRestore({
   }
 
   const handleExportReadable = () => {
-    const fileName = exportBackupReadable(cases)
+    const fileName = exportBackupReadable(cases, shifts)
     setImportState({ status: 'idle' })
     setExportState({ status: 'done', fileName })
     setTimeout(() => setExportState({ status: 'idle' }), 8000)
@@ -137,13 +140,25 @@ export function BackupRestore({
       cases: result.cases,
       skipped: result.skipped,
       fileName: file.name,
+      shifts: result.shifts,
+    })
+  }
+
+  /** Cases and the work schedule from the file. A file without cases never wipes the cases here. */
+  const applyImport = (merge: boolean) => {
+    if (importState.status !== 'confirm') return
+    if (importState.cases.length > 0) onImport(importState.cases, merge)
+    if (importState.shifts) onImportShifts(importState.shifts, merge)
+    setImportState({
+      status: 'success',
+      count: importState.cases.length,
+      shiftDays: importState.shifts ? Object.keys(importState.shifts).length : 0,
     })
   }
 
   const handleConfirmReplace = () => {
     if (importState.status !== 'confirm') return
-    onImport(importState.cases, false)
-    setImportState({ status: 'success', count: importState.cases.length })
+    applyImport(false)
     // Navigate to lobby after 1.5s
     setTimeout(() => {
       onNavigate?.('lobby')
@@ -153,8 +168,7 @@ export function BackupRestore({
 
   const handleConfirmMerge = () => {
     if (importState.status !== 'confirm') return
-    onImport(importState.cases, true)
-    setImportState({ status: 'success', count: importState.cases.length })
+    applyImport(true)
     // Navigate to lobby after 1.5s
     setTimeout(() => {
       onNavigate?.('lobby')
@@ -199,7 +213,7 @@ export function BackupRestore({
             <div className="sheet__list">
               <button type="button" className="sheet__item" onClick={() => { handleExport(); onClose() }}>
                 <span className="sheet__item-icon" aria-hidden="true"><Icon name="download" /></span>
-                <span><strong>สำรองแบบเต็ม</strong><small>ไฟล์ JSON พร้อมรูปภาพ — ใช้กู้คืนได้ครบ</small></span>
+                <span><strong>สำรองแบบเต็ม</strong><small>ไฟล์ JSON พร้อมรูปภาพและตารางเวร — ใช้กู้คืนได้ครบ</small></span>
               </button>
               <button type="button" className="sheet__item" onClick={() => { handleExportReadable(); onClose() }}>
                 <span className="sheet__item-icon" aria-hidden="true"><Icon name="fileText" /></span>
@@ -301,6 +315,9 @@ export function BackupRestore({
             <p className="backup-modal__file">📄 {importState.fileName}</p>
             <p>
               พบ <strong>{importState.cases.length} เคส</strong>
+              {importState.shifts && (
+                <> และ<strong>ตารางเวร {Object.keys(importState.shifts).length} วัน</strong></>
+              )}
               {importState.skipped > 0 && (
                 <span className="backup-modal__skipped"> (ข้ามไป {importState.skipped} รายการที่ไม่ถูกต้อง)</span>
               )}
@@ -309,11 +326,19 @@ export function BackupRestore({
             <div className="backup-modal__options">
               <button type="button" className="btn-import-merge" onClick={handleConfirmMerge}>
                 ผสมกับข้อมูลเดิม
-                <small>เคสที่ ID ซ้ำจะถูกอัปเดต เคสใหม่จะถูกเพิ่ม</small>
+                <small>
+                  เคสที่ ID ซ้ำจะถูกอัปเดต เคสใหม่จะถูกเพิ่ม
+                  {importState.shifts && ' · วันที่มีเวรในไฟล์จะใช้เวรจากไฟล์'}
+                </small>
               </button>
               <button type="button" className="btn-import-replace" onClick={handleConfirmReplace}>
                 แทนที่ข้อมูลทั้งหมด
-                <small>ลบข้อมูลเดิมทั้งหมดและใช้ข้อมูลจากไฟล์นี้</small>
+                <small>
+                  {importState.cases.length > 0
+                    ? 'ลบข้อมูลเดิมทั้งหมดและใช้ข้อมูลจากไฟล์นี้'
+                    : 'ไฟล์นี้ไม่มีเคส — เคสเดิมยังอยู่ครบ'}
+                  {importState.shifts && ' · ตารางเวรเดิมจะถูกแทนที่ด้วยของในไฟล์'}
+                </small>
               </button>
             </div>
             <button type="button" className="btn-import-cancel" onClick={handleDismiss}>
@@ -334,7 +359,12 @@ export function BackupRestore({
       {/* Import success */}
       {importState.status === 'success' && (
         <div className="backup-toast backup-toast--success" role="status">
-          <span>✅ นำเข้า {importState.count} เคสเรียบร้อยแล้ว</span>
+          <span>
+            ✅ นำเข้า {[
+              importState.count > 0 ? `${importState.count} เคส` : '',
+              importState.shiftDays > 0 ? `ตารางเวร ${importState.shiftDays} วัน` : '',
+            ].filter(Boolean).join(' และ ')} เรียบร้อยแล้ว
+          </span>
           <button type="button" onClick={handleDismiss} aria-label="ปิด">✕</button>
         </div>
       )}

@@ -48,17 +48,21 @@ const ORDER = SHIFTS.map((s) => s.code)
 export const sortCodes = (codes: ShiftCode[]) =>
   ORDER.filter((c) => codes.includes(c))
 
+/** Keep only valid day keys and shift codes (from storage or a backup file) */
+export function parseShiftMap(raw: unknown): ShiftMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: ShiftMap = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !Array.isArray(value)) continue
+    const codes = sortCodes(value.filter((c): c is ShiftCode => ORDER.includes(c as ShiftCode)))
+    if (codes.length) out[key] = codes
+  }
+  return out
+}
+
 export function loadShifts(): ShiftMap {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(SHIFTS_KEY) ?? '{}')
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const out: ShiftMap = {}
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !Array.isArray(value)) continue
-      const codes = sortCodes(value.filter((c): c is ShiftCode => ORDER.includes(c as ShiftCode)))
-      if (codes.length) out[key] = codes
-    }
-    return out
+    return parseShiftMap(JSON.parse(localStorage.getItem(SHIFTS_KEY) ?? '{}'))
   } catch {
     return {}
   }
