@@ -28,17 +28,21 @@ import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
 import { buildDeck, type Flashcard } from './utils/flashcardDeck'
 import { loadStudyStreak } from './utils/studyStreak'
 import { Flashcards } from './components/Flashcards'
+import { ShiftTodayCard } from './components/ShiftTodayCard'
+import { ShiftSchedule } from './components/ShiftSchedule'
+import { useShifts } from './hooks/useShifts'
 import './styles/refresh.css'
 import './styles/refresh-v2.css'
 import './styles/refresh-v3.css'
 import './styles/features.css'
+import './styles/shifts.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
 const CategoryEditor = lazy(() => import('./components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
 const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
 
-type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print'
+type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts'
 type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
@@ -95,6 +99,7 @@ function App() {
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
+  const { shifts, setDay: setShiftDay, toggleShift } = useShifts()
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -213,7 +218,7 @@ function App() {
       }
       // Escape → go back. The reader handles its own Escape; editors keep their form
       // open so unsaved work isn't lost; open dialogs/menus close themselves.
-      if (e.key === 'Escape' && !confirmDialog.isOpen && !menuOpen && (current === 'room' || current === 'print')) {
+      if (e.key === 'Escape' && !confirmDialog.isOpen && !menuOpen && (current === 'room' || current === 'print' || current === 'shifts')) {
         goBack()
       }
     }
@@ -372,6 +377,7 @@ function App() {
       case 'edit': return editingCase ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'
       case 'editCategory': return editingCategory ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่'
       case 'print': return 'บันทึก PDF / พิมพ์'
+      case 'shifts': return 'แตะวันที่เพื่อใส่เวร'
     }
   })()
 
@@ -393,7 +399,9 @@ function App() {
             <h1>
               {view === 'room' && activeCategory
                 ? `${activeCategory.icon} ${activeCategory.name}`
-                : 'ห้องสมุดของน้องสมาย'}
+                : view === 'shifts'
+                  ? 'ตารางเวร'
+                  : 'ห้องสมุดของน้องสมาย'}
             </h1>
             <p>{headerSubtitle}</p>
           </div>
@@ -475,6 +483,8 @@ function App() {
                     continueCase={continueCase}
                     onOpenCase={openCase}
                   />
+
+                  <ShiftTodayCard shifts={shifts} onOpenSchedule={() => navigate('shifts')} />
 
                   <FavoriteCasesPanel cases={favoriteCases} categories={categories} readCounts={readCounts} onSelectCase={openCase} />
 
@@ -611,6 +621,11 @@ function App() {
             </section>
           )}
         </main>
+      )}
+
+      {/* ── Shift schedule ── */}
+      {view === 'shifts' && (
+        <ShiftSchedule shifts={shifts} onSetDay={setShiftDay} onToggleShift={toggleShift} />
       )}
 
       {/* ── Case Reader ── */}
