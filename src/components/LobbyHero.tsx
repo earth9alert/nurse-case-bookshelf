@@ -1,11 +1,14 @@
 import type { SurgicalCase } from '../types/case'
 import { Icon } from './Icon'
 import { TOTAL_SECTIONS } from '../utils/readProgress'
+import type { StudyStreak } from '../utils/studyStreak'
 
 interface LobbyHeroProps {
   cases: SurgicalCase[]
   /** Sections read per case id */
   readCounts: Map<string, number>
+  streak: StudyStreak
+  onStudyAll: () => void
   onOpenCase: (c: SurgicalCase) => void
   /** Most recently opened case that still exists, for a one-tap "continue reading" */
   continueCase: SurgicalCase | null
@@ -19,7 +22,7 @@ function greeting(hour: number): string {
 }
 
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
-export function LobbyHero({ cases, readCounts, onOpenCase, continueCase }: LobbyHeroProps) {
+export function LobbyHero({ cases, readCounts, streak, onStudyAll, onOpenCase, continueCase }: LobbyHeroProps) {
   const now = new Date()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
   const favorites = cases.filter((c) => c.isFavorite).length
@@ -34,6 +37,20 @@ export function LobbyHero({ cases, readCounts, onOpenCase, continueCase }: Lobby
           {greeting(now.getHours())} <span aria-hidden="true">🌸</span>
         </h2>
         <p className="lobby-hero__sub">พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม</p>
+        <div className="lobby-hero__chips">
+          {streak.days > 0 && (
+            <span className={`streak-chip${streak.studiedToday ? ' is-today' : ''}`} title="จำนวนวันที่ทบทวนต่อเนื่อง">
+              <Icon name="flame" size={16} filled={streak.studiedToday} />
+              ทบทวนต่อเนื่อง {streak.days} วัน
+              {!streak.studiedToday && <small> · วันนี้ยังไม่ได้ทบทวน</small>}
+            </span>
+          )}
+          {cases.length > 0 && (
+            <button type="button" className="lobby-hero__study" onClick={onStudyAll}>
+              <Icon name="cards" size={17} /> ทบทวนด้วยแฟลชการ์ด
+            </button>
+          )}
+        </div>
       </div>
 
       <dl className="lobby-hero__stats">

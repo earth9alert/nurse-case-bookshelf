@@ -25,9 +25,13 @@ import { runViewTransition } from './utils/viewTransition'
 import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
 import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
+import { buildDeck, type Flashcard } from './utils/flashcardDeck'
+import { loadStudyStreak } from './utils/studyStreak'
+import { Flashcards } from './components/Flashcards'
 import './styles/refresh.css'
 import './styles/refresh-v2.css'
 import './styles/refresh-v3.css'
+import './styles/features.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -103,6 +107,7 @@ function App() {
   const [sortMode, setSortMode] = useState<SortMode>(loadSort)
   const [menuOpen, setMenuOpen] = useState(false)
   const [toast, setToast] = useState<ToastState | null>(null)
+  const [study, setStudy] = useState<{ title: string; cards: Flashcard[]; key: number } | null>(null)
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(CLOSED_CONFIRM)
   const closeConfirm = useCallback(() => setConfirmDialog((prev) => ({ ...prev, isOpen: false })), [])
 
@@ -251,6 +256,13 @@ function App() {
     () => (view === 'lobby' || view === 'room' ? loadReadCounts() : new Map<string, number>()),
     [view],
   )
+  // Re-read when the lobby shows or a review session closes
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- view/study are refresh triggers, not inputs
+  const streak = useMemo(() => loadStudyStreak(), [view, study])
+
+  const openStudy = (source: SurgicalCase[], title: string) => {
+    setStudy({ title, cards: buildDeck(source), key: Date.now() })
+  }
 
   // Newest recently-opened case that still exists, for the "continue reading" button
   const continueCase = useMemo(() => {
@@ -458,6 +470,8 @@ function App() {
                   <LobbyHero
                     cases={cases}
                     readCounts={readCounts}
+                    streak={streak}
+                    onStudyAll={() => openStudy(favoriteCases.length >= 2 ? favoriteCases : cases, favoriteCases.length >= 2 ? 'สุ่มจากเคสโปรด' : 'สุ่มจากทุกเคส')}
                     continueCase={continueCase}
                     onOpenCase={openCase}
                   />
@@ -608,6 +622,7 @@ function App() {
           onToggleFavorite={() => toggleFavorite(selectedCase.id)}
           onEdit={() => openEditor(selectedCase)}
           onPrint={() => openPrint(selectedCase)}
+          onStudy={() => openStudy([selectedCase], selectedCase.title)}
           onClose={goBack}
         />
       )}
@@ -655,6 +670,10 @@ function App() {
         onCancel={closeConfirm}
         variant={confirmDialog.variant}
       />
+
+      {study && (
+        <Flashcards key={study.key} title={study.title} cards={study.cards} onClose={() => setStudy(null)} />
+      )}
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>

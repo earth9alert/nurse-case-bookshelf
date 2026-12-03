@@ -3,6 +3,10 @@ import { isHtmlContent, sanitizeForDisplay } from '../utils/sanitizer'
 import { HighlightScope } from './HighlightScope'
 import { Icon } from './Icon'
 import { loadReadProgress, saveReadProgress } from '../utils/readProgress'
+import { sectionLines } from '../utils/caseText'
+import { recordStudyDay } from '../utils/studyStreak'
+import { useReadAloud } from '../hooks/useReadAloud'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { AnatomyGallery } from './AnatomyGallery'
 import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
@@ -21,6 +25,28 @@ interface CaseReaderProps {
   onToggleFavorite?: () => void
   onEdit?: () => void
   onPrint?: () => void
+  /** Open flashcard review for this case */
+  onStudy?: () => void
+}
+
+/** What read-aloud says for a section: its title, then its text (equipment: each list) */
+function speechLinesFor(c: SurgicalCase, key: SectionKey): string[] {
+  const title = SECTIONS.find((s) => s.key === key)?.label.replace(' — ', ' ') ?? ''
+  if (key === 'equipment') {
+    const groups: [string, string[]][] = [
+      ['ของใน Store', c.equipment.store],
+      ['ของในห้องเวช', c.equipment.room],
+      ['ของในรถ', c.equipment.basket],
+    ]
+    return [
+      title,
+      ...groups.flatMap(([name, items]) => {
+        const real = items.map((i) => i.trim()).filter(Boolean)
+        return real.length ? [name, ...real] : []
+      }),
+    ]
+  }
+  return [title, ...sectionLines(c[key])]
 }
 
 const isTypingTarget = (el: Element | null) =>
@@ -366,7 +392,9 @@ function EquipmentList({
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy }: CaseReaderProps) {
+  const readAloud = useReadAloud()
+  const wakeLock = useWakeLock()
   const [activeSection, setActiveSection] = useState<SectionKey>('dx')
   const [readSections, setReadSections] = useState<Set<SectionKey>>(() => loadReadProgress(surgicalCase.id))
   const [readingSettings, setReadingSettings] = useState<ReadingSettings>(getInitialReadingSettings)
@@ -389,6 +417,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
 
   useEffect(() => {
     saveReadProgress(surgicalCase.id, readSections)
+    recordStudyDay()
   }, [surgicalCase.id, readSections])
 
   const markRead = useCallback((key: SectionKey) => {
@@ -412,6 +441,11 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   const prevSection = SECTIONS[sectionIndex - 1]
   const nextSection = SECTIONS[sectionIndex + 1]
 
+  const stopReading = readAloud.stop
+  useEffect(() => {
+    stopReading()
+  }, [activeSection, stopReading])
+
   // New section → start at the top and keep its tab visible in the nav strip
   useEffect(() => {
     contentRef.current?.closest('.case-reader-overlay')?.scrollTo({ top: 0 })
@@ -425,7 +459,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(document.activeElement)) return
-      if (document.querySelector('.anatomy-lightbox')) return // the image viewer uses ← / →
+      if (document.querySelector('.anatomy-lightbox, .flashcards')) return // open overlays use ← / →
       if (e.key === 'ArrowRight' && nextSection) goToSection(nextSection.key)
       if (e.key === 'ArrowLeft' && prevSection) goToSection(prevSection.key)
     }
@@ -477,7 +511,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Escape closes the image viewer first (it handles its own key), not the whole case
-      if (e.key === 'Escape' && !document.querySelector('.anatomy-lightbox')) handleClose()
+      if (e.key === 'Escape' && !document.querySelector('.anatomy-lightbox, .flashcards')) handleClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
@@ -509,6 +543,30 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
           </div>
           <div className="case-reader__header-end">
             <div className="case-reader__tools">
+              {onStudy && (
+                <button
+                  type="button"
+                  className="reader-tool reader-tool--study"
+                  onClick={onStudy}
+                  aria-label="ทบทวนเคสนี้ด้วยแฟลชการ์ด"
+                  title="ทบทวนด้วยแฟลชการ์ด"
+                >
+                  <Icon name="cards" size={20} />
+                  <span className="reader-tool__label">ทบทวน</span>
+                </button>
+              )}
+              {wakeLock.supported && (
+                <button
+                  type="button"
+                  className={`reader-tool${wakeLock.on ? ' is-on' : ''}`}
+                  onClick={() => void wakeLock.toggle()}
+                  aria-pressed={wakeLock.on}
+                  aria-label={wakeLock.on ? 'ปิดโหมดหน้าจอไม่ดับ' : 'เปิดโหมดหน้าจอไม่ดับ'}
+                  title={wakeLock.on ? 'หน้าจอไม่ดับ: เปิดอยู่' : 'หน้าจอไม่ดับ'}
+                >
+                  <Icon name="screenOn" size={20} />
+                </button>
+              )}
               {onToggleFavorite && (
                 <button
                   type="button"
@@ -605,6 +663,21 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
             >
               <span className="reading-controls__aa" aria-hidden="true">Aa</span> <span className="reading-controls__toggle-text">การแสดงผล</span>
             </button>
+            {readAloud.supported && (
+              <button
+                type="button"
+                className={`reading-controls__listen${readAloud.speaking ? ' is-speaking' : ''}`}
+                onClick={() => readAloud.speaking
+                  ? readAloud.stop()
+                  : readAloud.speak(speechLinesFor(surgicalCase, activeSection))}
+                aria-pressed={readAloud.speaking}
+                title="ฟังเสียงอ่านหัวข้อนี้"
+              >
+                <Icon name={readAloud.speaking ? 'stop' : 'volume'} size={17} />
+                <span className="reading-controls__toggle-text">{readAloud.speaking ? 'หยุดอ่าน' : 'ฟัง'}</span>
+                {readAloud.speaking && <span className="sound-bars" aria-hidden="true"><i /><i /><i /></span>}
+              </button>
+            )}
             <button
               type="button"
               className="reading-controls__notes"
