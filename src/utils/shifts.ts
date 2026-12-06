@@ -18,9 +18,9 @@ export interface ShiftInfo {
 }
 
 export const SHIFTS: ShiftInfo[] = [
-  { code: 'morning', label: 'เช้า', short: 'ช', emoji: '☀️', start: 8, end: 18, time: '08.00–18.00', color: '#e9a23b' },
+  { code: 'morning', label: 'เช้า', short: 'ช', emoji: '☀️', start: 7, end: 18, time: '07.00–18.00', color: '#e9a23b' },
   { code: 'afternoon', label: 'บ่าย', short: 'บ', emoji: '🌇', start: 18, end: 24, time: '18.00–24.00', color: '#e0705a' },
-  { code: 'night', label: 'ดึก', short: 'ด', emoji: '🌙', start: 24, end: 32, time: '24.00–08.00', color: '#5d6bd3' },
+  { code: 'night', label: 'ดึก', short: 'ด', emoji: '🌙', start: 24, end: 31, time: '24.00–07.00', color: '#5d6bd3' },
 ]
 
 /** Day off on the roster. Not a work shift: no hours, and it can't share a day with one. */
@@ -88,3 +88,197 @@ export function saveShifts(map: ShiftMap): void {
 }
 
 export const SHIFTS_STORAGE_KEY = SHIFTS_KEY
+
+// ── Per-day extras: OT cases, PR (รับคนไข้), team ────────────────────────────
+
+const EXTRAS_KEY = 'nurse-bookshelf-shift-extras'
+export const EXTRAS_STORAGE_KEY = EXTRAS_KEY
+
+export type TeamId = 1 | 2 | 3
+export const TEAM_IDS: TeamId[] = [1, 2, 3]
+
+export interface DayExtras {
+  /** OT cases taken that day */
+  ot?: number
+  /** Patients received (PR) that day */
+  pr?: number
+  team?: TeamId
+}
+
+export type ExtrasMap = Record<string, DayExtras>
+
+const MAX_COUNT = 50
+
+function toCount(v: unknown): number | undefined {
+  const n = typeof v === 'number' ? Math.floor(v) : NaN
+  return n > 0 ? Math.min(n, MAX_COUNT) : undefined
+}
+
+/** Drop empty fields; null when nothing is left */
+export function cleanExtras(raw: unknown): DayExtras | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const out: DayExtras = {}
+  const ot = toCount(r.ot)
+  const pr = toCount(r.pr)
+  if (ot) out.ot = ot
+  if (pr) out.pr = pr
+  if (r.team === 1 || r.team === 2 || r.team === 3) out.team = r.team
+  return Object.keys(out).length ? out : null
+}
+
+export function parseExtrasMap(raw: unknown): ExtrasMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: ExtrasMap = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue
+    const e = cleanExtras(value)
+    if (e) out[key] = e
+  }
+  return out
+}
+
+export function loadExtras(): ExtrasMap {
+  try {
+    return parseExtrasMap(JSON.parse(localStorage.getItem(EXTRAS_KEY) ?? '{}'))
+  } catch {
+    return {}
+  }
+}
+
+export function saveExtras(map: ExtrasMap): void {
+  try {
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify(map))
+  } catch { /* ignore */ }
+}
+
+export const sameExtras = (a?: DayExtras, b?: DayExtras) =>
+  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.pr ?? 0) === (b?.pr ?? 0) && (a?.team ?? 0) === (b?.team ?? 0)
+
+// ── Pay settings and team names ─────────────────────────────────────────────
+
+const SETTINGS_KEY = 'nurse-bookshelf-shift-settings'
+export const SETTINGS_STORAGE_KEY = SETTINGS_KEY
+
+export interface PaySettings {
+  /** Monthly salary for the contracted hours */
+  baseSalary: number
+  baseHours: number
+  /** Per hour worked beyond baseHours in a month */
+  otHourly: number
+  afternoonBonus: number
+  nightBonus: number
+  otCaseRate: number
+  /** Per patient received; 0 = not paid */
+  prRate: number
+}
+
+export const DEFAULT_PAY: PaySettings = {
+  baseSalary: 25500,
+  baseHours: 176,
+  otHourly: 152,
+  afternoonBonus: 200,
+  nightBonus: 230,
+  otCaseRate: 1200,
+  prRate: 0,
+}
+
+export interface ShiftSettings {
+  pay: PaySettings
+  /** Teammate names per team, free text */
+  teams: Record<TeamId, string>
+}
+
+export const DEFAULT_SETTINGS: ShiftSettings = {
+  pay: DEFAULT_PAY,
+  teams: { 1: '', 2: '', 3: '' },
+}
+
+export function parseSettings(raw: unknown): ShiftSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { pay?: Record<string, unknown>; teams?: Record<string, unknown> }
+  const pay = { ...DEFAULT_PAY }
+  for (const k of Object.keys(DEFAULT_PAY) as (keyof PaySettings)[]) {
+    const v = r.pay?.[k]
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) pay[k] = v
+  }
+  const teams = { ...DEFAULT_SETTINGS.teams }
+  for (const id of TEAM_IDS) {
+    const v = r.teams?.[id]
+    if (typeof v === 'string') teams[id] = v.slice(0, 500)
+  }
+  return { pay, teams }
+}
+
+export function loadSettings(): ShiftSettings {
+  try {
+    return parseSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'))
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+export function saveSettings(s: ShiftSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
+  } catch { /* ignore */ }
+}
+
+/** Team names as a list ("ก, ข" or one per line) */
+export function teamMembers(text: string): string[] {
+  return text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
+}
+
+// ── Pay for a month ────────────────────────────────────────────────────────
+
+export interface MonthPay {
+  counts: Record<ShiftCode, number>
+  hours: number
+  workDays: number
+  otCases: number
+  pr: number
+  base: number
+  /** Hours beyond the contracted hours, and their pay */
+  otHours: number
+  otHoursPay: number
+  /** Contracted hours not reached yet */
+  hoursShort: number
+  afternoonPay: number
+  nightPay: number
+  otCasePay: number
+  prPay: number
+  total: number
+}
+
+export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: ExtrasMap, pay: PaySettings): MonthPay {
+  const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0, off: 0 }
+  let hours = 0
+  let workDays = 0
+  let otCases = 0
+  let pr = 0
+  for (const k of keys) {
+    const codes = shifts[k] ?? []
+    if (codes.some((c) => c !== 'off')) workDays += 1
+    for (const c of codes) {
+      counts[c] += 1
+      hours += shiftHours(SHIFT_BY_CODE[c])
+    }
+    otCases += extras[k]?.ot ?? 0
+    pr += extras[k]?.pr ?? 0
+  }
+  const otHours = Math.max(0, hours - pay.baseHours)
+  const otHoursPay = otHours * pay.otHourly
+  const afternoonPay = counts.afternoon * pay.afternoonBonus
+  const nightPay = counts.night * pay.nightBonus
+  const otCasePay = otCases * pay.otCaseRate
+  const prPay = pr * pay.prRate
+  return {
+    counts, hours, workDays, otCases, pr,
+    base: pay.baseSalary,
+    otHours, otHoursPay,
+    hoursShort: Math.max(0, pay.baseHours - hours),
+    afternoonPay, nightPay, otCasePay, prPay,
+    total: pay.baseSalary + otHoursPay + afternoonPay + nightPay + otCasePay + prPay,
+  }
+}
+
+export const baht = (n: number) => `${n.toLocaleString('th-TH', { maximumFractionDigits: 2 })} บาท`

@@ -42,16 +42,32 @@ async function fetchAllRows() {
   }
 }
 
-/** The schedule (ตารางเวร) as { 'YYYY-MM-DD': codes }. Skipped if the table doesn't exist yet. */
-async function fetchShifts() {
-  const url = `${SUPABASE_URL}/rest/v1/shifts?select=day,codes&user_id=eq.${SHARED_USER_ID}&order=day`
+/**
+ * The schedule (ตารางเวร) in the app's backup shape: shifts, shiftExtras (OT/PR/team) and
+ * shiftSettings (pay rates, team names). Skipped if the tables don't exist yet.
+ */
+async function fetchSchedule() {
+  const url = `${SUPABASE_URL}/rest/v1/shifts?select=day,codes,extras&user_id=eq.${SHARED_USER_ID}&order=day`
   const res = await fetch(url, { headers })
   if (!res.ok) {
     console.log(`::warning::Shifts not backed up: HTTP ${res.status}`)
-    return null
+    return {}
   }
   const rows = await res.json()
-  return rows.length > 0 ? Object.fromEntries(rows.map((r) => [r.day, r.codes])) : null
+  const out = {}
+  const shifts = Object.fromEntries(rows.filter((r) => r.codes?.length).map((r) => [r.day, r.codes]))
+  const extras = Object.fromEntries(rows.filter((r) => r.extras && Object.keys(r.extras).length).map((r) => [r.day, r.extras]))
+  if (Object.keys(shifts).length) out.shifts = shifts
+  if (Object.keys(extras).length) out.shiftExtras = extras
+
+  const sres = await fetch(`${SUPABASE_URL}/rest/v1/shift_settings?select=data&user_id=eq.${SHARED_USER_ID}`, { headers })
+  if (sres.ok) {
+    const [row] = await sres.json()
+    if (row?.data) out.shiftSettings = row.data
+  } else {
+    console.log(`::warning::Shift settings not backed up: HTTP ${sres.status}`)
+  }
+  return out
 }
 
 /** Replace Supabase Storage URLs with data: URLs so the backup survives losing the project */
@@ -97,7 +113,7 @@ for (const row of rows) {
   else otherRows.push({ ...row, data })
 }
 
-const shifts = await fetchShifts()
+const schedule = await fetchSchedule()
 
 const exportedAt = new Date().toISOString()
 // Same shape as the app's "สำรองแบบเต็ม" export, so the decrypted file imports directly
@@ -106,7 +122,7 @@ const backup = {
   exportedAt,
   source: 'supabase-weekly-backup',
   cases: sharedCases,
-  ...(shifts ? { shifts } : {}),
+  ...schedule,
   ...(otherRows.length > 0 ? { otherUserRows: otherRows } : {}),
 }
 
@@ -116,7 +132,7 @@ const fileName = `nurse-cases-backup-${exportedAt.slice(0, 10)}.json.gz.enc`
 await writeFile(join(OUT_DIR, fileName), encrypted)
 
 console.log(`✓ ${sharedCases.length} cases (+${otherRows.length} rows of other users)`)
-console.log(`✓ ${shifts ? Object.keys(shifts).length : 0} shift days`)
+console.log(`✓ ${Object.keys(schedule.shifts ?? {}).length} shift days, ${Object.keys(schedule.shiftExtras ?? {}).length} days with OT/PR/team`)
 console.log(`✓ ${stats.embedded} images embedded (${(stats.bytes / 1048576).toFixed(1)} MB), ${stats.failed} failed`)
 console.log(`✓ ${fileName} — ${(encrypted.length / 1048576).toFixed(1)} MB encrypted`)
 if (stats.failed > 0) console.log('::warning::Some images could not be downloaded; their URLs were kept')

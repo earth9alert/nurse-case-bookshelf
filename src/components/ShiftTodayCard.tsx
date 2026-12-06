@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS,
-  type ShiftCode, type ShiftInfo, type ShiftMap,
+  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, teamMembers,
+  type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
 interface ShiftTodayCardProps {
   shifts: ShiftMap
+  extras: ExtrasMap
+  settings: ShiftSettings
   onOpenSchedule: () => void
 }
 
@@ -93,7 +95,7 @@ function useNow(intervalMs: number) {
 }
 
 /** Home-screen card: today's shifts, how long until / how much is left, and a word of encouragement */
-export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) {
+export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: ShiftTodayCardProps) {
   const now = useNow(30_000)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const todayKey = dayKey(today)
@@ -108,6 +110,15 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
     if (now < endAt) list.push({ info, startAt: atHours(yesterday, info.start), endAt, carried: true })
   }
   const isOffToday = (shifts[todayKey] ?? []).includes('off')
+  const todayExtras = extras[todayKey]
+  const todayCodes = shifts[todayKey] ?? []
+  const { pay } = settings
+  const todayExtraPay =
+    (todayCodes.includes('afternoon') ? pay.afternoonBonus : 0) +
+    (todayCodes.includes('night') ? pay.nightBonus : 0) +
+    (todayExtras?.ot ?? 0) * pay.otCaseRate +
+    (todayExtras?.pr ?? 0) * pay.prRate
+  const teamNames = todayExtras?.team ? teamMembers(settings.teams[todayExtras.team]) : []
   for (const code of shifts[todayKey] ?? []) {
     if (code === 'off') continue
     const info = SHIFT_BY_CODE[code]
@@ -217,6 +228,19 @@ export function ShiftTodayCard({ shifts, onOpenSchedule }: ShiftTodayCardProps) 
             )
           })}
         </ul>
+      )}
+
+      {(todayExtras || todayExtraPay > 0) && (
+        <div className="shift-today__extras">
+          {todayExtras?.team && (
+            <span className={`team-badge team-badge--${todayExtras.team}`}>
+              ทีม {todayExtras.team}{teamNames.length ? ` · ${teamNames.join(', ')}` : ''}
+            </span>
+          )}
+          {todayExtras?.ot ? <span className="extra-chip extra-chip--ot">OT case {todayExtras.ot}</span> : null}
+          {todayExtras?.pr ? <span className="extra-chip extra-chip--pr">PR {todayExtras.pr} คน</span> : null}
+          {todayExtraPay > 0 && <span className="extra-chip extra-chip--money">+{baht(todayExtraPay)} วันนี้</span>}
+        </div>
       )}
 
       <div className="shift-today__week" aria-label="7 วันข้างหน้า">

@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { loadShifts, parseShiftMap, saveShifts, sortCodes, SHIFTS_STORAGE_KEY, type ShiftCode, type ShiftMap } from '../utils/shifts'
 import {
+  cleanExtras, loadExtras, loadSettings, loadShifts, parseExtrasMap, parseSettings, parseShiftMap,
+  sameExtras, saveExtras, saveSettings, saveShifts, sortCodes,
+  EXTRAS_STORAGE_KEY, SETTINGS_STORAGE_KEY, SHIFTS_STORAGE_KEY,
+  type DayExtras, type ExtrasMap, type ShiftCode, type ShiftMap, type ShiftSettings,
+} from '../utils/shifts'
+import {
+  downloadShiftSettings,
   downloadShiftsFromSupabase,
   getAnonymousUserId,
   isSupabaseEnabled,
   saveShiftDaysToSupabase,
+  uploadShiftSettings,
 } from './useSupabase'
 
 /** Days changed on this device that the cloud has not confirmed yet (survives reloads) */
 const PENDING_KEY = 'nurse-bookshelf-shifts-pending'
+/** Settings changed on this device and not uploaded yet */
+const SETTINGS_PENDING_KEY = 'nurse-bookshelf-shift-settings-pending'
 /** Set after the first successful sync, so schedules made before cloud sync get uploaded once */
 const SYNCED_ONCE_KEY = 'nurse-bookshelf-shifts-synced-once'
 const PUSH_DEBOUNCE_MS = 1200
 const RETRY_MS = 30_000
 
 /**
- * local: no Supabase configured · missing-table: the `shifts` table hasn't been created yet
- * (the schedule keeps working on this device)
+ * local: no Supabase configured · missing-table: the tables/columns from
+ * supabase/shifts-table.sql aren't there yet (the schedule keeps working on this device)
  */
 export type ShiftSyncStatus = 'local' | 'loading' | 'synced' | 'pending' | 'syncing' | 'error' | 'missing-table'
 
@@ -36,23 +45,40 @@ function savePending(keys: Set<string>) {
   } catch { /* ignore */ }
 }
 
+function flag(key: string, on?: boolean): boolean {
+  try {
+    if (on === undefined) return localStorage.getItem(key) === '1'
+    if (on) localStorage.setItem(key, '1')
+    else localStorage.removeItem(key)
+  } catch { /* ignore */ }
+  return Boolean(on)
+}
+
 const sameCodes = (a?: ShiftCode[], b?: ShiftCode[]) => (a ?? []).join() === (b ?? []).join()
+
+interface Data {
+  shifts: ShiftMap
+  extras: ExtrasMap
+}
 
 export function useShifts() {
   const cloud = isSupabaseEnabled()
-  const [shifts, setShifts] = useState<ShiftMap>(loadShifts)
+  const [data, setData] = useState<Data>(() => ({ shifts: loadShifts(), extras: loadExtras() }))
+  const [settings, setSettingsState] = useState<ShiftSettings>(loadSettings)
   const [syncStatus, setSyncStatus] = useState<ShiftSyncStatus>(cloud ? 'loading' : 'local')
 
-  const shiftsRef = useRef(shifts)
+  const dataRef = useRef(data)
+  const settingsRef = useRef(settings)
   const pendingRef = useRef<Set<string>>(loadPending())
   const pushTimer = useRef<number | undefined>(undefined)
   const pushing = useRef(false)
   const missingTable = useRef(false)
 
-  const commit = useCallback((next: ShiftMap) => {
-    shiftsRef.current = next
-    saveShifts(next)
-    setShifts(next)
+  const commit = useCallback((next: Data) => {
+    dataRef.current = next
+    saveShifts(next.shifts)
+    saveExtras(next.extras)
+    setData(next)
   }, [])
 
   // ── Cloud ──
@@ -61,16 +87,21 @@ export function useShifts() {
     window.clearTimeout(pushTimer.current)
     if (!cloud || missingTable.current || pushing.current) return
     const keys = [...pendingRef.current]
-    if (keys.length === 0) {
+    const settingsDirty = flag(SETTINGS_PENDING_KEY)
+    if (keys.length === 0 && !settingsDirty) {
       setSyncStatus('synced')
       return
     }
     pushing.current = true
     setSyncStatus('syncing')
-    const snapshot = shiftsRef.current
-    const upserts = keys.filter((k) => snapshot[k]?.length).map((k) => ({ day: k, codes: snapshot[k] }))
-    const deletes = keys.filter((k) => !snapshot[k]?.length)
-    const result = await saveShiftDaysToSupabase(getAnonymousUserId(), upserts, deletes)
+    const snap = dataRef.current
+    const hasData = (k: string) => Boolean(snap.shifts[k]?.length || snap.extras[k])
+    const upserts = keys.filter(hasData).map((k) => ({ day: k, codes: snap.shifts[k] ?? [], extras: snap.extras[k] ?? {} }))
+    const deletes = keys.filter((k) => !hasData(k))
+    const userId = getAnonymousUserId()
+    const settingsSnap = settingsRef.current
+    let result = await saveShiftDaysToSupabase(userId, upserts, deletes)
+    if (result.ok && settingsDirty) result = await uploadShiftSettings(userId, settingsSnap)
     pushing.current = false
 
     if (!result.ok) {
@@ -85,13 +116,15 @@ export function useShifts() {
       return
     }
 
-    // Only days not edited again while uploading are confirmed
+    // Only what was not edited again while uploading is confirmed
+    const now = dataRef.current
     for (const k of keys) {
-      if (sameCodes(shiftsRef.current[k], snapshot[k])) pendingRef.current.delete(k)
+      if (sameCodes(now.shifts[k], snap.shifts[k]) && sameExtras(now.extras[k], snap.extras[k])) pendingRef.current.delete(k)
     }
     savePending(pendingRef.current)
-    try { localStorage.setItem(SYNCED_ONCE_KEY, '1') } catch { /* ignore */ }
-    if (pendingRef.current.size) void push()
+    if (settingsDirty && settingsRef.current === settingsSnap) flag(SETTINGS_PENDING_KEY, false)
+    flag(SYNCED_ONCE_KEY, true)
+    if (pendingRef.current.size || flag(SETTINGS_PENDING_KEY)) void push()
     else setSyncStatus('synced')
   }, [cloud])
 
@@ -103,42 +136,55 @@ export function useShifts() {
     pushTimer.current = window.setTimeout(() => void push(), PUSH_DEBOUNCE_MS)
   }, [cloud, push])
 
-  /** Cloud copy, with days changed here and not yet uploaded kept as they are on this device */
+  /** Cloud copy, with what was changed here and not yet uploaded kept as it is on this device */
   const pull = useCallback(async () => {
     if (!cloud || pushing.current) return
-    const result = await downloadShiftsFromSupabase(getAnonymousUserId())
-    if (!result.ok) {
-      if (result.missingTable) {
-        missingTable.current = true
-        setSyncStatus('missing-table')
-      } else {
-        console.warn('[useShifts] Download failed:', result.message)
-        setSyncStatus('error')
+    const userId = getAnonymousUserId()
+    const [result, settingsResult] = await Promise.all([downloadShiftsFromSupabase(userId), downloadShiftSettings(userId)])
+    for (const r of [result, settingsResult]) {
+      if (!r.ok) {
+        if (r.missingTable) {
+          missingTable.current = true
+          setSyncStatus('missing-table')
+        } else {
+          console.warn('[useShifts] Download failed:', r.message)
+          setSyncStatus('error')
+        }
+        return
       }
-      return
     }
+    if (!result.ok || !settingsResult.ok) return
     missingTable.current = false
 
     // First sync on this device: everything already here counts as unsynced work
-    let firstSync = false
-    try { firstSync = localStorage.getItem(SYNCED_ONCE_KEY) !== '1' } catch { /* ignore */ }
-    if (firstSync) {
-      for (const k of Object.keys(shiftsRef.current)) pendingRef.current.add(k)
+    if (!flag(SYNCED_ONCE_KEY)) {
+      const local = dataRef.current
+      for (const k of [...Object.keys(local.shifts), ...Object.keys(local.extras)]) pendingRef.current.add(k)
       savePending(pendingRef.current)
+      if (!settingsResult.data) flag(SETTINGS_PENDING_KEY, true)
     }
 
-    const remote = parseShiftMap(Object.fromEntries(result.data.map((r) => [r.day, r.codes])))
-    const merged: ShiftMap = { ...remote }
+    const remoteShifts = parseShiftMap(Object.fromEntries(result.data.map((r) => [r.day, r.codes])))
+    const remoteExtras = parseExtrasMap(Object.fromEntries(result.data.map((r) => [r.day, r.extras])))
+    const local = dataRef.current
     for (const k of pendingRef.current) {
-      const local = shiftsRef.current[k]
-      if (local?.length) merged[k] = local
-      else delete merged[k]
+      if (local.shifts[k]?.length) remoteShifts[k] = local.shifts[k]
+      else delete remoteShifts[k]
+      if (local.extras[k]) remoteExtras[k] = local.extras[k]
+      else delete remoteExtras[k]
     }
-    commit(merged)
+    commit({ shifts: remoteShifts, extras: remoteExtras })
 
-    if (pendingRef.current.size) void push()
+    if (settingsResult.data && !flag(SETTINGS_PENDING_KEY)) {
+      const s = parseSettings(settingsResult.data.data)
+      settingsRef.current = s
+      saveSettings(s)
+      setSettingsState(s)
+    }
+
+    if (pendingRef.current.size || flag(SETTINGS_PENDING_KEY)) void push()
     else {
-      try { localStorage.setItem(SYNCED_ONCE_KEY, '1') } catch { /* ignore */ }
+      flag(SYNCED_ONCE_KEY, true)
       setSyncStatus('synced')
     }
   }, [cloud, commit, push])
@@ -163,10 +209,14 @@ export function useShifts() {
   // Another tab changed the schedule
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === SHIFTS_STORAGE_KEY) {
-        const next = loadShifts()
-        shiftsRef.current = next
-        setShifts(next)
+      if (e.key === SHIFTS_STORAGE_KEY || e.key === EXTRAS_STORAGE_KEY) {
+        const next = { shifts: loadShifts(), extras: loadExtras() }
+        dataRef.current = next
+        setData(next)
+      } else if (e.key === SETTINGS_STORAGE_KEY) {
+        const s = loadSettings()
+        settingsRef.current = s
+        setSettingsState(s)
       } else if (e.key === PENDING_KEY) {
         pendingRef.current = loadPending()
       }
@@ -177,12 +227,16 @@ export function useShifts() {
 
   // ── Edits ──
 
-  const update = useCallback((fn: (prev: ShiftMap) => ShiftMap) => {
-    const prev = shiftsRef.current
+  const update = useCallback((fn: (prev: Data) => Data) => {
+    const prev = dataRef.current
     const next = fn(prev)
     let changed = false
-    for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
-      if (!sameCodes(prev[k], next[k])) {
+    const keys = new Set([
+      ...Object.keys(prev.shifts), ...Object.keys(next.shifts),
+      ...Object.keys(prev.extras), ...Object.keys(next.extras),
+    ])
+    for (const k of keys) {
+      if (!sameCodes(prev.shifts[k], next.shifts[k]) || !sameExtras(prev.extras[k], next.extras[k])) {
         pendingRef.current.add(k)
         changed = true
       }
@@ -193,35 +247,68 @@ export function useShifts() {
     schedulePush()
   }, [commit, schedulePush])
 
+  const withCodes = (shifts: ShiftMap, key: string, codes: ShiftCode[]): ShiftMap => {
+    const next = { ...shifts }
+    const sorted = sortCodes(codes)
+    if (sorted.length) next[key] = sorted
+    else delete next[key]
+    return next
+  }
+
+  /** Clearing a day (no codes) also clears its OT, PR and team */
   const setDay = useCallback((key: string, codes: ShiftCode[]) => {
     update((prev) => {
-      const next = { ...prev }
-      const sorted = sortCodes(codes)
-      if (sorted.length) next[key] = sorted
-      else delete next[key]
-      return next
+      const extras = { ...prev.extras }
+      if (codes.length === 0) delete extras[key]
+      return { shifts: withCodes(prev.shifts, key, codes), extras }
     })
   }, [update])
 
   const toggleShift = useCallback((key: string, code: ShiftCode) => {
     update((prev) => {
-      const current = prev[key] ?? []
+      const current = prev.shifts[key] ?? []
       // OFF replaces the day's shifts, and a shift replaces OFF
       const codes = current.includes(code)
         ? current.filter((c) => c !== code)
         : code === 'off' ? ['off' as const] : [...current.filter((c) => c !== 'off'), code]
-      const next = { ...prev }
-      const sorted = sortCodes(codes)
-      if (sorted.length) next[key] = sorted
-      else delete next[key]
-      return next
+      return { ...prev, shifts: withCodes(prev.shifts, key, codes) }
+    })
+  }, [update])
+
+  const setExtras = useCallback((key: string, patch: Partial<DayExtras>) => {
+    update((prev) => {
+      const merged = cleanExtras({ ...prev.extras[key], ...patch })
+      const extras = { ...prev.extras }
+      if (merged) extras[key] = merged
+      else delete extras[key]
+      return { ...prev, extras }
     })
   }, [update])
 
   /** From a backup file: merge (the file wins on days in both) or replace everything */
-  const importShifts = useCallback((map: ShiftMap, merge: boolean) => {
-    update((prev) => (merge ? { ...prev, ...map } : { ...map }))
+  const importShifts = useCallback((shifts: ShiftMap, extras: ExtrasMap, merge: boolean) => {
+    update((prev) => (merge
+      ? { shifts: { ...prev.shifts, ...shifts }, extras: { ...prev.extras, ...extras } }
+      : { shifts: { ...shifts }, extras: { ...extras } }))
   }, [update])
 
-  return { shifts, setDay, toggleShift, importShifts, syncStatus }
+  const setSettings = useCallback((next: ShiftSettings) => {
+    settingsRef.current = next
+    saveSettings(next)
+    setSettingsState(next)
+    flag(SETTINGS_PENDING_KEY, true)
+    schedulePush()
+  }, [schedulePush])
+
+  return {
+    shifts: data.shifts,
+    extras: data.extras,
+    settings,
+    setDay,
+    toggleShift,
+    setExtras,
+    setSettings,
+    importShifts,
+    syncStatus,
+  }
 }

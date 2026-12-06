@@ -1,6 +1,25 @@
 import type { SurgicalCase } from '../types/case'
 import { validateCase } from './caseValidator'
-import { parseShiftMap, type ShiftMap } from './shifts'
+import {
+  parseExtrasMap, parseSettings, parseShiftMap,
+  type ExtrasMap, type ShiftMap, type ShiftSettings,
+} from './shifts'
+
+/** Shift schedule as stored in a backup file */
+export interface ScheduleBackup {
+  shifts: ShiftMap
+  extras: ExtrasMap
+  settings: ShiftSettings | null
+}
+
+function scheduleFields(schedule?: ScheduleBackup) {
+  if (!schedule) return {}
+  return {
+    ...(Object.keys(schedule.shifts).length ? { shifts: schedule.shifts } : {}),
+    ...(Object.keys(schedule.extras).length ? { shiftExtras: schedule.extras } : {}),
+    ...(schedule.settings ? { shiftSettings: schedule.settings } : {}),
+  }
+}
 
 const BACKUP_VERSION = 1
 
@@ -10,11 +29,15 @@ export interface BackupFile {
   cases: SurgicalCase[]
   /** Work schedule, date key → shifts (added later; older files have none) */
   shifts?: ShiftMap
+  /** OT cases, PR and team per day */
+  shiftExtras?: ExtrasMap
+  /** Pay rates and team names */
+  shiftSettings?: ShiftSettings
 }
 
 // ── Export (without images for readability) ──────────────────────────────
 
-export function exportBackupReadable(cases: SurgicalCase[], shifts?: ShiftMap): string {
+export function exportBackupReadable(cases: SurgicalCase[], schedule?: ScheduleBackup): string {
   // Remove images to make JSON readable
   const casesWithoutImages = cases.map(c => ({
     ...c,
@@ -31,7 +54,7 @@ export function exportBackupReadable(cases: SurgicalCase[], shifts?: ShiftMap): 
     note: 'ไฟล์นี้ไม่มีรูปภาพ - ใช้สำหรับอ่านข้อมูลเท่านั้น ไม่สามารถนำเข้ากลับได้',
     totalCases: cases.length,
     cases: casesWithoutImages,
-    ...(shifts && Object.keys(shifts).length > 0 ? { shifts } : {}),
+    ...scheduleFields(schedule),
   }
 
   const json = JSON.stringify(payload, null, 2)
@@ -56,12 +79,12 @@ export function exportBackupReadable(cases: SurgicalCase[], shifts?: ShiftMap): 
 
 // ── Export ───────────────────────────────────────────────────────────────────
 
-export function exportBackup(cases: SurgicalCase[], shifts?: ShiftMap): string {
+export function exportBackup(cases: SurgicalCase[], schedule?: ScheduleBackup): string {
   const payload: BackupFile = {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     cases,
-    ...(shifts && Object.keys(shifts).length > 0 ? { shifts } : {}),
+    ...scheduleFields(schedule),
   }
 
   const json = JSON.stringify(payload, null, 2)
@@ -119,7 +142,8 @@ export interface ImportResult {
   cases: SurgicalCase[]
   skipped: number
   /** Work schedule in the file, or null when it has none */
-  shifts: ShiftMap | null
+  /** Shift schedule in the file, or null when it has none */
+  schedule: ScheduleBackup | null
 }
 
 export interface ImportError {
@@ -156,7 +180,7 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
 
   // Accept both the versioned backup format and a plain array of cases
   let rawCases: unknown[]
-  let shifts: ShiftMap | null = null
+  let schedule: ScheduleBackup | null = null
   if (Array.isArray(parsed)) {
     rawCases = parsed
   } else if (
@@ -166,8 +190,11 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     Array.isArray((parsed as Record<string, unknown>).cases)
   ) {
     rawCases = (parsed as BackupFile).cases
-    const map = parseShiftMap((parsed as Record<string, unknown>).shifts)
-    if (Object.keys(map).length > 0) shifts = map
+    const p = parsed as Record<string, unknown>
+    const shifts = parseShiftMap(p.shifts)
+    const extras = parseExtrasMap(p.shiftExtras)
+    const settings = p.shiftSettings ? parseSettings(p.shiftSettings) : null
+    if (Object.keys(shifts).length || Object.keys(extras).length || settings) schedule = { shifts, extras, settings }
   } else {
     return { ok: false, message: 'รูปแบบไฟล์ไม่ถูกต้อง — ต้องเป็นไฟล์ backup จากแอปนี้' }
   }
@@ -189,9 +216,9 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     }
   }
 
-  if (valid.length === 0 && !shifts) {
+  if (valid.length === 0 && !schedule) {
     return { ok: false, message: `ไม่พบเคสที่ถูกต้องในไฟล์ (ถูกข้าม ${skipped} รายการ)` }
   }
 
-  return { ok: true, cases: valid, skipped, shifts }
+  return { ok: true, cases: valid, skipped, schedule }
 }

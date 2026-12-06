@@ -99,7 +99,14 @@ function App() {
   const { categories, upsertCategory, deleteCategory, reorderCategories } = useCategories()
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
-  const { shifts, setDay: setShiftDay, toggleShift, importShifts, syncStatus: shiftSyncStatus } = useShifts()
+  const {
+    shifts, extras: shiftExtras, settings: shiftSettings, setDay: setShiftDay, toggleShift,
+    setExtras: setShiftExtras, setSettings: setShiftSettings, importShifts, syncStatus: shiftSyncStatus,
+  } = useShifts()
+  const scheduleBackup = useMemo(
+    () => ({ shifts, extras: shiftExtras, settings: shiftSettings }),
+    [shifts, shiftExtras, shiftSettings],
+  )
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -450,8 +457,11 @@ function App() {
       <BackupRestore
         cases={cases}
         onImport={importCases}
-        shifts={shifts}
-        onImportShifts={importShifts}
+        schedule={scheduleBackup}
+        onImportSchedule={(s, merge) => {
+          importShifts(s.shifts, s.extras, merge)
+          if (s.settings) setShiftSettings(s.settings)
+        }}
         onNavigate={(v) => { if (v === 'lobby') goHome() }}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -486,7 +496,7 @@ function App() {
                     onOpenCase={openCase}
                   />
 
-                  <ShiftTodayCard shifts={shifts} onOpenSchedule={() => navigate('shifts')} />
+                  <ShiftTodayCard shifts={shifts} extras={shiftExtras} settings={shiftSettings} onOpenSchedule={() => navigate('shifts')} />
 
                   <FavoriteCasesPanel cases={favoriteCases} categories={categories} readCounts={readCounts} onSelectCase={openCase} />
 
@@ -627,7 +637,16 @@ function App() {
 
       {/* ── Shift schedule ── */}
       {view === 'shifts' && (
-        <ShiftSchedule shifts={shifts} onSetDay={setShiftDay} onToggleShift={toggleShift} syncStatus={shiftSyncStatus} />
+        <ShiftSchedule
+          shifts={shifts}
+          extras={shiftExtras}
+          settings={shiftSettings}
+          onSetDay={setShiftDay}
+          onToggleShift={toggleShift}
+          onSetExtras={setShiftExtras}
+          onSetSettings={setShiftSettings}
+          syncStatus={shiftSyncStatus}
+        />
       )}
 
       {/* ── Case Reader ── */}

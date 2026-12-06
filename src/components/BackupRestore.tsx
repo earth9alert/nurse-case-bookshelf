@@ -3,13 +3,13 @@ import type { SurgicalCase } from '../types/case'
 import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 import { Icon } from './Icon'
-import type { ShiftMap } from '../utils/shifts'
+import type { ScheduleBackup } from '../utils/backup'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
   onImport: (cases: SurgicalCase[], merge?: boolean) => void
-  shifts: ShiftMap
-  onImportShifts: (shifts: ShiftMap, merge: boolean) => void
+  schedule: ScheduleBackup
+  onImportSchedule: (schedule: ScheduleBackup, merge: boolean) => void
   onNavigate?: (view: 'lobby') => void
   open: boolean
   onClose: () => void
@@ -19,7 +19,7 @@ interface BackupRestoreProps {
 
 type ImportState =
   | { status: 'idle' }
-  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; shifts: ShiftMap | null }
+  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; schedule: ScheduleBackup | null }
   | { status: 'error'; message: string }
   | { status: 'success'; count: number; shiftDays: number }
 
@@ -40,7 +40,7 @@ function readLocalBackup(): { savedAt: string; cases: SurgicalCase[] } | null {
 }
 
 export function BackupRestore({
-  cases, onImport, shifts, onImportShifts, onNavigate, open, onClose, syncStatus, onResetSample,
+  cases, onImport, schedule, onImportSchedule, onNavigate, open, onClose, syncStatus, onResetSample,
 }: BackupRestoreProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -91,7 +91,7 @@ export function BackupRestore({
   }
 
   const handleExport = () => {
-    const fileName = exportBackup(cases, shifts)
+    const fileName = exportBackup(cases, schedule)
     setImportState({ status: 'idle' }) // dismiss any import toast
     setExportState({ status: 'done', fileName })
     // Auto-dismiss after 8s
@@ -99,7 +99,7 @@ export function BackupRestore({
   }
 
   const handleExportReadable = () => {
-    const fileName = exportBackupReadable(cases, shifts)
+    const fileName = exportBackupReadable(cases, schedule)
     setImportState({ status: 'idle' })
     setExportState({ status: 'done', fileName })
     setTimeout(() => setExportState({ status: 'idle' }), 8000)
@@ -140,7 +140,7 @@ export function BackupRestore({
       cases: result.cases,
       skipped: result.skipped,
       fileName: file.name,
-      shifts: result.shifts,
+      schedule: result.schedule,
     })
   }
 
@@ -148,11 +148,11 @@ export function BackupRestore({
   const applyImport = (merge: boolean) => {
     if (importState.status !== 'confirm') return
     if (importState.cases.length > 0) onImport(importState.cases, merge)
-    if (importState.shifts) onImportShifts(importState.shifts, merge)
+    if (importState.schedule) onImportSchedule(importState.schedule, merge)
     setImportState({
       status: 'success',
       count: importState.cases.length,
-      shiftDays: importState.shifts ? Object.keys(importState.shifts).length : 0,
+      shiftDays: importState.schedule ? Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length : 0,
     })
   }
 
@@ -315,8 +315,8 @@ export function BackupRestore({
             <p className="backup-modal__file">📄 {importState.fileName}</p>
             <p>
               พบ <strong>{importState.cases.length} เคส</strong>
-              {importState.shifts && (
-                <> และ<strong>ตารางเวร {Object.keys(importState.shifts).length} วัน</strong></>
+              {importState.schedule && (
+                <> และ<strong>ตารางเวร {Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length} วัน</strong></>
               )}
               {importState.skipped > 0 && (
                 <span className="backup-modal__skipped"> (ข้ามไป {importState.skipped} รายการที่ไม่ถูกต้อง)</span>
@@ -328,7 +328,7 @@ export function BackupRestore({
                 ผสมกับข้อมูลเดิม
                 <small>
                   เคสที่ ID ซ้ำจะถูกอัปเดต เคสใหม่จะถูกเพิ่ม
-                  {importState.shifts && ' · วันที่มีเวรในไฟล์จะใช้เวรจากไฟล์'}
+                  {importState.schedule && ' · วันที่มีเวรในไฟล์จะใช้เวรจากไฟล์'}
                 </small>
               </button>
               <button type="button" className="btn-import-replace" onClick={handleConfirmReplace}>
@@ -337,7 +337,7 @@ export function BackupRestore({
                   {importState.cases.length > 0
                     ? 'ลบข้อมูลเดิมทั้งหมดและใช้ข้อมูลจากไฟล์นี้'
                     : 'ไฟล์นี้ไม่มีเคส — เคสเดิมยังอยู่ครบ'}
-                  {importState.shifts && ' · ตารางเวรเดิมจะถูกแทนที่ด้วยของในไฟล์'}
+                  {importState.schedule && ' · ตารางเวรเดิมจะถูกแทนที่ด้วยของในไฟล์'}
                 </small>
               </button>
             </div>

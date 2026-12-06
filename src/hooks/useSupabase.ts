@@ -122,20 +122,26 @@ export function getAnonymousUserId(): string {
 export interface ShiftRow {
   day: string
   codes: string[]
+  /** OT cases, PR, team — see DayExtras */
+  extras?: unknown
 }
 
 export type ShiftCloudResult<T> = { ok: true; data: T } | { ok: false; missingTable: boolean; message: string }
 
-/** The `shifts` table has not been created yet (PostgREST / Postgres codes) */
+/**
+ * The tables/columns from supabase/shifts-table.sql are not there yet (PostgREST / Postgres
+ * codes for a missing table or column)
+ */
 function isMissingTable(error: { code?: string; message?: string }): boolean {
-  return error.code === 'PGRST205' || error.code === '42P01' || /shifts.*(does not exist|schema cache)/i.test(error.message ?? '')
+  return ['PGRST205', 'PGRST204', '42P01', '42703'].includes(error.code ?? '') ||
+    /(shifts|shift_settings|extras).*(does not exist|schema cache)/i.test(error.message ?? '')
 }
 
 export async function downloadShiftsFromSupabase(userId: string): Promise<ShiftCloudResult<ShiftRow[]>> {
   const client = getSupabase()
   if (!client) return { ok: false, missingTable: false, message: 'Supabase disabled' }
   try {
-    const { data, error } = await client.from('shifts').select('day, codes').eq('user_id', userId)
+    const { data, error } = await client.from('shifts').select('day, codes, extras').eq('user_id', userId)
     if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
     return { ok: true, data: (data ?? []) as ShiftRow[] }
   } catch (err) {
@@ -156,7 +162,7 @@ export async function saveShiftDaysToSupabase(
       const now = new Date().toISOString()
       const { error } = await client
         .from('shifts')
-        .upsert(upserts.map((r) => ({ user_id: userId, day: r.day, codes: r.codes, updated_at: now })), {
+        .upsert(upserts.map((r) => ({ user_id: userId, day: r.day, codes: r.codes, extras: r.extras ?? {}, updated_at: now })), {
           onConflict: 'user_id,day',
         })
       if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
@@ -165,6 +171,34 @@ export async function saveShiftDaysToSupabase(
       const { error } = await client.from('shifts').delete().eq('user_id', userId).in('day', deletes)
       if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
     }
+    return { ok: true, data: null }
+  } catch (err) {
+    return { ok: false, missingTable: false, message: String(err) }
+  }
+}
+
+// ── Shift settings (pay rates, team names): one row ─────────────────────────
+
+export async function downloadShiftSettings(userId: string): Promise<ShiftCloudResult<{ data: unknown } | null>> {
+  const client = getSupabase()
+  if (!client) return { ok: false, missingTable: false, message: 'Supabase disabled' }
+  try {
+    const { data, error } = await client.from('shift_settings').select('data').eq('user_id', userId).maybeSingle()
+    if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
+    return { ok: true, data: data as { data: unknown } | null }
+  } catch (err) {
+    return { ok: false, missingTable: false, message: String(err) }
+  }
+}
+
+export async function uploadShiftSettings(userId: string, settings: unknown): Promise<ShiftCloudResult<null>> {
+  const client = getSupabase()
+  if (!client) return { ok: false, missingTable: false, message: 'Supabase disabled' }
+  try {
+    const { error } = await client
+      .from('shift_settings')
+      .upsert({ user_id: userId, data: settings, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
     return { ok: true, data: null }
   } catch (err) {
     return { ok: false, missingTable: false, message: String(err) }

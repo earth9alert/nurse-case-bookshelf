@@ -32,3 +32,27 @@ drop policy if exists "anon delete shifts" on public.shifts;
 create policy "anon delete shifts" on public.shifts for delete to anon using (true);
 
 grant select, insert, update, delete on public.shifts to anon;
+
+-- ── Per-day extras: OT cases, PR (รับคนไข้), team ────────────────────────────
+-- e.g. {"ot": 1, "pr": 2, "team": 3}
+alter table public.shifts add column if not exists extras jsonb not null default '{}'::jsonb;
+
+-- ── Pay rates and team names: one row ──────────────────────────────────────
+create table if not exists public.shift_settings (
+  user_id uuid primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.shift_settings enable row level security;
+
+drop policy if exists "anon read shift_settings" on public.shift_settings;
+create policy "anon read shift_settings" on public.shift_settings for select to anon using (true);
+
+drop policy if exists "anon insert shift_settings" on public.shift_settings;
+create policy "anon insert shift_settings" on public.shift_settings for insert to anon with check (true);
+
+drop policy if exists "anon update shift_settings" on public.shift_settings;
+create policy "anon update shift_settings" on public.shift_settings for update to anon using (true) with check (true);
+
+grant select, insert, update on public.shift_settings to anon;
