@@ -69,6 +69,11 @@ export function ShiftSchedule({
     () => computeMonthPay(cells.filter((c) => c.inMonth).map((c) => c.key), shifts, extras, settings.pay),
     [cells, shifts, extras, settings.pay],
   )
+  const nowMinute = Math.floor(today.getTime() / 60_000)
+  const earned = useMemo(
+    () => computeMonthPay(cells.filter((c) => c.inMonth).map((c) => c.key), shifts, extras, settings.pay, new Date(nowMinute * 60_000)),
+    [cells, shifts, extras, settings.pay, nowMinute],
+  )
 
   const shiftMonth = (delta: number) =>
     setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
@@ -262,7 +267,7 @@ export function ShiftSchedule({
         </dl>
       </section>
 
-      <PaySection monthName={monthLabel(month)} summary={summary} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
+      <PaySection monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
       <section className="shifts__teams" aria-label="ทีม">
         <h2>ทีม</h2>
@@ -507,21 +512,24 @@ function PayInput({ value, onChange }: { value: number; onChange: (v: number) =>
   )
 }
 
-function PaySection({ monthName, summary, pay, onChange }: {
+function PaySection({ monthName, summary, earned, pay, onChange }: {
   monthName: string
   summary: ReturnType<typeof computeMonthPay>
+  /** The same month, counting only what has been worked so far */
+  earned: ReturnType<typeof computeMonthPay>
   pay: PaySettings
   onChange: (pay: PaySettings) => void
 }) {
   const [editing, setEditing] = useState(false)
-  const rows: { label: string; detail: string; amount: number; show: boolean }[] = [
-    { label: 'เงินเดือน', detail: `${pay.baseHours} ชม.`, amount: summary.base, show: true },
-    { label: 'OT ชั่วโมงที่เกิน', detail: `${summary.otHours} ชม. × ${pay.otHourly}`, amount: summary.otHoursPay, show: true },
-    { label: 'เพิ่มเวรบ่าย', detail: `${summary.counts.afternoon} เวร × ${pay.afternoonBonus}`, amount: summary.afternoonPay, show: true },
-    { label: 'เพิ่มเวรดึก', detail: `${summary.counts.night} เวร × ${pay.nightBonus}`, amount: summary.nightPay, show: true },
-    { label: 'OT case', detail: `${summary.otCases} เคส × ${pay.otCaseRate}`, amount: summary.otCasePay, show: true },
-    { label: 'PR รับคนไข้', detail: `${summary.pr} วัน × ${pay.prRate}`, amount: summary.prPay, show: pay.prRate > 0 },
+  const rows: { label: string; detail: string; got: number; amount: number; show: boolean }[] = [
+    { label: 'เงินเดือน', detail: `${earned.hours} / ${Math.min(pay.baseHours, summary.hours) || pay.baseHours} ชม.`, got: earned.base, amount: summary.base, show: true },
+    { label: 'OT ชั่วโมงที่เกิน', detail: `${earned.otHours} / ${summary.otHours} ชม. × ${pay.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
+    { label: 'เพิ่มเวรบ่าย', detail: `${earned.counts.afternoon} / ${summary.counts.afternoon} เวร × ${pay.afternoonBonus}`, got: earned.afternoonPay, amount: summary.afternoonPay, show: true },
+    { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${pay.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
+    { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${pay.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
+    { label: 'PR รับคนไข้', detail: `${earned.pr} / ${summary.pr} วัน × ${pay.prRate}`, got: earned.prPay, amount: summary.prPay, show: pay.prRate > 0 },
   ]
+  const percent = summary.total > 0 ? Math.min(100, Math.round((earned.total / summary.total) * 100)) : 0
   return (
     <section className="shifts__pay" aria-label="ประมาณการเงินเดือน">
       <div className="shifts__pay-head">
@@ -531,12 +539,28 @@ function PaySection({ monthName, summary, pay, onChange }: {
         </button>
       </div>
 
-      <p className="shifts__pay-total">
-        <small>ประมาณการรวม</small>
-        <strong>{baht(summary.total)}</strong>
-      </p>
+      <div className="shifts__pay-total">
+        <small>ได้แล้ว / ทั้งเดือน</small>
+        <p>
+          <strong>{baht(earned.total)}</strong>
+          <span className="shifts__pay-of">/ {baht(summary.total)}</span>
+        </p>
+        <div
+          className="shifts__pay-bar"
+          role="progressbar"
+          aria-label="เงินที่ได้แล้วเทียบกับทั้งเดือน"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <span style={{ width: `${percent}%` }} />
+        </div>
+        <small className="shifts__pay-left">
+          {percent}% · {summary.total > earned.total ? `อีก ${baht(summary.total - earned.total)}` : 'ครบทั้งเดือนแล้ว'}
+        </small>
+      </div>
       <p className="shifts__section-hint">
-        ทำงาน {summary.hours} / {pay.baseHours} ชม.
+        ทำไปแล้ว {earned.hours} ชม. · ลงเวรทั้งเดือน {summary.hours} / {pay.baseHours} ชม.
         {summary.otHours > 0 ? ` · เกิน ${summary.otHours} ชม. คิดเป็น OT` : summary.hoursShort > 0 ? ` · อีก ${summary.hoursShort} ชม. จะครบ` : ' · ครบพอดี'}
       </p>
 
@@ -544,7 +568,7 @@ function PaySection({ monthName, summary, pay, onChange }: {
         {rows.filter((r) => r.show).map((r) => (
           <div key={r.label} className={r.amount === 0 ? 'is-zero' : ''}>
             <dt>{r.label}<small>{r.detail}</small></dt>
-            <dd>{baht(r.amount)}</dd>
+            <dd>{baht(r.got)}<small>/ {baht(r.amount)}</small></dd>
           </div>
         ))}
       </dl>

@@ -250,22 +250,46 @@ export interface MonthPay {
   total: number
 }
 
-export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: ExtrasMap, pay: PaySettings): MonthPay {
+/** Local time a day's hour mark falls on; hours past 24 roll into the next day (ดึก ends 07.00 next day) */
+function atHour(key: string, hour: number): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d, hour)
+}
+
+/**
+ * Pay for the given days. With `until`, only what is already worked by then counts:
+ * shifts that have ended, and OT case / PR of days whose shifts are all over.
+ * The salary then builds up with the hours done, reaching the full salary at the
+ * contracted hours (or at the month's scheduled hours, when fewer are on the roster),
+ * so at the end of the month it matches the full-month figure.
+ */
+export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: ExtrasMap, pay: PaySettings, until?: Date): MonthPay {
   const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0, off: 0 }
   let hours = 0
+  let plannedHours = 0
   let workDays = 0
   let otCases = 0
   let pr = 0
   for (const k of keys) {
     const codes = shifts[k] ?? []
-    if (codes.some((c) => c !== 'off')) workDays += 1
-    for (const c of codes) {
+    const work = codes.filter((c) => c !== 'off')
+    for (const c of work) plannedHours += shiftHours(SHIFT_BY_CODE[c])
+    const done = until ? work.filter((c) => atHour(k, SHIFT_BY_CODE[c].end) <= until) : work
+    const dayDone = !until || (work.length ? done.length === work.length : atHour(k, 24) <= until)
+    if (done.length) workDays += 1
+    for (const c of done) {
       counts[c] += 1
       hours += shiftHours(SHIFT_BY_CODE[c])
     }
+    if (!dayDone) continue
+    if (codes.includes('off')) counts.off += 1
     otCases += extras[k]?.ot ?? 0
     if (extras[k]?.team === 'pr') pr += 1
   }
+  const salaryHours = Math.min(pay.baseHours, plannedHours)
+  const base = !until
+    ? pay.baseSalary
+    : salaryHours > 0 ? Math.round(pay.baseSalary * Math.min(1, hours / salaryHours)) : 0
   const otHours = Math.max(0, hours - pay.baseHours)
   const otHoursPay = otHours * pay.otHourly
   const afternoonPay = counts.afternoon * pay.afternoonBonus
@@ -274,11 +298,11 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   const prPay = pr * pay.prRate
   return {
     counts, hours, workDays, otCases, pr,
-    base: pay.baseSalary,
+    base,
     otHours, otHoursPay,
     hoursShort: Math.max(0, pay.baseHours - hours),
     afternoonPay, nightPay, otCasePay, prPay,
-    total: pay.baseSalary + otHoursPay + afternoonPay + nightPay + otCasePay + prPay,
+    total: base + otHoursPay + afternoonPay + nightPay + otCasePay + prPay,
   }
 }
 
