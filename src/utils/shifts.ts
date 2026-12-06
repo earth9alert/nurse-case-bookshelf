@@ -94,14 +94,14 @@ export const SHIFTS_STORAGE_KEY = SHIFTS_KEY
 const EXTRAS_KEY = 'nurse-bookshelf-shift-extras'
 export const EXTRAS_STORAGE_KEY = EXTRAS_KEY
 
-export type TeamId = 1 | 2 | 3
-export const TEAM_IDS: TeamId[] = [1, 2, 3]
+/** ทีม 1–3, or PR (รับคนไข้) — one per day */
+export type TeamId = 1 | 2 | 3 | 'pr'
+export const TEAM_IDS: TeamId[] = [1, 2, 3, 'pr']
+export const teamLabel = (id: TeamId) => (id === 'pr' ? 'PR' : `ทีม ${id}`)
 
 export interface DayExtras {
   /** OT cases taken that day */
   ot?: number
-  /** Patients received (PR) that day */
-  pr?: number
   team?: TeamId
 }
 
@@ -120,10 +120,10 @@ export function cleanExtras(raw: unknown): DayExtras | null {
   const r = raw as Record<string, unknown>
   const out: DayExtras = {}
   const ot = toCount(r.ot)
-  const pr = toCount(r.pr)
   if (ot) out.ot = ot
-  if (pr) out.pr = pr
-  if (r.team === 1 || r.team === 2 || r.team === 3) out.team = r.team
+  if (TEAM_IDS.includes(r.team as TeamId)) out.team = r.team as TeamId
+  // Older data counted PR separately; it is now the day's team
+  else if (toCount(r.pr)) out.team = 'pr'
   return Object.keys(out).length ? out : null
 }
 
@@ -153,7 +153,7 @@ export function saveExtras(map: ExtrasMap): void {
 }
 
 export const sameExtras = (a?: DayExtras, b?: DayExtras) =>
-  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.pr ?? 0) === (b?.pr ?? 0) && (a?.team ?? 0) === (b?.team ?? 0)
+  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0)
 
 // ── Pay settings and team names ─────────────────────────────────────────────
 
@@ -169,7 +169,7 @@ export interface PaySettings {
   afternoonBonus: number
   nightBonus: number
   otCaseRate: number
-  /** Per patient received; 0 = not paid */
+  /** Per PR day; 0 = not paid */
   prRate: number
 }
 
@@ -191,7 +191,7 @@ export interface ShiftSettings {
 
 export const DEFAULT_SETTINGS: ShiftSettings = {
   pay: DEFAULT_PAY,
-  teams: { 1: '', 2: '', 3: '' },
+  teams: { 1: '', 2: '', 3: '', pr: '' },
 }
 
 export function parseSettings(raw: unknown): ShiftSettings {
@@ -235,6 +235,7 @@ export interface MonthPay {
   hours: number
   workDays: number
   otCases: number
+  /** Days on PR */
   pr: number
   base: number
   /** Hours beyond the contracted hours, and their pay */
@@ -263,7 +264,7 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
       hours += shiftHours(SHIFT_BY_CODE[c])
     }
     otCases += extras[k]?.ot ?? 0
-    pr += extras[k]?.pr ?? 0
+    if (extras[k]?.team === 'pr') pr += 1
   }
   const otHours = Math.max(0, hours - pay.baseHours)
   const otHoursPay = otHours * pay.otHourly

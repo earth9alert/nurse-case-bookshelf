@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamMembers,
+  addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel, teamMembers,
   type DayExtras, type ExtrasMap, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
@@ -168,8 +168,7 @@ export function ShiftSchedule({
             const label = [
               `${longDate(date)}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`,
               ex?.ot ? `OT case ${ex.ot}` : '',
-              ex?.pr ? `PR ${ex.pr}` : '',
-              ex?.team ? `ทีม ${ex.team}` : '',
+              ex?.team ? teamLabel(ex.team) : '',
             ].filter(Boolean).join(', ')
             return (
               <button
@@ -198,8 +197,7 @@ export function ShiftSchedule({
                 {ex && (
                   <span className="shifts__extras" aria-hidden="true">
                     {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
-                    {ex.pr ? <span className="extra-tag extra-tag--pr">PR{ex.pr > 1 ? ex.pr : ''}</span> : null}
-                    {ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
+                    {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
                   </span>
                 )}
               </button>
@@ -227,8 +225,8 @@ export function ShiftSchedule({
             วันหยุด
           </span>
           <span><span className="extra-tag extra-tag--ot">OT</span> OT case</span>
-          <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
           <span><span className="extra-tag">T1</span> ทีม</span>
+          <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
         </div>
       </div>
 
@@ -257,8 +255,8 @@ export function ShiftSchedule({
             <dt>OT case</dt>
             <dd>{summary.otCases}</dd>
           </div>
-          <div style={{ '--shift-color': '#2b8fb3' } as React.CSSProperties}>
-            <dt>PR รับคนไข้</dt>
+          <div style={{ '--shift-color': '#b8691c' } as React.CSSProperties}>
+            <dt>PR (วัน)</dt>
             <dd>{summary.pr}</dd>
           </div>
         </dl>
@@ -267,11 +265,11 @@ export function ShiftSchedule({
       <PaySection monthName={monthLabel(month)} summary={summary} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
       <section className="shifts__teams" aria-label="ทีม">
-        <h2>ทีม</h2>
-        <p className="shifts__section-hint">ใส่ชื่อเพื่อนร่วมทีม คั่นด้วยจุลภาค ( , ) แล้วเลือกทีมของแต่ละวันในหน้าวันนั้น</p>
+        <h2>ทีม · PR</h2>
+        <p className="shifts__section-hint">ใส่ชื่อเพื่อนร่วมทีม คั่นด้วยจุลภาค ( , ) แล้วเลือกทีมหรือ PR ของแต่ละวันในหน้าวันนั้น</p>
         {TEAM_IDS.map((id) => (
           <label key={id} className="shifts__team">
-            <span className={`team-badge team-badge--${id}`}>ทีม {id}</span>
+            <span className={`team-badge team-badge--${id}`}>{teamLabel(id)}</span>
             <input
               type="text"
               value={settings.teams[id]}
@@ -327,14 +325,13 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
   const isOff = codes.includes('off')
   const ot = extras?.ot ?? 0
-  const pr = extras?.pr ?? 0
   const team = extras?.team
   const members = team ? teamMembers(teams[team]) : []
   const dayExtraPay =
     (codes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (codes.includes('night') ? pay.nightBonus : 0) +
     ot * pay.otCaseRate +
-    pr * pay.prRate
+    (team === 'pr' ? pay.prRate : 0)
 
   useEffect(() => {
     firstRef.current?.focus()
@@ -418,22 +415,9 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
             )}
           </div>
 
-          <div className={`day-extra day-extra--pr${pr ? ' is-on' : ''}`}>
-            <label className="day-extra__check">
-              <input type="checkbox" checked={pr > 0} onChange={(e) => onSetExtras({ pr: e.target.checked ? 1 : 0 })} />
-              <span>
-                <strong>PR · รับคนไข้</strong>
-                <small>{pay.prRate > 0 ? `คนละ ${baht(pay.prRate)}` : 'นับจำนวนคนไข้ที่รับ'}</small>
-              </span>
-            </label>
-            {pr > 0 && (
-              <Stepper label="จำนวนคนไข้ที่รับ" value={pr} onChange={(v) => onSetExtras({ pr: v })} min={1} />
-            )}
-          </div>
-
           <div className="day-extra">
-            <span className="day-extra__title"><strong>ทีม</strong></span>
-            <div className="team-picker" role="radiogroup" aria-label="ทีมของวันนี้">
+            <span className="day-extra__title"><strong>ทีม / PR</strong><small>PR = รับคนไข้</small></span>
+            <div className="team-picker" role="radiogroup" aria-label="ทีมหรือ PR ของวันนี้">
               <button type="button" role="radio" aria-checked={!team} className={!team ? 'is-active' : ''} onClick={() => onSetExtras({ team: undefined })}>
                 ไม่ระบุ
               </button>
@@ -446,13 +430,13 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
                   className={`team-picker__${id}${team === id ? ' is-active' : ''}`}
                   onClick={() => onSetExtras({ team: id })}
                 >
-                  ทีม {id}
+                  {teamLabel(id)}
                 </button>
               ))}
             </div>
             {team && (
               <p className="day-extra__members">
-                {members.length ? members.join(' · ') : 'ยังไม่ได้ใส่ชื่อในทีมนี้ — ใส่ได้ที่ส่วน "ทีม" ท้ายหน้า'}
+                {members.length ? members.join(' · ') : `${teamLabel(team)} ยังไม่มีชื่อ — ใส่ได้ที่ส่วน "ทีม · PR" ท้ายหน้า`}
               </p>
             )}
           </div>
@@ -491,7 +475,7 @@ const PAY_FIELDS: { key: keyof PaySettings; label: string; unit: string }[] = [
   { key: 'afternoonBonus', label: 'เพิ่มเวรบ่าย', unit: 'บาท/เวร' },
   { key: 'nightBonus', label: 'เพิ่มเวรดึก', unit: 'บาท/เวร' },
   { key: 'otCaseRate', label: 'OT case', unit: 'บาท/เคส' },
-  { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/คน' },
+  { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
 ]
 
 function PayInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -535,7 +519,7 @@ function PaySection({ monthName, summary, pay, onChange }: {
     { label: 'เพิ่มเวรบ่าย', detail: `${summary.counts.afternoon} เวร × ${pay.afternoonBonus}`, amount: summary.afternoonPay, show: true },
     { label: 'เพิ่มเวรดึก', detail: `${summary.counts.night} เวร × ${pay.nightBonus}`, amount: summary.nightPay, show: true },
     { label: 'OT case', detail: `${summary.otCases} เคส × ${pay.otCaseRate}`, amount: summary.otCasePay, show: true },
-    { label: 'PR รับคนไข้', detail: `${summary.pr} คน × ${pay.prRate}`, amount: summary.prPay, show: pay.prRate > 0 },
+    { label: 'PR รับคนไข้', detail: `${summary.pr} วัน × ${pay.prRate}`, amount: summary.prPay, show: pay.prRate > 0 },
   ]
   return (
     <section className="shifts__pay" aria-label="ประมาณการเงินเดือน">

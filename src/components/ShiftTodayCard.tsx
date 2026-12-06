@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, teamMembers,
+  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, teamLabel, teamMembers,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -117,7 +117,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: Shi
     (todayCodes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (todayCodes.includes('night') ? pay.nightBonus : 0) +
     (todayExtras?.ot ?? 0) * pay.otCaseRate +
-    (todayExtras?.pr ?? 0) * pay.prRate
+    (todayExtras?.team === 'pr' ? pay.prRate : 0)
   const teamNames = todayExtras?.team ? teamMembers(settings.teams[todayExtras.team]) : []
   for (const code of shifts[todayKey] ?? []) {
     if (code === 'off') continue
@@ -234,11 +234,10 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: Shi
         <div className="shift-today__extras">
           {todayExtras?.team && (
             <span className={`team-badge team-badge--${todayExtras.team}`}>
-              ทีม {todayExtras.team}{teamNames.length ? ` · ${teamNames.join(', ')}` : ''}
+              {todayExtras.team === 'pr' ? 'PR · รับคนไข้' : teamLabel(todayExtras.team)}{teamNames.length ? ` · ${teamNames.join(', ')}` : ''}
             </span>
           )}
           {todayExtras?.ot ? <span className="extra-chip extra-chip--ot">OT case {todayExtras.ot}</span> : null}
-          {todayExtras?.pr ? <span className="extra-chip extra-chip--pr">PR {todayExtras.pr} คน</span> : null}
           {todayExtraPay > 0 && <span className="extra-chip extra-chip--money">+{baht(todayExtraPay)} วันนี้</span>}
         </div>
       )}

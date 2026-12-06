@@ -744,8 +744,9 @@
 }
 
 .extra-tag--pr {
-  border-color: #2b8fb3;
-  color: #2b8fb3;
+  border-color: #b8691c;
+  background: #b8691c;
+  color: #fff;
 }
 
 .team-badge {
@@ -765,6 +766,7 @@
 .team-badge--1 { --team: #2b8fb3; }
 .team-badge--2 { --team: #8a5cc4; }
 .team-badge--3 { --team: #2f8a5b; }
+.team-badge--pr { --team: #b8691c; }
 
 .shifts__section-hint {
   margin: 0 0 0.75rem;
@@ -825,7 +827,8 @@
   display: grid;
 }
 
-.day-extra__check small {
+.day-extra__check small,
+.day-extra__title small {
   color: var(--text-muted);
   font-size: 0.8rem;
 }
@@ -892,6 +895,7 @@
 .team-picker .team-picker__1.is-active { border-color: #2b8fb3; background: #2b8fb3; }
 .team-picker .team-picker__2.is-active { border-color: #8a5cc4; background: #8a5cc4; }
 .team-picker .team-picker__3.is-active { border-color: #2f8a5b; background: #2f8a5b; }
+.team-picker .team-picker__pr.is-active { border-color: #b8691c; background: #b8691c; }
 
 /* Pay */
 .shifts__pay,
@@ -1073,4 +1077,3 @@
 
 [data-theme='dark'] .extra-chip--ot { color: #f19bb0; }
 [data-theme='dark'] .extra-chip--pr { color: #7cc6e2; }
-[data-theme='dark'] .extra-tag--pr { border-color: #7cc6e2; color: #7cc6e2; }
