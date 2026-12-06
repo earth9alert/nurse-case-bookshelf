@@ -265,9 +265,9 @@ export function ShiftSchedule({
       <PaySection monthName={monthLabel(month)} summary={summary} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
       <section className="shifts__teams" aria-label="ทีม">
-        <h2>ทีม · PR</h2>
+        <h2>ทีม</h2>
         <p className="shifts__section-hint">ใส่ชื่อเพื่อนร่วมทีม คั่นด้วยจุลภาค ( , ) แล้วเลือกทีมหรือ PR ของแต่ละวันในหน้าวันนั้น</p>
-        {TEAM_IDS.map((id) => (
+        {TEAM_IDS.filter((id) => id !== 'pr').map((id) => (
           <label key={id} className="shifts__team">
             <span className={`team-badge team-badge--${id}`}>{teamLabel(id)}</span>
             <input
@@ -326,7 +326,8 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
   const isOff = codes.includes('off')
   const ot = extras?.ot ?? 0
   const team = extras?.team
-  const members = team ? teamMembers(teams[team]) : []
+  // PR is just a mark for the day; only teams have members
+  const members = team && team !== 'pr' ? teamMembers(teams[team]) : []
   const dayExtraPay =
     (codes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (codes.includes('night') ? pay.nightBonus : 0) +
@@ -434,9 +435,9 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
                 </button>
               ))}
             </div>
-            {team && (
+            {team && team !== 'pr' && (
               <p className="day-extra__members">
-                {members.length ? members.join(' · ') : `${teamLabel(team)} ยังไม่มีชื่อ — ใส่ได้ที่ส่วน "ทีม · PR" ท้ายหน้า`}
+                {members.length ? members.join(' · ') : `${teamLabel(team)} ยังไม่มีชื่อ — ใส่ได้ที่ส่วน "ทีม" ท้ายหน้า`}
               </p>
             )}
           </div>
