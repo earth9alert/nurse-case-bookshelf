@@ -103,11 +103,14 @@ export interface DayExtras {
   /** OT cases taken that day */
   ot?: number
   team?: TeamId
+  /** Who was on the team that day (teams change from day to day), free text */
+  mates?: string
 }
 
 export type ExtrasMap = Record<string, DayExtras>
 
 const MAX_COUNT = 50
+const MAX_MATES = 300
 
 function toCount(v: unknown): number | undefined {
   const n = typeof v === 'number' ? Math.floor(v) : NaN
@@ -124,6 +127,8 @@ export function cleanExtras(raw: unknown): DayExtras | null {
   if (TEAM_IDS.includes(r.team as TeamId)) out.team = r.team as TeamId
   // Older data counted PR separately; it is now the day's team
   else if (toCount(r.pr)) out.team = 'pr'
+  // Kept as typed (a trailing space or comma while typing), only for ทีม 1–3
+  if (out.team && out.team !== 'pr' && typeof r.mates === 'string' && r.mates.trim()) out.mates = r.mates.slice(0, MAX_MATES)
   return Object.keys(out).length ? out : null
 }
 
@@ -153,7 +158,7 @@ export function saveExtras(map: ExtrasMap): void {
 }
 
 export const sameExtras = (a?: DayExtras, b?: DayExtras) =>
-  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0)
+  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0) && (a?.mates ?? '') === (b?.mates ?? '')
 
 // ── Pay settings and team names ─────────────────────────────────────────────
 

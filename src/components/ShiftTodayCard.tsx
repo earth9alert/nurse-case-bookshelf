@@ -118,7 +118,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: Shi
     (todayCodes.includes('night') ? pay.nightBonus : 0) +
     (todayExtras?.ot ?? 0) * pay.otCaseRate +
     (todayExtras?.team === 'pr' ? pay.prRate : 0)
-  const teamNames = todayExtras?.team && todayExtras.team !== 'pr' ? teamMembers(settings.teams[todayExtras.team]) : []
+  const teamNames = todayExtras?.team && todayExtras.team !== 'pr' ? teamMembers(todayExtras.mates ?? '') : []
   for (const code of shifts[todayKey] ?? []) {
     if (code === 'off') continue
     const info = SHIFT_BY_CODE[code]

@@ -833,9 +833,10 @@
   font-size: 0.8rem;
 }
 
-.day-extra__members {
+.day-extra__mates {
+  display: grid;
   flex-basis: 100%;
-  margin: 0;
+  gap: 0.3rem;
   color: var(--text-muted);
   font-size: 0.84rem;
 }
@@ -898,8 +899,7 @@
 .team-picker .team-picker__pr.is-active { border-color: #b8691c; background: #b8691c; }
 
 /* Pay */
-.shifts__pay,
-.shifts__teams {
+.shifts__pay {
   margin-bottom: var(--space-2);
   padding: 1rem;
   border: 1px solid var(--line);
@@ -914,8 +914,7 @@
     var(--surface);
 }
 
-.shifts__pay h2,
-.shifts__teams h2 {
+.shifts__pay h2 {
   margin: 0 0 0.4rem;
   font-size: 1rem;
 }
@@ -1056,7 +1055,7 @@
 }
 
 .pay-form__input input,
-.shifts__team input {
+.day-extra__mates input {
   flex: 1;
   min-width: 0;
   min-height: 42px;
@@ -1070,7 +1069,7 @@
 }
 
 .pay-form__input input:focus,
-.shifts__team input:focus {
+.day-extra__mates input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--ring);
@@ -1081,13 +1080,6 @@
   color: var(--text-muted);
   font-size: 0.78rem;
   font-weight: 500;
-}
-
-.shifts__team {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.5rem;
 }
 
 /* Today card extras */

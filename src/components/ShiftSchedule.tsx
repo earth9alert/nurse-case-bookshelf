@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel, teamMembers,
+  addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel,
   type DayExtras, type ExtrasMap, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
@@ -269,29 +269,11 @@ export function ShiftSchedule({
 
       <PaySection monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
-      <section className="shifts__teams" aria-label="ทีม">
-        <h2>ทีม</h2>
-        <p className="shifts__section-hint">ใส่ชื่อเพื่อนร่วมทีม คั่นด้วยจุลภาค ( , ) แล้วเลือกทีมหรือ PR ของแต่ละวันในหน้าวันนั้น</p>
-        {TEAM_IDS.filter((id) => id !== 'pr').map((id) => (
-          <label key={id} className="shifts__team">
-            <span className={`team-badge team-badge--${id}`}>{teamLabel(id)}</span>
-            <input
-              type="text"
-              value={settings.teams[id]}
-              placeholder="เช่น พี่เอ, พี่บี, น้องซี"
-              maxLength={500}
-              onChange={(e) => onSetSettings({ ...settings, teams: { ...settings.teams, [id]: e.target.value } })}
-            />
-          </label>
-        ))}
-      </section>
-
       {openKey && (
         <DaySheet
           dateKey={openKey}
           codes={shifts[openKey] ?? []}
           extras={extras[openKey]}
-          teams={settings.teams}
           pay={settings.pay}
           onToggle={(code) => onToggleShift(openKey, code)}
           onSetExtras={(patch) => onSetExtras(openKey, patch)}
@@ -314,7 +296,6 @@ interface DaySheetProps {
   dateKey: string
   codes: ShiftCode[]
   extras: DayExtras | undefined
-  teams: ShiftSettings['teams']
   pay: PaySettings
   onToggle: (code: ShiftCode) => void
   onSetExtras: (patch: Partial<DayExtras>) => void
@@ -324,15 +305,13 @@ interface DaySheetProps {
 }
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
   const isOff = codes.includes('off')
   const ot = extras?.ot ?? 0
   const team = extras?.team
-  // PR is just a mark for the day; only teams have members
-  const members = team && team !== 'pr' ? teamMembers(teams[team]) : []
   const dayExtraPay =
     (codes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (codes.includes('night') ? pay.nightBonus : 0) +
@@ -346,10 +325,13 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
   useEffect(() => {
     // Capture phase so the app's own Escape (go back a screen) doesn't also fire
     const onKey = (e: KeyboardEvent) => {
+      // Arrow keys move the caret while typing names, not the day
+      const typing = e.target instanceof HTMLInputElement && e.target.type === 'text'
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose()
-      } else if (e.key === 'ArrowRight') onMove(1)
+      } else if (typing) return
+      else if (e.key === 'ArrowRight') onMove(1)
       else if (e.key === 'ArrowLeft') onMove(-1)
     }
     window.addEventListener('keydown', onKey, true)
@@ -441,9 +423,20 @@ function DaySheet({ dateKey, codes, extras, teams, pay, onToggle, onSetExtras, o
               ))}
             </div>
             {team && team !== 'pr' && (
-              <p className="day-extra__members">
-                {members.length ? members.join(' · ') : `${teamLabel(team)} ยังไม่มีชื่อ — ใส่ได้ที่ส่วน "ทีม" ท้ายหน้า`}
-              </p>
+              <label className="day-extra__mates">
+                <span>เพื่อนร่วม{teamLabel(team)} วันนี้</span>
+                <input
+                  type="text"
+                  value={extras?.mates ?? ''}
+                  placeholder="เช่น พี่เอ, พี่บี, น้องซี"
+                  maxLength={300}
+                  enterKeyHint="done"
+                  onChange={(e) => onSetExtras({ mates: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur()
+                  }}
+                />
+              </label>
             )}
           </div>
         </div>
