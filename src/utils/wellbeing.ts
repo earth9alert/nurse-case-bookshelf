@@ -31,7 +31,8 @@ function merge(list: [number, number][]): [number, number][] {
 export function longestStretch(shifts: ShiftMap, date: Date): number {
   const own = intervals(shifts, date, 0, 0)
   if (own.length === 0) return 0
-  const merged = merge(intervals(shifts, date, -1, 1))
+  // Two days either side, so a chain like ดึก → เช้า·บ่าย·ดึก → เช้า is measured whole
+  const merged = merge(intervals(shifts, date, -2, 2))
   let best = 0
   for (const [s, e] of merged) {
     if (own.some(([os, oe]) => os >= s && oe <= e)) best = Math.max(best, e - s)
@@ -69,6 +70,7 @@ export function careNotes(shifts: ShiftMap, now: Date): CareNote[] {
   const yesterday = addDays(today, -1)
   const hour = (now.getTime() - today.getTime()) / 3_600_000
   const todayCodes = shifts[dayKey(today)] ?? []
+  const todayWork = todayCodes.filter((c) => c !== 'off')
   const notes: CareNote[] = []
 
   // ดึก of yesterday ended at 07.00 this morning
@@ -76,7 +78,7 @@ export function careNotes(shifts: ShiftMap, now: Date): CareNote[] {
   if (afterNight && hour >= 7 && hour < 15) {
     notes.push({
       icon: 'bed',
-      text: todayCodes.length
+      text: todayWork.length
         ? 'ลงเวรดึกแล้ว ตอนนี้งีบก่อนขึ้นเวรถัดไปนะ ปิดม่าน ปิดเสียงโทรศัพท์ แล้วพักให้ได้มากที่สุด'
         : 'ลงเวรดึกแล้ว นอนยาวช่วง 08.00–14.00 ได้เลย ปิดม่านให้มืด เลี่ยงกาแฟ ตื่นมาค่อยออกไปโดนแดดนิดนึง',
     })

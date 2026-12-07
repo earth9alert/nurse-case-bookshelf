@@ -11,11 +11,12 @@ export interface CaseOption {
 const norm = (s: string) => s.toLowerCase().trim()
 
 /** Cases scrubbed in (or planned) on a day: chips of the chosen ones and a search to add more */
-export function DayCasesPicker({ cases, selected, planned, onChange, onOpenCase }: {
+export function DayCasesPicker({ cases, selected, planned, isToday, onChange, onOpenCase }: {
   cases: CaseOption[]
   selected: string[]
   /** The day is still ahead: the cases are a plan to read up on */
   planned: boolean
+  isToday: boolean
   onChange: (ids: string[]) => void
   onOpenCase?: (id: string) => void
 }) {
@@ -32,7 +33,7 @@ export function DayCasesPicker({ cases, selected, planned, onChange, onOpenCase 
   return (
     <div className="day-extra day-cases">
       <span className="day-extra__title">
-        <strong>{planned ? 'เคสที่จะเข้า' : 'เคสที่เข้าวันนี้'}</strong>
+        <strong>{planned ? 'เคสที่จะเข้า' : isToday ? 'เคสที่เข้าวันนี้' : 'เคสที่เข้า'}</strong>
         <small>{planned ? 'ใส่ไว้ แล้วหน้าแรกจะชวนอ่านทบทวนก่อนวันนั้น' : 'นับให้ว่าเคยเข้าเคสไหนมากี่ครั้ง'}</small>
       </span>
       {selected.length > 0 && (

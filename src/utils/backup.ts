@@ -1,7 +1,7 @@
 import type { SurgicalCase } from '../types/case'
 import { validateCase } from './caseValidator'
 import {
-  parseExtrasMap, parseSettings, parseShiftMap,
+  DEFAULT_SETTINGS, parseExtrasMap, parseSettings, parseShiftMap,
   type ExtrasMap, type ShiftMap, type ShiftSettings,
 } from './shifts'
 import { parseSurgeons, type SurgeonNote } from './surgeons'
@@ -20,7 +20,10 @@ function scheduleFields(schedule?: ScheduleBackup) {
   return {
     ...(Object.keys(schedule.shifts).length ? { shifts: schedule.shifts } : {}),
     ...(Object.keys(schedule.extras).length ? { shiftExtras: schedule.extras } : {}),
-    ...(schedule.settings ? { shiftSettings: schedule.settings } : {}),
+    // Untouched defaults stay out, so importing the file elsewhere can't reset rates set there
+    ...(schedule.settings && JSON.stringify(parseSettings(schedule.settings)) !== JSON.stringify(DEFAULT_SETTINGS)
+      ? { shiftSettings: schedule.settings }
+      : {}),
     ...(schedule.surgeons?.length ? { surgeons: schedule.surgeons } : {}),
   }
 }

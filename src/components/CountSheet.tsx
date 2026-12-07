@@ -52,6 +52,9 @@ function loadState(): CountState | null {
   }
 }
 
+/** Anything typed in yet */
+const hasCounts = (s: CountState) => s.items.some((i) => i.base > 0 || i.added > 0 || i.final != null)
+
 function NumField({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
   return (
     <span className="count-num" role="group" aria-label={label}>
@@ -76,8 +79,11 @@ function NumField({ label, value, onChange }: { label: string; value: number | n
 export function CountSheet({ initialCaseTitle }: { initialCaseTitle?: string }) {
   const [state, setState] = useState<CountState>(() => {
     const saved = loadState()
-    // Opened from a different case than the count in progress: keep the count, offer a fresh one
-    return saved ?? freshState(initialCaseTitle)
+    if (!saved || !hasCounts(saved)) return freshState(initialCaseTitle || saved?.caseTitle)
+    // A count in progress with no case name yet takes this case's name
+    if (initialCaseTitle && !saved.caseTitle.trim()) return { ...saved, caseTitle: initialCaseTitle }
+    // Opened from a different case than the count in progress: keep the count, offer a fresh one (notice below)
+    return saved
   })
   const [confirmReset, setConfirmReset] = useState(false)
   const [newItem, setNewItem] = useState('')

@@ -507,7 +507,8 @@ function App() {
         onImport={importCases}
         schedule={scheduleBackup}
         onImportSchedule={(s, merge) => {
-          importShifts(s.shifts, s.extras, merge)
+          // A file with no shift days (e.g. from a device without a schedule) never wipes this one
+          if (Object.keys(s.shifts).length || Object.keys(s.extras).length) importShifts(s.shifts, s.extras, merge)
           if (s.settings) setShiftSettings(s.settings)
           const fromFile = s.surgeons
           if (fromFile?.length) {

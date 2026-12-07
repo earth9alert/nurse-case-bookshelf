@@ -144,6 +144,11 @@ export function BackupRestore({
     })
   }
 
+  /** Days with shifts or extras in the file being imported */
+  const fileShiftDays = importState.status === 'confirm' && importState.schedule
+    ? Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length
+    : 0
+
   /** Cases and the work schedule from the file. A file without cases never wipes the cases here. */
   const applyImport = (merge: boolean) => {
     if (importState.status !== 'confirm') return
@@ -316,7 +321,7 @@ export function BackupRestore({
             <p>
               พบ <strong>{importState.cases.length} เคส</strong>
               {importState.schedule && (
-                <> และ<strong>ตารางเวร {Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length} วัน</strong>
+                <>{fileShiftDays > 0 && <> และ<strong>ตารางเวร {fileShiftDays} วัน</strong></>}
                   {importState.schedule.surgeons?.length ? <> และ<strong>โน้ตหมอ {importState.schedule.surgeons.length} คน</strong></> : null}</>
               )}
               {importState.skipped > 0 && (
@@ -329,7 +334,7 @@ export function BackupRestore({
                 ผสมกับข้อมูลเดิม
                 <small>
                   เคสที่ ID ซ้ำจะถูกอัปเดต เคสใหม่จะถูกเพิ่ม
-                  {importState.schedule && ' · วันที่มีเวรในไฟล์จะใช้เวรจากไฟล์'}
+                  {fileShiftDays > 0 && ' · วันที่มีเวรในไฟล์จะใช้เวรจากไฟล์'}
                 </small>
               </button>
               <button type="button" className="btn-import-replace" onClick={handleConfirmReplace}>
@@ -338,7 +343,7 @@ export function BackupRestore({
                   {importState.cases.length > 0
                     ? 'ลบข้อมูลเดิมทั้งหมดและใช้ข้อมูลจากไฟล์นี้'
                     : 'ไฟล์นี้ไม่มีเคส — เคสเดิมยังอยู่ครบ'}
-                  {importState.schedule && ' · ตารางเวรเดิมจะถูกแทนที่ด้วยของในไฟล์'}
+                  {fileShiftDays > 0 ? ' · ตารางเวรเดิมจะถูกแทนที่ด้วยของในไฟล์' : ' · ตารางเวรเดิมยังอยู่ครบ'}
                 </small>
               </button>
             </div>

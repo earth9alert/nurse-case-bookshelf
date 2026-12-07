@@ -310,6 +310,7 @@ export function ShiftSchedule({
           caseOptions={caseOptions}
           onOpenCase={onOpenCase}
           planned={openKey > todayKey}
+          isToday={openKey === todayKey}
           onToggle={(code) => onToggleShift(openKey, code)}
           onSetExtras={(patch) => onSetExtras(openKey, patch)}
           onClear={() => onSetDay(openKey, [])}
@@ -337,6 +338,7 @@ interface DaySheetProps {
   caseOptions: CaseOption[]
   onOpenCase: (id: string) => void
   planned: boolean
+  isToday: boolean
   onToggle: (code: ShiftCode) => void
   onSetExtras: (patch: Partial<DayExtras>) => void
   onClear: () => void
@@ -345,7 +347,7 @@ interface DaySheetProps {
 }
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCase, planned, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
@@ -533,6 +535,7 @@ function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCas
             cases={caseOptions}
             selected={extras?.cases ?? []}
             planned={planned}
+            isToday={isToday}
             onChange={(ids) => onSetExtras({ cases: ids })}
             onOpenCase={onOpenCase}
           />

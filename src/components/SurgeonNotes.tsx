@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icon'
 import { matchesSurgeon, newSurgeon, type SurgeonNote } from '../utils/surgeons'
 import type { CloudDocStatus } from '../hooks/useCloudDoc'
@@ -43,9 +43,13 @@ export function SurgeonNotes({ surgeons, status, onChange }: {
     setConfirmDelete(null)
   }
 
+  // Cards added but never filled in don't outlive the page (Back, Escape)
+  useEffect(() => () => onChange((prev) => (prev.some(isBlank) ? prev.filter((s) => !isBlank(s)) : prev)), [onChange])
+
   const add = () => {
     const s = newSurgeon()
-    onChange((prev) => [...prev, s])
+    onChange((prev) => [...prev.filter((x) => !isBlank(x)), s])
+    setConfirmDelete(null)
     setQuery('')
     setOpenId(s.id)
   }
