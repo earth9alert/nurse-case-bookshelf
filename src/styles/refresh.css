@@ -64,6 +64,15 @@ body {
   .app-header {
     grid-template-columns: minmax(0, 1.25fr) minmax(320px, 520px) minmax(0, 1fr);
   }
+
+  /* Pages without a search box: no empty middle column squeezing the title */
+  .app-header--plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .app-header--plain .app-header__tools {
+    grid-column: 2;
+  }
 }
 
 /* Inside a room the back arrow is enough — drop the logo so the room name fits */

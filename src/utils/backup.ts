@@ -5,6 +5,8 @@ import {
   type ExtrasMap, type ShiftMap, type ShiftSettings,
 } from './shifts'
 import { parseSurgeons, type SurgeonNote } from './surgeons'
+import { parseInstrumentSets, type InstrumentSet } from './instruments'
+import { DEFAULT_LICENSE, parseLicense, type LicenseDoc } from './license'
 
 /** Shift schedule as stored in a backup file */
 export interface ScheduleBackup {
@@ -13,7 +15,15 @@ export interface ScheduleBackup {
   settings: ShiftSettings | null
   /** Surgeon preference notes (kept with the schedule in backups) */
   surgeons?: SurgeonNote[]
+  /** Instrument sets */
+  instruments?: InstrumentSet[]
+  /** Licence expiry and CNEU credits */
+  license?: LicenseDoc
 }
+
+/** Anything entered on the licence page (an untouched one stays out of files) */
+const hasLicense = (l?: LicenseDoc): l is LicenseDoc =>
+  Boolean(l && (l.expiry || l.entries.length || JSON.stringify({ ...l, entries: [] }) !== JSON.stringify(DEFAULT_LICENSE)))
 
 function scheduleFields(schedule?: ScheduleBackup) {
   if (!schedule) return {}
@@ -25,6 +35,8 @@ function scheduleFields(schedule?: ScheduleBackup) {
       ? { shiftSettings: schedule.settings }
       : {}),
     ...(schedule.surgeons?.length ? { surgeons: schedule.surgeons } : {}),
+    ...(schedule.instruments?.length ? { instruments: schedule.instruments } : {}),
+    ...(hasLicense(schedule.license) ? { license: schedule.license } : {}),
   }
 }
 
@@ -41,6 +53,8 @@ export interface BackupFile {
   /** Pay rates and team names */
   shiftSettings?: ShiftSettings
   surgeons?: SurgeonNote[]
+  instruments?: InstrumentSet[]
+  license?: LicenseDoc
 }
 
 // ── Export (without images for readability) ──────────────────────────────
@@ -203,8 +217,18 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     const extras = parseExtrasMap(p.shiftExtras)
     const settings = p.shiftSettings ? parseSettings(p.shiftSettings) : null
     const surgeons = parseSurgeons(p.surgeons)
-    if (Object.keys(shifts).length || Object.keys(extras).length || settings || surgeons.length) {
-      schedule = { shifts, extras, settings, ...(surgeons.length ? { surgeons } : {}) }
+    const instruments = parseInstrumentSets(p.instruments)
+    const license = p.license ? parseLicense(p.license) : undefined
+    const withLicense = hasLicense(license)
+    if (Object.keys(shifts).length || Object.keys(extras).length || settings || surgeons.length || instruments.length || withLicense) {
+      schedule = {
+        shifts,
+        extras,
+        settings,
+        ...(surgeons.length ? { surgeons } : {}),
+        ...(instruments.length ? { instruments } : {}),
+        ...(withLicense ? { license } : {}),
+      }
     }
   } else {
     return { ok: false, message: 'รูปแบบไฟล์ไม่ถูกต้อง — ต้องเป็นไฟล์ backup จากแอปนี้' }

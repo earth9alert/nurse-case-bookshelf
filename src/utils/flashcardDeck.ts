@@ -12,7 +12,9 @@ export interface Flashcard {
   answer: string[]
   /** Answer is a sequence (shown as a numbered list) */
   ordered?: boolean
-  kind: 'section' | 'equipment' | 'step' | 'cloze'
+  /** Photo shown with the question (instrument quiz) */
+  image?: string
+  kind: 'section' | 'equipment' | 'step' | 'cloze' | 'instrument'
 }
 
 type TextKey = 'dx' | 'operation' | 'anatomy' | 'roomSetup' | 'positioning' | 'draping'

@@ -213,6 +213,20 @@ const PATHS = {
       <circle cx="7" cy="11" r="1.8" />
     </>
   ),
+  scissors: (
+    <>
+      <circle cx="6" cy="6.5" r="2.6" />
+      <circle cx="6" cy="17.5" r="2.6" />
+      <path d="M8.3 8.1L20 18.5M8.3 15.9L20 5.5" />
+    </>
+  ),
+  idCard: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <circle cx="9" cy="10.8" r="2.2" />
+      <path d="M5.8 16.2c.7-1.6 1.9-2.4 3.2-2.4s2.5.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -39,10 +39,10 @@ export function canAddMoreImages(currentCount: number): boolean {
   return currentCount < MAX_IMAGES_PER_SECTION
 }
 
-async function compressImage(file: File): Promise<Blob> {
+async function compressImage(file: File, maxWidth = MAX_WIDTH): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, MAX_WIDTH / bitmap.width)
+    const scale = Math.min(1, maxWidth / bitmap.width)
     const w = Math.round(bitmap.width * scale)
     const h = Math.round(bitmap.height * scale)
 
@@ -82,8 +82,9 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 /**
  * Process and upload image to Supabase Storage
  * Returns public URL (not base64)
+ * @param maxWidth Smaller for thumbnails-style photos (instruments), so a local fallback stays small
  */
-export async function processImageFile(file: File): Promise<string> {
+export async function processImageFile(file: File, maxWidth = MAX_WIDTH): Promise<string> {
   try {
     if (!isAcceptedImage(file)) {
       throw new Error('รองรับเฉพาะไฟล์ JPG, PNG, WebP หรือ GIF')
@@ -99,7 +100,7 @@ export async function processImageFile(file: File): Promise<string> {
     }
 
     // Compress image (the canvas may re-encode as JPEG, so use the blob's real type)
-    const compressedBlob = await compressImage(file)
+    const compressedBlob = await compressImage(file, maxWidth)
     const type = compressedBlob.type || 'image/jpeg'
     const compressedFile = new File([compressedBlob], file.name, { type })
 

@@ -33,6 +33,12 @@ import { ShiftSchedule } from './components/ShiftSchedule'
 import { useShifts } from './hooks/useShifts'
 import { useCloudDoc } from './hooks/useCloudDoc'
 import { parseSurgeons, SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY } from './utils/surgeons'
+import {
+  countItemsFrom, instrumentCards, INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets,
+  type InstrumentSet,
+} from './utils/instruments'
+import { LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, licenseAlert, parseLicense } from './utils/license'
+import type { CountPreset } from './components/CountSheet'
 import { dayKey } from './utils/shifts'
 import type { CaseOption } from './components/DayCasesPicker'
 import './styles/refresh.css'
@@ -50,11 +56,26 @@ const SurgeonNotes = lazy(() => import('./components/SurgeonNotes').then((m) => 
 const MonthReport = lazy(() => import('./components/MonthReport').then((m) => ({ default: m.MonthReport })))
 const CountSheet = lazy(() => import('./components/CountSheet').then((m) => ({ default: m.CountSheet })))
 const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
+const InstrumentSets = lazy(() => import('./components/InstrumentSets').then((m) => ({ default: m.InstrumentSets })))
+const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m) => ({ default: m.LicenseTracker })))
 
-type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
+type View =
+  | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
+  | 'instruments' | 'license'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license']
+
+/** Page titles of the tool screens (the rest show the app name or the room) */
+const VIEW_TITLES: Partial<Record<View, string>> = {
+  shifts: 'ตารางเวร',
+  year: 'สรุปรายปี',
+  surgeons: 'โน้ตหมอ',
+  count: 'นับของ',
+  report: 'ใบสรุปเบิก OT',
+  instruments: 'เซ็ตเครื่องมือ',
+  license: 'ใบประกอบ / CNEU',
+}
 type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
@@ -117,9 +138,13 @@ function App() {
   } = useShifts()
   const { value: surgeons, update: updateSurgeons, status: surgeonsStatus } =
     useCloudDoc(SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY, parseSurgeons)
+  const { value: instrumentSets, update: updateInstrumentSets, status: instrumentsStatus } =
+    useCloudDoc(INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets)
+  const { value: license, update: updateLicense, status: licenseStatus } =
+    useCloudDoc(LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, parseLicense)
   const scheduleBackup = useMemo(
-    () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons }),
-    [shifts, shiftExtras, shiftSettings, surgeons],
+    () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license }),
+    [shifts, shiftExtras, shiftSettings, surgeons, instrumentSets, license],
   )
   const caseOptions = useMemo<CaseOption[]>(
     () => cases.map((c) => ({ id: c.id, title: c.title || 'ไม่มีชื่อ', subtitle: c.subtitle, color: c.color })),
@@ -137,6 +162,8 @@ function App() {
     return map
   }, [shiftExtras])
   const [countCaseTitle, setCountCaseTitle] = useState<string | undefined>(undefined)
+  const [countPreset, setCountPreset] = useState<CountPreset[] | undefined>(undefined)
+  const [openSetId, setOpenSetId] = useState<string | undefined>(undefined)
   const [reportMonth, setReportMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const surgeonNames = useMemo(
     () => [...new Set(surgeons.map((s) => s.name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')),
@@ -306,6 +333,9 @@ function App() {
   // Re-read when the lobby shows or a review session closes
   // eslint-disable-next-line react-hooks/exhaustive-deps -- view/study are refresh triggers, not inputs
   const streak = useMemo(() => loadStudyStreak(), [view, study])
+  // Re-checked whenever the screen changes, so it stays right across midnight
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- view is a refresh trigger
+  const licenseNotice = useMemo(() => licenseAlert(license), [license, view])
 
   const openStudy = (source: SurgicalCase[], title: string) => {
     setStudy({ title, cards: buildDeck(source), key: Date.now() })
@@ -346,9 +376,21 @@ function App() {
     if (found) openCase(found)
   }
 
-  const openCount = (caseTitle?: string) => {
+  const openCount = (caseTitle?: string, preset?: CountPreset[]) => {
     setCountCaseTitle(caseTitle)
+    setCountPreset(preset?.length ? preset : undefined)
     navigate('count')
+  }
+
+  const setsForCase = (caseId: string) => instrumentSets.filter((s) => s.caseIds.includes(caseId))
+
+  const openInstruments = (setId?: string) => {
+    setOpenSetId(setId)
+    navigate('instruments')
+  }
+
+  const openInstrumentQuiz = (sets: InstrumentSet[], title: string) => {
+    setStudy({ title, cards: instrumentCards(sets), key: Date.now() })
   }
 
   const openEditor = (surgicalCase?: SurgicalCase) => {
@@ -434,6 +476,8 @@ function App() {
       case 'surgeons': return `${surgeons.length} คน · ถุงมือ ไหม สิ่งที่ชอบ`
       case 'count': return 'นับเครื่องมือ ผ้าซับ เข็ม'
       case 'report': return reportMonth.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
+      case 'instruments': return `${instrumentSets.length} เซ็ต · รูป ชื่อ จำนวน`
+      case 'license': return 'วันหมดอายุ · CNEU'
     }
   })()
 
@@ -441,7 +485,7 @@ function App() {
     <ErrorBoundary>
     <div className="app">
       <a className="skip-link" href="#main">ข้ามไปเนื้อหา</a>
-      <header className={`app-header ${view !== 'lobby' ? 'app-header--sub' : ''}`}>
+      <header className={`app-header${view !== 'lobby' ? ' app-header--sub' : ''}${view === 'lobby' || view === 'room' ? '' : ' app-header--plain'}`}>
         <div className="app-header__brand">
           {view !== 'lobby' && (
             <button type="button" className="btn-back-lobby" onClick={goBack} aria-label="ย้อนกลับ" title="ย้อนกลับ">
@@ -455,17 +499,7 @@ function App() {
             <h1>
               {view === 'room' && activeCategory
                 ? `${activeCategory.icon} ${activeCategory.name}`
-                : view === 'shifts'
-                  ? 'ตารางเวร'
-                  : view === 'year'
-                    ? 'สรุปรายปี'
-                    : view === 'surgeons'
-                      ? 'โน้ตหมอ'
-                      : view === 'count'
-                        ? 'นับของ'
-                        : view === 'report'
-                          ? 'ใบสรุปเบิก OT'
-                          : 'ห้องสมุดของน้องสมาย'}
+                : VIEW_TITLES[view] ?? 'ห้องสมุดของน้องสมาย'}
             </h1>
             <p>{headerSubtitle}</p>
           </div>
@@ -525,6 +559,22 @@ function App() {
               ? [...prev.filter((x) => !fromFile.some((f) => f.id === x.id)), ...fromFile]
               : fromFile))
           }
+          const setsFromFile = s.instruments
+          if (setsFromFile?.length) {
+            updateInstrumentSets((prev) => (merge
+              ? [...prev.filter((x) => !setsFromFile.some((f) => f.id === x.id)), ...setsFromFile]
+              : setsFromFile))
+          }
+          const licenseFromFile = s.license
+          if (licenseFromFile) {
+            updateLicense((prev) => (merge
+              ? {
+                  ...licenseFromFile,
+                  expiry: licenseFromFile.expiry || prev.expiry,
+                  entries: [...prev.entries.filter((x) => !licenseFromFile.entries.some((f) => f.id === x.id)), ...licenseFromFile.entries],
+                }
+              : licenseFromFile))
+          }
         }}
         onNavigate={(v) => { if (v === 'lobby') goHome() }}
         open={menuOpen}
@@ -570,12 +620,26 @@ function App() {
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
                   />
 
+                  {licenseNotice && (
+                    <button type="button" className={`license-alert is-${licenseNotice.tone}`} onClick={() => navigate('license')}>
+                      <Icon name="idCard" size={20} />
+                      <span>{licenseNotice.text}</span>
+                      <Icon name="chevronRight" size={18} />
+                    </button>
+                  )}
+
                   <nav className="tool-row" aria-label="เครื่องมือ">
                     <button type="button" onClick={() => openCount()}>
                       <Icon name="clipboard" size={20} /><span>นับของ</span>
                     </button>
+                    <button type="button" onClick={() => openInstruments()}>
+                      <Icon name="scissors" size={20} /><span>เซ็ตเครื่องมือ</span>
+                    </button>
                     <button type="button" onClick={() => navigate('surgeons')}>
                       <Icon name="user" size={20} /><span>โน้ตหมอ</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('license')}>
+                      <Icon name="idCard" size={20} /><span><span className="nowrap">ใบประกอบ</span> / CNEU</span>
                     </button>
                     <button type="button" onClick={() => navigate('year')}>
                       <Icon name="chart" size={20} /><span>สรุปรายปี</span>
@@ -751,8 +815,10 @@ function App() {
           onEdit={() => openEditor(selectedCase)}
           onPrint={() => openPrint(selectedCase)}
           onStudy={() => openStudy([selectedCase], selectedCase.title)}
-          onCount={() => openCount(selectedCase.title)}
+          onCount={() => openCount(selectedCase.title, countItemsFrom(setsForCase(selectedCase.id)))}
           scrubDays={scrubDaysByCase.get(selectedCase.id)}
+          instrumentSets={setsForCase(selectedCase.id).map((s) => ({ id: s.id, name: s.name, items: s.items.filter((i) => i.name.trim()).length }))}
+          onOpenSet={openInstruments}
           onClose={goBack}
         />
       )}
@@ -791,7 +857,20 @@ function App() {
         {view === 'surgeons' && (
           <SurgeonNotes surgeons={surgeons} status={surgeonsStatus} onChange={updateSurgeons} />
         )}
-        {view === 'count' && <CountSheet initialCaseTitle={countCaseTitle} />}
+        {view === 'count' && <CountSheet initialCaseTitle={countCaseTitle} presetItems={countPreset} sets={instrumentSets} />}
+        {view === 'instruments' && (
+          <InstrumentSets
+            sets={instrumentSets}
+            status={instrumentsStatus}
+            onChange={updateInstrumentSets}
+            caseOptions={caseOptions}
+            onOpenCase={openCaseById}
+            onStudy={openInstrumentQuiz}
+            onCount={(set) => openCount(set.name.trim() || 'เซ็ตเครื่องมือ', countItemsFrom([set]))}
+            initialOpenId={openSetId}
+          />
+        )}
+        {view === 'license' && <LicenseTracker doc={license} status={licenseStatus} onChange={updateLicense} />}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}

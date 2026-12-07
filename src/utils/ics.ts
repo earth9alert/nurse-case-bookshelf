@@ -116,6 +116,45 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
   return { text: lines.join('\r\n') + '\r\n', events }
 }
 
+/** One all-day event with reminders some days before it (e.g. a licence expiry) */
+export function buildDayEventIcs(ev: {
+  uid: string
+  /** YYYY-MM-DD */
+  date: string
+  summary: string
+  description?: string
+  /** Days before the event to remind */
+  alarmDays: number[]
+}): string {
+  const [y, m, d] = ev.date.split('-')
+  const next = atHour(ev.date, 24)
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//nurse-case-bookshelf//reminder//TH',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${ev.uid}`,
+    `DTSTAMP:${utcStamp(new Date())}`,
+    `DTSTART;VALUE=DATE:${y}${m}${d}`,
+    `DTEND;VALUE=DATE:${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`,
+    fold(`SUMMARY:${escapeText(ev.summary)}`),
+  ]
+  if (ev.description) lines.push(fold(`DESCRIPTION:${escapeText(ev.description)}`))
+  for (const days of [...new Set(ev.alarmDays)].filter((n) => n > 0).sort((a, b) => b - a)) {
+    lines.push(
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      fold(`DESCRIPTION:${escapeText(`${ev.summary} (อีก ${days} วัน)`)}`),
+      `TRIGGER:-P${days}D`,
+      'END:VALARM',
+    )
+  }
+  lines.push('END:VEVENT', 'END:VCALENDAR')
+  return lines.join('\r\n') + '\r\n'
+}
+
 /** Save the file; on phones that can share files, offer the share sheet (opens straight in Calendar) */
 export async function saveIcs(text: string, filename: string): Promise<void> {
   const file = new File([text], filename, { type: 'text/calendar' })

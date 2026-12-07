@@ -42,7 +42,10 @@
 .count__case input,
 .count__add input,
 .surgeon__form input,
-.surgeon__form textarea {
+.surgeon__form textarea,
+.license__form input,
+.license__expiry input,
+.count__from-set select {
   min-width: 0;
   min-height: 42px;
   padding: 0 0.7rem;
@@ -59,7 +62,10 @@
 .count__case input:focus,
 .count__add input:focus,
 .surgeon__form input:focus,
-.surgeon__form textarea:focus {
+.surgeon__form textarea:focus,
+.license__form input:focus,
+.license__expiry input:focus,
+.count__from-set select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--ring);
@@ -545,7 +551,8 @@
 /* ── Lobby tool row ── */
 .tool-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Five tools: one row on wider screens, 3 + 2 on phones */
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 0.5rem;
   margin-bottom: var(--space-2);
 }
@@ -1272,4 +1279,588 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* ── Instrument sets ── */
+.iset .surgeon__tag {
+  white-space: nowrap;
+}
+
+.iset__quiz-all {
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+.iset__empty-actions,
+.iset__tools,
+.iset__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.iset__tools > button {
+  flex: 1 1 11rem;
+}
+
+.iset__thumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow: hidden;
+}
+
+.iset__thumbs img {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  object-fit: cover;
+}
+
+.iset__thumbs span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.iset__items-head {
+  display: grid;
+  gap: 0.1rem;
+  margin-top: 0.3rem;
+}
+
+.iset__items-head small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.iset-items {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iset-item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.6rem;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.iset-item__photo {
+  position: relative;
+}
+
+.iset-item__pick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  padding: 0;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.iset-item__pick:has(img) {
+  border-style: solid;
+  background: #fff;
+}
+
+.iset-item__pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.iset-item__busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--accent);
+}
+
+.iset-item__unphoto {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #c4536f;
+  color: #fff;
+  cursor: pointer;
+}
+
+.iset-item__fields {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.surgeon__form .iset-item__fields input {
+  min-height: 36px;
+  font-size: 0.92rem;
+}
+
+.surgeon__form .iset-item__fields .iset-item__name {
+  font-weight: 700;
+}
+
+.iset-item__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.2rem;
+  gap: 0.35rem;
+}
+
+.surgeon__form .iset-item__qty {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+}
+
+.surgeon__form .iset-item__qty input {
+  width: 100%;
+  padding: 0 0.4rem;
+  text-align: center;
+}
+
+.iset-item__remove {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.iset-item__remove:hover {
+  border-color: var(--border);
+}
+
+.iset-item__remove.is-confirm {
+  background: #c4536f;
+  color: #fff;
+}
+
+/* Phones: name beside the photo, the other fields use the full card width */
+@media (max-width: 480px) {
+  .iset-item {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 0.4rem 0.5rem;
+  }
+
+  .iset-item__photo {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .iset-item__pick {
+    width: 64px;
+    height: 64px;
+  }
+
+  .iset-item__fields {
+    display: contents;
+  }
+
+  .iset-item__name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .iset-item__remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .iset-item__row {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .iset-item__fields > input:last-child {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+.iset__bulk-toggle {
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.iset__bulk {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.iset__bulk textarea {
+  font-family: inherit;
+}
+
+/* Count sheet: add a set's instruments */
+.count__from-set {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+}
+
+.count__from-set select {
+  flex: 1;
+}
+
+/* Case reader: the case's sets, under the equipment checklist */
+.case-sets {
+  display: grid;
+  gap: 0.45rem;
+  margin: 1rem 0;
+}
+
+.case-sets__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.case-sets__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.case-sets__list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.6rem 0 0.9rem;
+  border: 1px solid color-mix(in srgb, #2b8fb3 40%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, #2b8fb3 10%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.case-sets__list small {
+  color: var(--text-muted);
+}
+
+/* Flashcards with a photo (instrument quiz) */
+.flashcard__image {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border-radius: 16px;
+  background: #f4f6f8;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.flashcard__image.is-small {
+  flex: 0 1 34%;
+  max-height: 34%;
+}
+
+.flashcard__question.has-image {
+  flex: 0 0 auto;
+  font-size: clamp(1.05rem, 2.6vw, 1.3rem);
+}
+
+/* ── Licence / CNEU ── */
+.license-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0.8rem 1rem;
+  border: 1px solid #e0b25c;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, #f6c453 18%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.license-alert > span {
+  flex: 1;
+}
+
+.license-alert.is-bad {
+  border-color: #c4536f;
+  background: color-mix(in srgb, #c4536f 12%, var(--surface));
+}
+
+.license-alert svg:first-child {
+  color: #b7791f;
+}
+
+.license-alert.is-bad svg:first-child {
+  color: #c4536f;
+}
+
+.license__meter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.license__meter-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.license__score {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.license__score b {
+  color: var(--text);
+  font-size: 1.6rem;
+}
+
+.license__meter {
+  height: 12px;
+  margin: 0.6rem 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.license__meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f19bb0, #c4536f);
+  transition: width 0.4s var(--ease-out, ease);
+}
+
+.license__meter.is-done span {
+  background: linear-gradient(90deg, #7fd19b, #4fb37a);
+}
+
+.license__line {
+  margin: 0 0 0.3rem;
+  font-weight: 700;
+}
+
+.license__card {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.license__card .shifts__pay-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.license__card .shifts__action {
+  justify-self: start;
+}
+
+.license__expiry {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 16rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.license__status {
+  margin: 0;
+  font-weight: 700;
+}
+
+.license__status.is-soon {
+  color: #b7791f;
+}
+
+.license__status.is-expired {
+  color: #c4536f;
+}
+
+.license__status.is-none {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.license__rules {
+  margin-top: 0;
+}
+
+.license__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.license__form label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.license__form label > input {
+  width: 100%;
+}
+
+.license__form input[aria-invalid='true'] {
+  border-color: #c4536f;
+}
+
+.license__wide {
+  grid-column: 1 / -1;
+}
+
+.license__entries {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.license__entry > button {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.license__entry.is-open {
+  padding: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+}
+
+.license__entry.is-outside > button {
+  opacity: 0.6;
+}
+
+.license__entry-date {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.license__entry-main {
+  display: grid;
+  min-width: 0;
+}
+
+.license__entry-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.license__entry-main small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.license__units {
+  min-width: 2.6rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent-dark, var(--accent));
+  font-weight: 800;
+  text-align: center;
+}
+
+.license__empty {
+  margin: 0 0 var(--space-2);
+}
+
+@media (max-width: 440px) {
+  .license__form {
+    grid-template-columns: 1fr;
+  }
+
+  .license__entry > button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .license__entry-date {
+    grid-column: 1 / -1;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Instrument answer: the name large, what it's for underneath */
+.flashcard__answer-named {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.flashcard__answer-note {
+  margin: 0;
+  color: #52606d;
+  font-size: 1rem;
+  text-align: center;
 }

@@ -31,6 +31,9 @@ interface CaseReaderProps {
   onCount?: () => void
   /** Days this case was noted on the shift schedule (past days only), newest first */
   scrubDays?: string[]
+  /** Instrument sets linked to this case */
+  instrumentSets?: { id: string; name: string; items: number }[]
+  onOpenSet?: (id: string) => void
 }
 
 /** What read-aloud says for a section: its title, then its text (equipment: each list) */
@@ -101,10 +104,13 @@ function SectionContent({
   sectionKey,
   surgicalCase,
   onUpdateCase,
+  equipmentExtra,
 }: {
   sectionKey: SectionKey
   surgicalCase: SurgicalCase
   onUpdateCase: (surgicalCase: SurgicalCase) => void
+  /** Shown under the equipment checklist (the case's instrument sets) */
+  equipmentExtra?: React.ReactNode
 }) {
   // Highlights made while reading are saved straight back into the section text
   const text = (field: TextSectionKey) => (
@@ -147,6 +153,7 @@ function SectionContent({
       return (
         <>
           <EquipmentChecklist surgicalCase={surgicalCase} />
+          {equipmentExtra}
           {gallery}
         </>
       )
@@ -396,7 +403,7 @@ function EquipmentList({
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays, instrumentSets, onOpenSet }: CaseReaderProps) {
   const readAloud = useReadAloud()
   const wakeLock = useWakeLock()
   const [activeSection, setActiveSection] = useState<SectionKey>('dx')
@@ -816,6 +823,20 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               sectionKey={activeSection}
               surgicalCase={surgicalCase}
               onUpdateCase={onUpdate}
+              equipmentExtra={instrumentSets && instrumentSets.length > 0 && onOpenSet ? (
+                <div className="case-sets">
+                  <span className="case-sets__title"><Icon name="scissors" size={16} /> เซ็ตเครื่องมือของเคสนี้</span>
+                  <div className="case-sets__list">
+                    {instrumentSets.map((set) => (
+                      <button key={set.id} type="button" onClick={() => onOpenSet(set.id)}>
+                        <strong>{set.name || 'เซ็ตไม่มีชื่อ'}</strong>
+                        <small>{set.items} รายการ</small>
+                        <Icon name="chevronRight" size={16} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             />
           </div>
         </main>

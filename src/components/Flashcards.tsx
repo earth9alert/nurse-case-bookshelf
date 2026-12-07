@@ -179,7 +179,8 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
                   <span className="flashcard__chip">{current.label}</span>
                   <span className="flashcard__case">{current.caseTitle}</span>
                 </div>
-                <p className={`flashcard__question${current.kind === 'cloze' ? ' is-cloze' : ''}`}>{current.question}</p>
+                {current.image && <img className="flashcard__image" src={current.image} alt="" draggable={false} />}
+                <p className={`flashcard__question${current.kind === 'cloze' ? ' is-cloze' : ''}${current.image ? ' has-image' : ''}`}>{current.question}</p>
                 <span className="flashcard__hint"><Icon name="rotate" size={16} /> แตะเพื่อดูคำตอบ</span>
               </div>
               <div className="flashcard__face flashcard__back">
@@ -187,8 +188,14 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
                   <span className="flashcard__chip">คำตอบ</span>
                   <span className="flashcard__case">{current.caseTitle}</span>
                 </div>
+                {current.image && <img className="flashcard__image is-small" src={current.image} alt="" draggable={false} />}
                 {current.answer.length === 1 ? (
                   <p className="flashcard__answer-single">{current.answer[0]}</p>
+                ) : current.kind === 'instrument' ? (
+                  <div className="flashcard__answer-named">
+                    <p className="flashcard__answer-single">{current.answer[0]}</p>
+                    {current.answer.slice(1).map((line, i) => <p key={i} className="flashcard__answer-note">{line}</p>)}
+                  </div>
                 ) : current.ordered ? (
                   <ol className="flashcard__answer is-ordered">
                     {current.answer.map((line, i) => <li key={i}>{line}</li>)}
