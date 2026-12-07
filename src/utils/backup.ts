@@ -4,12 +4,15 @@ import {
   parseExtrasMap, parseSettings, parseShiftMap,
   type ExtrasMap, type ShiftMap, type ShiftSettings,
 } from './shifts'
+import { parseSurgeons, type SurgeonNote } from './surgeons'
 
 /** Shift schedule as stored in a backup file */
 export interface ScheduleBackup {
   shifts: ShiftMap
   extras: ExtrasMap
   settings: ShiftSettings | null
+  /** Surgeon preference notes (kept with the schedule in backups) */
+  surgeons?: SurgeonNote[]
 }
 
 function scheduleFields(schedule?: ScheduleBackup) {
@@ -18,6 +21,7 @@ function scheduleFields(schedule?: ScheduleBackup) {
     ...(Object.keys(schedule.shifts).length ? { shifts: schedule.shifts } : {}),
     ...(Object.keys(schedule.extras).length ? { shiftExtras: schedule.extras } : {}),
     ...(schedule.settings ? { shiftSettings: schedule.settings } : {}),
+    ...(schedule.surgeons?.length ? { surgeons: schedule.surgeons } : {}),
   }
 }
 
@@ -33,6 +37,7 @@ export interface BackupFile {
   shiftExtras?: ExtrasMap
   /** Pay rates and team names */
   shiftSettings?: ShiftSettings
+  surgeons?: SurgeonNote[]
 }
 
 // ── Export (without images for readability) ──────────────────────────────
@@ -194,7 +199,10 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     const shifts = parseShiftMap(p.shifts)
     const extras = parseExtrasMap(p.shiftExtras)
     const settings = p.shiftSettings ? parseSettings(p.shiftSettings) : null
-    if (Object.keys(shifts).length || Object.keys(extras).length || settings) schedule = { shifts, extras, settings }
+    const surgeons = parseSurgeons(p.surgeons)
+    if (Object.keys(shifts).length || Object.keys(extras).length || settings || surgeons.length) {
+      schedule = { shifts, extras, settings, ...(surgeons.length ? { surgeons } : {}) }
+    }
   } else {
     return { ok: false, message: 'รูปแบบไฟล์ไม่ถูกต้อง — ต้องเป็นไฟล์ backup จากแอปนี้' }
   }

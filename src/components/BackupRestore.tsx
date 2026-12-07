@@ -316,7 +316,8 @@ export function BackupRestore({
             <p>
               พบ <strong>{importState.cases.length} เคส</strong>
               {importState.schedule && (
-                <> และ<strong>ตารางเวร {Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length} วัน</strong></>
+                <> และ<strong>ตารางเวร {Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length} วัน</strong>
+                  {importState.schedule.surgeons?.length ? <> และ<strong>โน้ตหมอ {importState.schedule.surgeons.length} คน</strong></> : null}</>
               )}
               {importState.skipped > 0 && (
                 <span className="backup-modal__skipped"> (ข้ามไป {importState.skipped} รายการที่ไม่ถูกต้อง)</span>

@@ -134,7 +134,7 @@ export type ShiftCloudResult<T> = { ok: true; data: T } | { ok: false; missingTa
  */
 function isMissingTable(error: { code?: string; message?: string }): boolean {
   return ['PGRST205', 'PGRST204', '42P01', '42703'].includes(error.code ?? '') ||
-    /(shifts|shift_settings|extras).*(does not exist|schema cache)/i.test(error.message ?? '')
+    /(shifts|shift_settings|extras|user_docs).*(does not exist|schema cache)/i.test(error.message ?? '')
 }
 
 export async function downloadShiftsFromSupabase(userId: string): Promise<ShiftCloudResult<ShiftRow[]>> {
@@ -198,6 +198,35 @@ export async function uploadShiftSettings(userId: string, settings: unknown): Pr
     const { error } = await client
       .from('shift_settings')
       .upsert({ user_id: userId, data: settings, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
+    return { ok: true, data: null }
+  } catch (err) {
+    return { ok: false, missingTable: false, message: String(err) }
+  }
+}
+
+// ── Small per-user documents (surgeon notes, …): one row per key ─────────────
+// Table from supabase/shifts-table.sql (user_docs)
+
+export async function downloadUserDoc(userId: string, key: string): Promise<ShiftCloudResult<{ data: unknown; updated_at: string } | null>> {
+  const client = getSupabase()
+  if (!client) return { ok: false, missingTable: false, message: 'Supabase disabled' }
+  try {
+    const { data, error } = await client.from('user_docs').select('data, updated_at').eq('user_id', userId).eq('key', key).maybeSingle()
+    if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
+    return { ok: true, data: data as { data: unknown; updated_at: string } | null }
+  } catch (err) {
+    return { ok: false, missingTable: false, message: String(err) }
+  }
+}
+
+export async function uploadUserDoc(userId: string, key: string, data: unknown): Promise<ShiftCloudResult<null>> {
+  const client = getSupabase()
+  if (!client) return { ok: false, missingTable: false, message: 'Supabase disabled' }
+  try {
+    const { error } = await client
+      .from('user_docs')
+      .upsert({ user_id: userId, key, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id,key' })
     if (error) return { ok: false, missingTable: isMissingTable(error), message: error.message }
     return { ok: true, data: null }
   } catch (err) {

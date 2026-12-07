@@ -105,12 +105,25 @@ export interface DayExtras {
   team?: TeamId
   /** Who was on the team that day (teams change from day to day), free text */
   mates?: string
+  /** Cases (ids from the bookshelf) scrubbed in that day, or planned for a day ahead */
+  cases?: string[]
+  /** A shift swapped with someone that day */
+  swap?: ShiftSwap
+}
+
+/** took: we work their shift (they owe us one) · gave: they work ours (we owe them) */
+export type SwapDirection = 'took' | 'gave'
+export interface ShiftSwap {
+  with: string
+  dir: SwapDirection
 }
 
 export type ExtrasMap = Record<string, DayExtras>
 
 const MAX_COUNT = 50
 const MAX_MATES = 300
+const MAX_DAY_CASES = 20
+const MAX_NAME = 80
 
 function toCount(v: unknown): number | undefined {
   const n = typeof v === 'number' ? Math.floor(v) : NaN
@@ -129,6 +142,15 @@ export function cleanExtras(raw: unknown): DayExtras | null {
   else if (toCount(r.pr)) out.team = 'pr'
   // Kept as typed (a trailing space or comma while typing), only for ทีม 1–3
   if (out.team && out.team !== 'pr' && typeof r.mates === 'string' && r.mates.trim()) out.mates = r.mates.slice(0, MAX_MATES)
+  if (Array.isArray(r.cases)) {
+    const ids = [...new Set(r.cases.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length < 200))]
+    if (ids.length) out.cases = ids.slice(0, MAX_DAY_CASES)
+  }
+  const sw = r.swap as Record<string, unknown> | undefined
+  if (sw && typeof sw === 'object' && (sw.dir === 'took' || sw.dir === 'gave') && typeof sw.with === 'string') {
+    // The name stays as typed; a swap with no name yet still records the direction
+    out.swap = { with: sw.with.slice(0, MAX_NAME), dir: sw.dir }
+  }
   return Object.keys(out).length ? out : null
 }
 
@@ -158,7 +180,12 @@ export function saveExtras(map: ExtrasMap): void {
 }
 
 export const sameExtras = (a?: DayExtras, b?: DayExtras) =>
-  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0) && (a?.mates ?? '') === (b?.mates ?? '')
+  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0) && (a?.mates ?? '') === (b?.mates ?? '') &&
+  (a?.cases ?? []).join() === (b?.cases ?? []).join() &&
+  (a?.swap?.with ?? '') === (b?.swap?.with ?? '') && (a?.swap?.dir ?? '') === (b?.swap?.dir ?? '')
+
+export const swapLabel = (s: ShiftSwap) =>
+  s.dir === 'took' ? `ทำแทน${s.with.trim() || 'เพื่อน'}` : `${s.with.trim() || 'เพื่อน'}ทำแทนเรา`
 
 // ── Pay settings and team names ─────────────────────────────────────────────
 

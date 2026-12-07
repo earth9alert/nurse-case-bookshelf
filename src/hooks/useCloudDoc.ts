@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { downloadUserDoc, getAnonymousUserId, isSupabaseEnabled, uploadUserDoc } from './useSupabase'
+
+export type CloudDocStatus = 'local' | 'loading' | 'synced' | 'pending' | 'syncing' | 'error' | 'missing-table'
+
+const PUSH_DEBOUNCE_MS = 1200
+const RETRY_MS = 30_000
+
+function readLocal<T>(storageKey: string, parse: (raw: unknown) => T): T {
+  try {
+    return parse(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
+  } catch {
+    return parse(null)
+  }
+}
+
+function writeLocal(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch { /* ignore */ }
+}
+
+function flag(key: string, on?: boolean): boolean {
+  try {
+    if (on === undefined) return localStorage.getItem(key) === '1'
+    if (on) localStorage.setItem(key, '1')
+    else localStorage.removeItem(key)
+  } catch { /* ignore */ }
+  return Boolean(on)
+}
+
+/**
+ * One small document kept on this device and in Supabase (table user_docs, one row per key).
+ * The whole document is saved at once; an edit not uploaded yet wins over the cloud copy.
+ */
+export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: unknown) => T) {
+  const cloud = isSupabaseEnabled()
+  const pendingKey = `${storageKey}-pending`
+  const [value, setValue] = useState<T>(() => readLocal(storageKey, parse))
+  const [status, setStatus] = useState<CloudDocStatus>(cloud ? 'loading' : 'local')
+  const valueRef = useRef(value)
+  const timer = useRef<number | undefined>(undefined)
+  const busy = useRef(false)
+  const missing = useRef(false)
+
+  const push = useCallback(async () => {
+    window.clearTimeout(timer.current)
+    if (!cloud || missing.current || busy.current) return
+    if (!flag(pendingKey)) {
+      setStatus('synced')
+      return
+    }
+    busy.current = true
+    setStatus('syncing')
+    const snap = valueRef.current
+    const result = await uploadUserDoc(getAnonymousUserId(), docKey, snap)
+    busy.current = false
+    if (!result.ok) {
+      if (result.missingTable) {
+        missing.current = true
+        setStatus('missing-table')
+      } else {
+        setStatus('error')
+        timer.current = window.setTimeout(() => void push(), RETRY_MS)
+      }
+      return
+    }
+    if (valueRef.current === snap) {
+      flag(pendingKey, false)
+      setStatus('synced')
+    } else void push()
+  }, [cloud, docKey, pendingKey])
+
+  const pull = useCallback(async () => {
+    if (!cloud || busy.current) return
+    const result = await downloadUserDoc(getAnonymousUserId(), docKey)
+    if (!result.ok) {
+      if (result.missingTable) {
+        missing.current = true
+        setStatus('missing-table')
+      } else setStatus('error')
+      return
+    }
+    missing.current = false
+    if (flag(pendingKey) || !result.data) {
+      // Local edits (or a first upload) go up; nothing in the cloud yet means this device's copy is it
+      if (!result.data) flag(pendingKey, true)
+      void push()
+      return
+    }
+    const next = parse(result.data.data)
+    valueRef.current = next
+    writeLocal(storageKey, next)
+    setValue(next)
+    setStatus('synced')
+  }, [cloud, docKey, parse, pendingKey, push, storageKey])
+
+  useEffect(() => {
+    if (!cloud) return
+    void pull()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void pull()
+    }
+    const onOnline = () => void pull()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+      window.clearTimeout(timer.current)
+    }
+  }, [cloud, pull])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== storageKey) return
+      const next = readLocal(storageKey, parse)
+      valueRef.current = next
+      setValue(next)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [parse, storageKey])
+
+  const update = useCallback((fn: (prev: T) => T) => {
+    const next = fn(valueRef.current)
+    if (next === valueRef.current) return
+    valueRef.current = next
+    writeLocal(storageKey, next)
+    setValue(next)
+    if (!cloud) return
+    flag(pendingKey, true)
+    window.clearTimeout(timer.current)
+    if (missing.current) return
+    setStatus('pending')
+    timer.current = window.setTimeout(() => void push(), PUSH_DEBOUNCE_MS)
+  }, [cloud, pendingKey, push, storageKey])
+
+  return { value, update, status }
+}

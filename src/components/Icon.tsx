@@ -192,6 +192,27 @@ const PATHS = {
       <path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5 2.5-2.5" />
     </>
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="3.8" />
+      <path d="M4.5 20.5c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6" />
+    </>
+  ),
+  chart: <path d="M4 20.5h16M6.5 17v-5M11 17V7M15.5 17v-7.5M20 17V4.5" />,
+  clipboard: (
+    <>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="2.5" />
+      <path d="M9 4.5V3.5h6v1M9 4.5a1.5 1.5 0 0 0 1.5 1.5h3A1.5 1.5 0 0 0 15 4.5" />
+      <path d="M8.5 11.5l2 2 4-4M8.5 17h7" />
+    </>
+  ),
+  swap: <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />,
+  bed: (
+    <>
+      <path d="M3 18.5V6M3 14.5h18v4M21 14.5V12a3 3 0 0 0-3-3h-7v5.5" />
+      <circle cx="7" cy="11" r="1.8" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

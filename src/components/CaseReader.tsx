@@ -27,6 +27,10 @@ interface CaseReaderProps {
   onPrint?: () => void
   /** Open flashcard review for this case */
   onStudy?: () => void
+  /** Open the count sheet for this case */
+  onCount?: () => void
+  /** Days this case was noted on the shift schedule (past days only), newest first */
+  scrubDays?: string[]
 }
 
 /** What read-aloud says for a section: its title, then its text (equipment: each list) */
@@ -392,7 +396,7 @@ function EquipmentList({
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays }: CaseReaderProps) {
   const readAloud = useReadAloud()
   const wakeLock = useWakeLock()
   const [activeSection, setActiveSection] = useState<SectionKey>('dx')
@@ -540,6 +544,12 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
               อัปเดตล่าสุด: {formatUpdatedAt(surgicalCase.updatedAt)}
               {totalImages > 0 && ` · ${totalImages} รูป`}
             </span>
+            {scrubDays && scrubDays.length > 0 && (
+              <span className="case-reader__scrubs">
+                เข้าเคสนี้มาแล้ว {scrubDays.length} ครั้ง · ล่าสุด{' '}
+                {new Date(`${scrubDays[0]}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}
+              </span>
+            )}
           </div>
           <div className="case-reader__header-end">
             <div className="case-reader__tools">
@@ -553,6 +563,12 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                 >
                   <Icon name="cards" size={20} />
                   <span className="reader-tool__label">ทบทวน</span>
+                </button>
+              )}
+              {onCount && (
+                <button type="button" className="reader-tool" onClick={onCount} aria-label="นับเครื่องมือและผ้าซับของเคสนี้" title="นับของ">
+                  <Icon name="clipboard" size={20} />
+                  <span className="reader-tool__label">นับของ</span>
                 </button>
               )}
               {wakeLock.supported && (

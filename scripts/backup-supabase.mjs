@@ -44,7 +44,7 @@ async function fetchAllRows() {
 
 /**
  * The schedule (ตารางเวร) in the app's backup shape: shifts, shiftExtras (OT/PR/team) and
- * shiftSettings (pay rates, team names). Skipped if the tables don't exist yet.
+ * shiftSettings (pay rates), plus surgeon notes. Skipped if the tables don't exist yet.
  */
 async function fetchSchedule() {
   const url = `${SUPABASE_URL}/rest/v1/shifts?select=day,codes,extras&user_id=eq.${SHARED_USER_ID}&order=day`
@@ -66,6 +66,14 @@ async function fetchSchedule() {
     if (row?.data) out.shiftSettings = row.data
   } else {
     console.log(`::warning::Shift settings not backed up: HTTP ${sres.status}`)
+  }
+
+  const dres = await fetch(`${SUPABASE_URL}/rest/v1/user_docs?select=data&key=eq.surgeons&user_id=eq.${SHARED_USER_ID}`, { headers })
+  if (dres.ok) {
+    const [row] = await dres.json()
+    if (Array.isArray(row?.data) && row.data.length) out.surgeons = row.data
+  } else {
+    console.log(`::warning::Surgeon notes not backed up: HTTP ${dres.status}`)
   }
   return out
 }

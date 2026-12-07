@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
+import { CalendarExport, SwapsSection } from './ShiftMore'
+import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel,
   type DayExtras, type ExtrasMap, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
@@ -15,6 +18,10 @@ interface ShiftScheduleProps {
   onSetExtras: (key: string, patch: Partial<DayExtras>) => void
   onSetSettings: (settings: ShiftSettings) => void
   syncStatus: ShiftSyncStatus
+  /** Bookshelf cases, to note which were scrubbed in on a day */
+  caseOptions: CaseOption[]
+  onOpenCase: (id: string) => void
+  onOpenYear: () => void
 }
 
 const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
@@ -47,6 +54,7 @@ function fromKey(key: string): Date {
 
 export function ShiftSchedule({
   shifts, extras, settings, onSetDay, onToggleShift, onSetExtras, onSetSettings, syncStatus,
+  caseOptions, onOpenCase, onOpenYear,
 }: ShiftScheduleProps) {
   const today = new Date()
   const todayKey = dayKey(today)
@@ -74,6 +82,10 @@ export function ShiftSchedule({
     () => computeMonthPay(cells.filter((c) => c.inMonth).map((c) => c.key), shifts, extras, settings.pay, new Date(nowMinute * 60_000)),
     [cells, shifts, extras, settings.pay, nowMinute],
   )
+
+  const monthKeys = useMemo(() => cells.filter((c) => c.inMonth).map((c) => c.key), [cells])
+  const caseTitles = useMemo(() => new Map(caseOptions.map((c) => [c.id, c.title])), [caseOptions])
+  const caseTitle = useCallback((id: string) => caseTitles.get(id), [caseTitles])
 
   const shiftMonth = (delta: number) =>
     setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
@@ -174,6 +186,8 @@ export function ShiftSchedule({
               `${longDate(date)}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`,
               ex?.ot ? `OT case ${ex.ot}` : '',
               ex?.team ? teamLabel(ex.team) : '',
+              ex?.swap ? 'แลกเวร' : '',
+              ex?.cases?.length ? `${ex.cases.length} เคส` : '',
             ].filter(Boolean).join(', ')
             return (
               <button
@@ -203,6 +217,8 @@ export function ShiftSchedule({
                   <span className="shifts__extras" aria-hidden="true">
                     {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
                     {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
+                    {ex.swap ? <span className="extra-tag extra-tag--swap">⇄</span> : null}
+                    {ex.cases?.length ? <span className="extra-tag extra-tag--case">{ex.cases.length}</span> : null}
                   </span>
                 )}
               </button>
@@ -232,6 +248,8 @@ export function ShiftSchedule({
           <span><span className="extra-tag extra-tag--ot">OT</span> OT case</span>
           <span><span className="extra-tag">T1</span> ทีม</span>
           <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
+          <span><span className="extra-tag extra-tag--swap">⇄</span> แลกเวร</span>
+          <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
         </div>
       </div>
 
@@ -269,12 +287,29 @@ export function ShiftSchedule({
 
       <PaySection monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
+      <button type="button" className="shifts__year-link" onClick={onOpenYear}>
+        <Icon name="chart" size={20} />
+        <span>
+          <strong>สรุปรายปี</strong>
+          <small>ชั่วโมง เงิน และเคสที่เข้า ทุกเดือนในปี</small>
+        </span>
+        <Icon name="chevronRight" size={18} />
+      </button>
+
+      <SwapsSection extras={extras} monthKeys={monthKeys} onOpenDay={setOpenKey} />
+
+      <CalendarExport shifts={shifts} extras={extras} month={month} caseTitle={caseTitle} />
+
       {openKey && (
         <DaySheet
           dateKey={openKey}
           codes={shifts[openKey] ?? []}
           extras={extras[openKey]}
           pay={settings.pay}
+          stretch={longestStretch(shifts, fromKey(openKey))}
+          caseOptions={caseOptions}
+          onOpenCase={onOpenCase}
+          planned={openKey > todayKey}
           onToggle={(code) => onToggleShift(openKey, code)}
           onSetExtras={(patch) => onSetExtras(openKey, patch)}
           onClear={() => onSetDay(openKey, [])}
@@ -297,6 +332,11 @@ interface DaySheetProps {
   codes: ShiftCode[]
   extras: DayExtras | undefined
   pay: PaySettings
+  /** Longest unbroken stretch of work through this day, in hours */
+  stretch: number
+  caseOptions: CaseOption[]
+  onOpenCase: (id: string) => void
+  planned: boolean
   onToggle: (code: ShiftCode) => void
   onSetExtras: (patch: Partial<DayExtras>) => void
   onClear: () => void
@@ -305,7 +345,7 @@ interface DaySheetProps {
 }
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCase, planned, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
@@ -326,7 +366,7 @@ function DaySheet({ dateKey, codes, extras, pay, onToggle, onSetExtras, onClear,
     // Capture phase so the app's own Escape (go back a screen) doesn't also fire
     const onKey = (e: KeyboardEvent) => {
       // Arrow keys move the caret while typing names, not the day
-      const typing = e.target instanceof HTMLInputElement && e.target.type === 'text'
+      const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox'
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose()
@@ -357,6 +397,9 @@ function DaySheet({ dateKey, codes, extras, pay, onToggle, onSetExtras, onClear,
               {isOff ? 'OFF · วันหยุด 🌿' : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}
               {dayExtraPay > 0 && ` · +${baht(dayExtraPay)}`}
             </p>
+            {stretch >= LONG_STRETCH_HOURS && (
+              <p className="day-sheet__warn">⚠️ ต่อเวรติดกันยาว {stretch} ชม. รวมเวรวันข้าง ๆ</p>
+            )}
           </div>
           <button type="button" className="shifts__nav" onClick={() => onMove(1)} aria-label="วันถัดไป">
             <Icon name="arrowRight" size={20} />
@@ -439,6 +482,60 @@ function DaySheet({ dateKey, codes, extras, pay, onToggle, onSetExtras, onClear,
               </label>
             )}
           </div>
+
+          <div className={`day-extra${extras?.swap ? ' is-on' : ''}`}>
+            <label className="day-extra__check">
+              <input
+                type="checkbox"
+                checked={Boolean(extras?.swap)}
+                onChange={(e) => onSetExtras({ swap: e.target.checked ? { with: '', dir: 'took' } : undefined })}
+              />
+              <span>
+                <strong>แลกเวร</strong>
+                <small>จดไว้ว่าใครติดเวรใคร</small>
+              </span>
+            </label>
+            {extras?.swap && (
+              <>
+                <div className="team-picker" role="radiogroup" aria-label="แลกแบบไหน">
+                  {(['took', 'gave'] as const).map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      role="radio"
+                      aria-checked={extras.swap?.dir === dir}
+                      className={extras.swap?.dir === dir ? 'is-active' : ''}
+                      onClick={() => onSetExtras({ swap: { with: extras.swap?.with ?? '', dir } })}
+                    >
+                      {dir === 'took' ? 'เราทำแทนเขา' : 'เขาทำแทนเรา'}
+                    </button>
+                  ))}
+                </div>
+                <label className="day-extra__mates">
+                  <span>แลกกับ</span>
+                  <input
+                    type="text"
+                    value={extras.swap.with}
+                    placeholder="ชื่อเพื่อน"
+                    maxLength={80}
+                    enterKeyHint="done"
+                    onChange={(e) => onSetExtras({ swap: { with: e.target.value, dir: extras.swap?.dir ?? 'took' } })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+
+          <DayCasesPicker
+            cases={caseOptions}
+            selected={extras?.cases ?? []}
+            planned={planned}
+            onChange={(ids) => onSetExtras({ cases: ids })}
+            onOpenCase={onOpenCase}
+          />
         </div>
 
         <div className="day-sheet__actions">

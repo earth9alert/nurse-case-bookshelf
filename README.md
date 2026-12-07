@@ -31,7 +31,7 @@ npm run dev
 2. กำหนด `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY` จาก Supabase project
 3. สร้างตาราง `cases` ให้มีคอลัมน์ `id` (UUID, primary key), `user_id` (UUID), `data` (JSONB) และ `updated_at` (timestamp) พร้อมกำหนดสิทธิ์/RLS ให้แอปอ่านและเขียนข้อมูลได้
 4. หากใช้อัปโหลดรูป ให้สร้าง Storage bucket ชื่อ `case-images` และกำหนดสิทธิ์ตามการใช้งาน
-   - ตารางเวรซิงก์ผ่านตาราง `shifts` — รัน [`supabase/shifts-table.sql`](supabase/shifts-table.sql) ใน Supabase SQL Editor ครั้งเดียว (ถ้ายังไม่สร้าง ตารางเวรจะเก็บในเครื่องก่อน แล้วอัปโหลดให้เองเมื่อสร้างตารางแล้ว)
+   - ตารางเวรซิงก์ผ่านตาราง `shifts` และโน้ตหมอผ่านตาราง `user_docs` — รัน [`supabase/shifts-table.sql`](supabase/shifts-table.sql) ใน Supabase SQL Editor ครั้งเดียว (ถ้ายังไม่สร้าง ตารางเวรจะเก็บในเครื่องก่อน แล้วอัปโหลดให้เองเมื่อสร้างตารางแล้ว)
 5. เริ่มหรือ build แอปใหม่หลังเปลี่ยน environment variables
 
 ปัจจุบันแอปใช้ user ID แบบคงที่เพื่อให้ข้อมูล Supabase ชุดเดียวกันมองเห็นได้จากทุกอุปกรณ์ จึงไม่มีการแยกข้อมูลตามผู้ใช้ **อย่าใส่ข้อมูลผู้ป่วยหรือข้อมูลส่วนบุคคล/ข้อมูลสุขภาพที่ระบุตัวบุคคลได้** และควรตั้งค่า RLS/Storage policy ให้เหมาะกับการใช้งานก่อนเผยแพร่

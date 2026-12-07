@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
+import type { CaseOption } from './DayCasesPicker'
+import { careNotes } from '../utils/wellbeing'
 import {
-  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, teamLabel, teamMembers,
+  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -10,6 +12,10 @@ interface ShiftTodayCardProps {
   extras: ExtrasMap
   settings: ShiftSettings
   onOpenSchedule: () => void
+  caseOptions: CaseOption[]
+  onOpenCase: (id: string) => void
+  /** Flashcards over these cases */
+  onStudyCases: (ids: string[], title: string) => void
 }
 
 interface TodayShift {
@@ -95,7 +101,7 @@ function useNow(intervalMs: number) {
 }
 
 /** Home-screen card: today's shifts, how long until / how much is left, and a word of encouragement */
-export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: ShiftTodayCardProps) {
+export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases }: ShiftTodayCardProps) {
   const now = useNow(30_000)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const todayKey = dayKey(today)
@@ -168,6 +174,22 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: Shi
     return `${when} · ${next.codes.map(shiftName).join(' · ')}`
   })()
 
+  const caseById = new Map(caseOptions.map((c) => [c.id, c]))
+  const todayCases = (todayExtras?.cases ?? []).filter((id) => caseById.has(id))
+  // The nearest day ahead (within 3 days) with cases noted, to read up on beforehand
+  let ahead: { date: Date; ids: string[] } | null = null
+  for (let i = 1; i <= 3 && !ahead; i++) {
+    const d = addDays(today, i)
+    const ids = (extras[dayKey(d)]?.cases ?? []).filter((id) => caseById.has(id))
+    if (ids.length) ahead = { date: d, ids }
+  }
+  const aheadWhen = ahead
+    ? ahead.date.getTime() - today.getTime() <= 86_400_000
+      ? 'พรุ่งนี้'
+      : ahead.date.toLocaleDateString('th-TH', { weekday: 'long' })
+    : ''
+  const care = careNotes(shifts, now)
+
   // Week strip: today and the next 6 days
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(today, i)
@@ -238,8 +260,52 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule }: Shi
             </span>
           )}
           {todayExtras?.ot ? <span className="extra-chip extra-chip--ot">OT case {todayExtras.ot}</span> : null}
+          {todayExtras?.swap ? <span className="extra-chip extra-chip--swap">⇄ {swapLabel(todayExtras.swap)}</span> : null}
           {todayExtraPay > 0 && <span className="extra-chip extra-chip--money">+{baht(todayExtraPay)} วันนี้</span>}
         </div>
+      )}
+
+      {todayCases.length > 0 && (
+        <div className="shift-today__cases">
+          <small>เคสวันนี้</small>
+          <div>
+            {todayCases.map((id) => (
+              <button key={id} type="button" onClick={() => onOpenCase(id)} style={{ '--case-color': caseById.get(id)!.color } as React.CSSProperties}>
+                {caseById.get(id)!.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {ahead && (
+        <div className="shift-today__ahead">
+          <span>
+            <strong>{aheadWhen}มีเคส {ahead.ids.map((id) => caseById.get(id)!.title).join(', ')}</strong>
+            <small>ทบทวนไว้ก่อน จะได้เข้าเคสอย่างมั่นใจ</small>
+          </span>
+          <span className="shift-today__ahead-actions">
+            {ahead.ids.length === 1 && (
+              <button type="button" onClick={() => onOpenCase(ahead.ids[0])}>
+                <Icon name="bookOpen" size={16} /> อ่าน
+              </button>
+            )}
+            <button type="button" onClick={() => onStudyCases(ahead.ids, `เคส${aheadWhen}`)}>
+              <Icon name="cards" size={16} /> แฟลชการ์ด
+            </button>
+          </span>
+        </div>
+      )}
+
+      {care.length > 0 && (
+        <ul className="shift-today__care" aria-label="ดูแลตัวเอง">
+          {care.map((n) => (
+            <li key={n.text}>
+              <Icon name={n.icon} size={16} />
+              <span>{n.text}</span>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className="shift-today__week" aria-label="7 วันข้างหน้า">

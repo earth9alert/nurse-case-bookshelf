@@ -56,3 +56,25 @@ drop policy if exists "anon update shift_settings" on public.shift_settings;
 create policy "anon update shift_settings" on public.shift_settings for update to anon using (true) with check (true);
 
 grant select, insert, update on public.shift_settings to anon;
+
+-- ── Small per-user documents: surgeon preference notes (key 'surgeons') ──────
+create table if not exists public.user_docs (
+  user_id uuid not null,
+  key text not null,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+
+alter table public.user_docs enable row level security;
+
+drop policy if exists "anon read user_docs" on public.user_docs;
+create policy "anon read user_docs" on public.user_docs for select to anon using (true);
+
+drop policy if exists "anon insert user_docs" on public.user_docs;
+create policy "anon insert user_docs" on public.user_docs for insert to anon with check (true);
+
+drop policy if exists "anon update user_docs" on public.user_docs;
+create policy "anon update user_docs" on public.user_docs for update to anon using (true) with check (true);
+
+grant select, insert, update on public.user_docs to anon;

@@ -31,18 +31,29 @@ import { Flashcards } from './components/Flashcards'
 import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
 import { useShifts } from './hooks/useShifts'
+import { useCloudDoc } from './hooks/useCloudDoc'
+import { parseSurgeons, SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY } from './utils/surgeons'
+import { dayKey } from './utils/shifts'
+import type { CaseOption } from './components/DayCasesPicker'
 import './styles/refresh.css'
 import './styles/refresh-v2.css'
 import './styles/refresh-v3.css'
 import './styles/features.css'
 import './styles/shifts.css'
+import './styles/tools.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
 const CategoryEditor = lazy(() => import('./components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
+const YearSummary = lazy(() => import('./components/YearSummary').then((m) => ({ default: m.YearSummary })))
+const SurgeonNotes = lazy(() => import('./components/SurgeonNotes').then((m) => ({ default: m.SurgeonNotes })))
+const CountSheet = lazy(() => import('./components/CountSheet').then((m) => ({ default: m.CountSheet })))
 const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
 
-type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts'
+type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count'
+
+/** Screens that just go back on Escape */
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count']
 type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
@@ -103,10 +114,28 @@ function App() {
     shifts, extras: shiftExtras, settings: shiftSettings, setDay: setShiftDay, toggleShift,
     setExtras: setShiftExtras, setSettings: setShiftSettings, importShifts, syncStatus: shiftSyncStatus,
   } = useShifts()
+  const { value: surgeons, update: updateSurgeons, status: surgeonsStatus } =
+    useCloudDoc(SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY, parseSurgeons)
   const scheduleBackup = useMemo(
-    () => ({ shifts, extras: shiftExtras, settings: shiftSettings }),
-    [shifts, shiftExtras, shiftSettings],
+    () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons }),
+    [shifts, shiftExtras, shiftSettings, surgeons],
   )
+  const caseOptions = useMemo<CaseOption[]>(
+    () => cases.map((c) => ({ id: c.id, title: c.title || 'ไม่มีชื่อ', subtitle: c.subtitle, color: c.color })),
+    [cases],
+  )
+  /** Past days each case was noted on the schedule, newest first */
+  const scrubDaysByCase = useMemo(() => {
+    const today = dayKey(new Date())
+    const map = new Map<string, string[]>()
+    for (const [k, ex] of Object.entries(shiftExtras)) {
+      if (k > today) continue
+      for (const id of ex.cases ?? []) map.set(id, [...(map.get(id) ?? []), k])
+    }
+    for (const days of map.values()) days.sort().reverse()
+    return map
+  }, [shiftExtras])
+  const [countCaseTitle, setCountCaseTitle] = useState<string | undefined>(undefined)
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -225,7 +254,7 @@ function App() {
       }
       // Escape → go back. The reader handles its own Escape; editors keep their form
       // open so unsaved work isn't lost; open dialogs/menus close themselves.
-      if (e.key === 'Escape' && !confirmDialog.isOpen && !menuOpen && (current === 'room' || current === 'print' || current === 'shifts')) {
+      if (e.key === 'Escape' && !confirmDialog.isOpen && !menuOpen && ESCAPE_BACK.includes(current)) {
         goBack()
       }
     }
@@ -304,6 +333,16 @@ function App() {
     setActiveCategoryId(roomOf(surgicalCase))
     addRecent(surgicalCase)
     navigate('read')
+  }
+
+  const openCaseById = (id: string) => {
+    const found = cases.find((c) => c.id === id)
+    if (found) openCase(found)
+  }
+
+  const openCount = (caseTitle?: string) => {
+    setCountCaseTitle(caseTitle)
+    navigate('count')
   }
 
   const openEditor = (surgicalCase?: SurgicalCase) => {
@@ -385,6 +424,9 @@ function App() {
       case 'editCategory': return editingCategory ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่'
       case 'print': return 'บันทึก PDF / พิมพ์'
       case 'shifts': return 'แตะวันที่เพื่อใส่เวร'
+      case 'year': return 'ชั่วโมง เงิน และเคส ทั้งปี'
+      case 'surgeons': return `${surgeons.length} คน · ถุงมือ ไหม สิ่งที่ชอบ`
+      case 'count': return 'นับเครื่องมือ ผ้าซับ เข็ม'
     }
   })()
 
@@ -408,7 +450,13 @@ function App() {
                 ? `${activeCategory.icon} ${activeCategory.name}`
                 : view === 'shifts'
                   ? 'ตารางเวร'
-                  : 'ห้องสมุดของน้องสมาย'}
+                  : view === 'year'
+                    ? 'สรุปรายปี'
+                    : view === 'surgeons'
+                      ? 'โน้ตหมอ'
+                      : view === 'count'
+                        ? 'นับของ'
+                        : 'ห้องสมุดของน้องสมาย'}
             </h1>
             <p>{headerSubtitle}</p>
           </div>
@@ -461,6 +509,12 @@ function App() {
         onImportSchedule={(s, merge) => {
           importShifts(s.shifts, s.extras, merge)
           if (s.settings) setShiftSettings(s.settings)
+          const fromFile = s.surgeons
+          if (fromFile?.length) {
+            updateSurgeons((prev) => (merge
+              ? [...prev.filter((x) => !fromFile.some((f) => f.id === x.id)), ...fromFile]
+              : fromFile))
+          }
         }}
         onNavigate={(v) => { if (v === 'lobby') goHome() }}
         open={menuOpen}
@@ -496,7 +550,27 @@ function App() {
                     onOpenCase={openCase}
                   />
 
-                  <ShiftTodayCard shifts={shifts} extras={shiftExtras} settings={shiftSettings} onOpenSchedule={() => navigate('shifts')} />
+                  <ShiftTodayCard
+                    shifts={shifts}
+                    extras={shiftExtras}
+                    settings={shiftSettings}
+                    onOpenSchedule={() => navigate('shifts')}
+                    caseOptions={caseOptions}
+                    onOpenCase={openCaseById}
+                    onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
+                  />
+
+                  <nav className="tool-row" aria-label="เครื่องมือ">
+                    <button type="button" onClick={() => openCount()}>
+                      <Icon name="clipboard" size={20} /><span>นับของ</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('surgeons')}>
+                      <Icon name="user" size={20} /><span>โน้ตหมอ</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('year')}>
+                      <Icon name="chart" size={20} /><span>สรุปรายปี</span>
+                    </button>
+                  </nav>
 
                   <FavoriteCasesPanel cases={favoriteCases} categories={categories} readCounts={readCounts} onSelectCase={openCase} />
 
@@ -646,6 +720,9 @@ function App() {
           onSetExtras={setShiftExtras}
           onSetSettings={setShiftSettings}
           syncStatus={shiftSyncStatus}
+          caseOptions={caseOptions}
+          onOpenCase={openCaseById}
+          onOpenYear={() => navigate('year')}
         />
       )}
 
@@ -659,6 +736,8 @@ function App() {
           onEdit={() => openEditor(selectedCase)}
           onPrint={() => openPrint(selectedCase)}
           onStudy={() => openStudy([selectedCase], selectedCase.title)}
+          onCount={() => openCount(selectedCase.title)}
+          scrubDays={scrubDaysByCase.get(selectedCase.id)}
           onClose={goBack}
         />
       )}
@@ -690,6 +769,14 @@ function App() {
             }}
           />
         )}
+
+        {view === 'year' && (
+          <YearSummary shifts={shifts} extras={shiftExtras} pay={shiftSettings.pay} caseOptions={caseOptions} onOpenCase={openCaseById} />
+        )}
+        {view === 'surgeons' && (
+          <SurgeonNotes surgeons={surgeons} status={surgeonsStatus} onChange={updateSurgeons} />
+        )}
+        {view === 'count' && <CountSheet initialCaseTitle={countCaseTitle} />}
 
         {/* ── Print / PDF View ── */}
         {view === 'print' && printCase && (
