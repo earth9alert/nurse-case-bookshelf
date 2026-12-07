@@ -432,6 +432,39 @@
   background: linear-gradient(135deg, #f5a9bc, #cf5f7b);
 }
 
+/* A plain tool that also shows its name (icon + word on one line) */
+.reader-tool--labeled {
+  display: inline-flex;
+  gap: 0.4rem;
+  width: auto;
+  padding: 0 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.reader-tool__label {
+  white-space: nowrap;
+}
+
+/* Keep the case title readable: when the tools don't fit beside it, they move to the next row */
+@media (min-width: 601px) {
+  .case-reader__title-block {
+    min-width: 320px;
+  }
+}
+
+/* Phones: six tool buttons fill the row, so the reading progress gets a full row of its own */
+@media (max-width: 600px) {
+  .case-reader__header-end {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .case-reader__header-end .read-progress {
+    flex: 1 1 100%;
+  }
+}
+
 .reader-tool.is-on {
   border-color: rgba(255, 211, 92, 0.55);
   background: rgba(255, 211, 92, 0.18);
@@ -564,7 +597,8 @@
     display: none;
   }
 
-  .reader-tool--study {
+  .reader-tool--study,
+  .reader-tool--labeled {
     width: var(--tap);
     padding: 0;
   }

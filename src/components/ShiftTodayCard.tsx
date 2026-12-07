@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import type { CaseOption } from './DayCasesPicker'
 import { careNotes } from '../utils/wellbeing'
 import {
-  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers,
+  addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -150,7 +150,9 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
 
   const message =
     list.length === 0
-      ? pick(MESSAGES.off, todayKey)
+      ? isOffToday && todayExtras?.leave === 'sick'
+        ? 'พักผ่อนให้เต็มที่ ดื่มน้ำอุ่น ๆ หายไว ๆ นะครับ 🍵'
+        : pick(MESSAGES.off, todayKey)
       : allDone
         ? pick(MESSAGES.done, todayKey)
         : totalHours >= 14
@@ -159,7 +161,9 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
 
   const headline =
     list.length === 0
-      ? isOffToday ? 'วันนี้ OFF' : 'วันนี้ไม่มีเวร'
+      ? isOffToday
+        ? todayExtras?.leave ? `วันนี้${LEAVE_BY_ID[todayExtras.leave].label}` : 'วันนี้ OFF'
+        : 'วันนี้ไม่มีเวร'
       : `วันนี้ เวร${list.map((s) => s.info.label).join(' · ')}`
 
   const emoji = theme === 'off' ? '🌿' : theme === 'done' ? '💖' : SHIFT_BY_CODE[theme].emoji

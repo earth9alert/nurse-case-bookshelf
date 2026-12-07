@@ -897,3 +897,379 @@
 .count__add input {
   flex: 1;
 }
+
+/* ── OT case log (day sheet) ── */
+.day-extra .ot-log {
+  display: grid;
+  flex-basis: 100%;
+  gap: 0.5rem;
+}
+
+.ot-log__case {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.55rem 0.65rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.ot-log__case legend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.ot-log__dur {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #c4536f 14%, var(--surface));
+  color: #b1405c;
+  font-size: 0.78rem;
+}
+
+.ot-log__times {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr;
+  gap: 0.4rem;
+}
+
+/* Phones: time pickers need the room (AM/PM + clock icon), so the room field drops to its own row */
+@media (max-width: 440px) {
+  .ot-log__times {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ot-log__room {
+    grid-column: 1 / -1;
+  }
+}
+
+.ot-log label {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.ot-log input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.ot-log input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+/* ── Leave ── */
+.extra-tag--leave {
+  --leave-color: #2b8fb3;
+  border-color: var(--leave-color);
+  background: var(--leave-color);
+  color: #fff;
+}
+
+.leave-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.leave-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.leave-list__head span {
+  color: var(--text-muted);
+}
+
+.leave-list__head .is-over {
+  color: #b1405c;
+  font-weight: 700;
+}
+
+.leave-list__bar {
+  display: block;
+  height: 8px;
+  margin-top: 0.3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.leave-list__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--leave-color);
+}
+
+.leave-list__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.leave-list__days button {
+  min-height: 30px;
+  padding: 0 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--leave-color) 40%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--leave-color) 10%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.pay-form select {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+/* ── Monthly report ── */
+.shifts__action--ghost {
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.report__profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0.9rem 0 0.75rem;
+}
+
+.report__profile label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.report__profile input {
+  min-height: 42px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.report__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.report__scroll {
+  margin-bottom: var(--space-2);
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+}
+
+/* Paper: always black on white, whatever the theme */
+.report-doc {
+  min-width: 640px;
+  padding: 22px 24px;
+  background: #fff;
+  color: #111;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.report-doc__head {
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.report-doc__head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.report-doc__head p {
+  margin: 2px 0 8px;
+  font-size: 14px;
+}
+
+.report-doc__head dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.report-doc__head dl div {
+  display: flex;
+  gap: 6px;
+}
+
+.report-doc__head dt {
+  font-weight: 700;
+}
+
+.report-doc__head dd {
+  margin: 0;
+}
+
+.report-doc table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.report-doc__table th,
+.report-doc__table td {
+  padding: 3px 6px;
+  border: 1px solid #999;
+  vertical-align: top;
+  text-align: left;
+}
+
+.report-doc__table th {
+  background: #eee;
+  font-weight: 700;
+}
+
+.report-doc__table tr.is-weekend td {
+  background: #f6f6f6;
+}
+
+.report-doc__date {
+  white-space: nowrap;
+}
+
+.report-doc__num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.report-doc__ot {
+  color: #333;
+  font-size: 11.5px;
+}
+
+.report-doc__block {
+  margin-top: 14px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.report-doc__block h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.report-doc__totals ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.report-doc__pay td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #ddd;
+}
+
+.report-doc__sum td {
+  border-top: 2px solid #333;
+  border-bottom: 0;
+  font-weight: 800;
+}
+
+.report-doc__note {
+  margin: 4px 0 0;
+  color: #555;
+  font-size: 11px;
+}
+
+.report-doc__sign {
+  display: flex;
+  justify-content: space-around;
+  gap: 24px;
+  margin-top: 36px;
+  text-align: center;
+}
+
+.report-doc__sign div {
+  display: grid;
+  gap: 4px;
+}
+
+@media print {
+  /* Only the report on paper */
+  body:has(#report-view) .app > *:not(#report-view),
+  #report-view .no-print {
+    display: none !important;
+  }
+
+  body:has(#report-view),
+  body:has(#report-view) .app {
+    background: #fff !important;
+  }
+
+  #report-view .app-main {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  #report-view .report__scroll {
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  /* The on-screen fit-to-phone scaling must not shrink the printed page */
+  #report-view .report__fit {
+    zoom: 1 !important;
+  }
+
+  #report-view .report-doc {
+    min-width: 0;
+    padding: 0;
+  }
+
+  #report-view .report-doc__table tr {
+    break-inside: avoid;
+  }
+
+  #report-view * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

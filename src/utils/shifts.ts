@@ -109,7 +109,57 @@ export interface DayExtras {
   cases?: string[]
   /** A shift swapped with someone that day */
   swap?: ShiftSwap
+  /** Details of each OT case (index = case number); at most `ot` entries */
+  otLog?: OtEntry[]
+  /** Kind of leave, for a day marked OFF */
+  leave?: LeaveType
 }
+
+/** One OT case: times as "HH:MM" (end before start = past midnight), free-text room, surgeon, procedure */
+export interface OtEntry {
+  start?: string
+  end?: string
+  room?: string
+  surgeon?: string
+  proc?: string
+}
+
+export type LeaveType = 'vacation' | 'sick' | 'personal'
+export const LEAVE_TYPES: { id: LeaveType; label: string; short: string; color: string }[] = [
+  { id: 'vacation', label: 'ลาพักร้อน', short: 'พร', color: '#2b8fb3' },
+  { id: 'sick', label: 'ลาป่วย', short: 'ป่วย', color: '#c4536f' },
+  { id: 'personal', label: 'ลากิจ', short: 'กิจ', color: '#8a5cc4' },
+]
+export const LEAVE_BY_ID = Object.fromEntries(LEAVE_TYPES.map((l) => [l.id, l])) as Record<LeaveType, (typeof LEAVE_TYPES)[number]>
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const OT_TEXT_MAX = { room: 40, surgeon: 80, proc: 120 } as const
+
+function cleanOtEntry(raw: unknown): OtEntry {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const e: OtEntry = {}
+  if (typeof r.start === 'string' && TIME_RE.test(r.start)) e.start = r.start
+  if (typeof r.end === 'string' && TIME_RE.test(r.end)) e.end = r.end
+  for (const k of ['room', 'surgeon', 'proc'] as const) {
+    const v = r[k]
+    // Kept as typed, like the names fields
+    if (typeof v === 'string' && v.trim()) e[k] = v.slice(0, OT_TEXT_MAX[k])
+  }
+  return e
+}
+
+const isEmptyEntry = (e: OtEntry) => Object.keys(e).length === 0
+
+/** Minutes of an OT case, or null without both times; an end before the start runs past midnight */
+export function otMinutes(e: OtEntry): number | null {
+  if (!e.start || !e.end) return null
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+  const d = toMin(e.end) - toMin(e.start)
+  return d < 0 ? d + 1440 : d
+}
+
+export const formatMinutes = (m: number) =>
+  m >= 60 ? `${Math.floor(m / 60)} ชม.${m % 60 ? ` ${m % 60} นาที` : ''}` : `${m} นาที`
 
 /** took: we work their shift (they owe us one) · gave: they work ours (we owe them) */
 export type SwapDirection = 'took' | 'gave'
@@ -151,6 +201,13 @@ export function cleanExtras(raw: unknown): DayExtras | null {
     // The name stays as typed; a swap with no name yet still records the direction
     out.swap = { with: sw.with.slice(0, MAX_NAME), dir: sw.dir }
   }
+  if (out.ot && Array.isArray(r.otLog)) {
+    const log = r.otLog.slice(0, out.ot).map(cleanOtEntry)
+    // Empty rows in the middle keep the case numbers; empty rows at the end are dropped
+    while (log.length && isEmptyEntry(log[log.length - 1])) log.pop()
+    if (log.length) out.otLog = log
+  }
+  if (LEAVE_TYPES.some((l) => l.id === r.leave)) out.leave = r.leave as LeaveType
   return Object.keys(out).length ? out : null
 }
 
@@ -179,10 +236,9 @@ export function saveExtras(map: ExtrasMap): void {
   } catch { /* ignore */ }
 }
 
-export const sameExtras = (a?: DayExtras, b?: DayExtras) =>
-  (a?.ot ?? 0) === (b?.ot ?? 0) && (a?.team ?? 0) === (b?.team ?? 0) && (a?.mates ?? '') === (b?.mates ?? '') &&
-  (a?.cases ?? []).join() === (b?.cases ?? []).join() &&
-  (a?.swap?.with ?? '') === (b?.swap?.with ?? '') && (a?.swap?.dir ?? '') === (b?.swap?.dir ?? '')
+/** Same content, whatever the key order (cleanExtras always builds keys in one order) */
+const canonExtras = (e?: DayExtras) => JSON.stringify(e ? cleanExtras(e) ?? {} : {})
+export const sameExtras = (a?: DayExtras, b?: DayExtras) => a === b || canonExtras(a) === canonExtras(b)
 
 export const swapLabel = (s: ShiftSwap) =>
   s.dir === 'took' ? `ทำแทน${s.with.trim() || 'เพื่อน'}` : `${s.with.trim() || 'เพื่อน'}ทำแทนเรา`
@@ -215,19 +271,44 @@ export const DEFAULT_PAY: PaySettings = {
   prRate: 0,
 }
 
+/** Days of leave allowed per leave year, and the month (1–12) a leave year starts */
+export interface LeaveSettings {
+  vacation: number
+  sick: number
+  personal: number
+  yearStart: number
+}
+
+export const DEFAULT_LEAVE: LeaveSettings = { vacation: 10, sick: 30, personal: 3, yearStart: 1 }
+
+/** Name and unit printed on the monthly report */
+export interface Profile {
+  name: string
+  unit: string
+}
+
 export interface ShiftSettings {
   pay: PaySettings
-  /** Teammate names per team, free text */
+  /** Teammate names per team, free text (older data; teams are now noted per day) */
   teams: Record<TeamId, string>
+  leave: LeaveSettings
+  profile: Profile
 }
 
 export const DEFAULT_SETTINGS: ShiftSettings = {
   pay: DEFAULT_PAY,
   teams: { 1: '', 2: '', 3: '', pr: '' },
+  leave: DEFAULT_LEAVE,
+  profile: { name: '', unit: '' },
 }
 
 export function parseSettings(raw: unknown): ShiftSettings {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { pay?: Record<string, unknown>; teams?: Record<string, unknown> }
+  const r = (raw && typeof raw === 'object' ? raw : {}) as {
+    pay?: Record<string, unknown>
+    teams?: Record<string, unknown>
+    leave?: Record<string, unknown>
+    profile?: Record<string, unknown>
+  }
   const pay = { ...DEFAULT_PAY }
   for (const k of Object.keys(DEFAULT_PAY) as (keyof PaySettings)[]) {
     const v = r.pay?.[k]
@@ -238,7 +319,19 @@ export function parseSettings(raw: unknown): ShiftSettings {
     const v = r.teams?.[id]
     if (typeof v === 'string') teams[id] = v.slice(0, 500)
   }
-  return { pay, teams }
+  const leave = { ...DEFAULT_LEAVE }
+  for (const k of ['vacation', 'sick', 'personal'] as const) {
+    const v = r.leave?.[k]
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) leave[k] = Math.min(366, v)
+  }
+  const ys = r.leave?.yearStart
+  if (typeof ys === 'number' && Number.isInteger(ys) && ys >= 1 && ys <= 12) leave.yearStart = ys
+  const profile = { name: '', unit: '' }
+  for (const k of ['name', 'unit'] as const) {
+    const v = r.profile?.[k]
+    if (typeof v === 'string') profile[k] = v.slice(0, 120)
+  }
+  return { pay, teams, leave, profile }
 }
 
 export function loadSettings(): ShiftSettings {
@@ -339,3 +432,31 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
 }
 
 export const baht = (n: number) => `${n.toLocaleString('th-TH', { maximumFractionDigits: 2 })} บาท`
+
+// ── Leave ─────────────────────────────────────────────────────────────────
+
+/** The leave year that `date` falls in: [from, to) */
+export function leaveYear(date: Date, yearStart: number): { from: Date; to: Date; label: string } {
+  const startMonth = yearStart - 1
+  const y = date.getMonth() >= startMonth ? date.getFullYear() : date.getFullYear() - 1
+  const from = new Date(y, startMonth, 1)
+  const to = new Date(y + 1, startMonth, 1)
+  const last = addDays(to, -1)
+  const label = startMonth === 0
+    ? `ปี ${y + 543}`
+    : `${from.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })} – ${last.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })}`
+  return { from, to, label }
+}
+
+/** Leave days taken between two dates, per type: days marked OFF with that kind of leave */
+export function leaveDays(shifts: ShiftMap, extras: ExtrasMap, from: Date, to: Date): Record<LeaveType, string[]> {
+  const out: Record<LeaveType, string[]> = { vacation: [], sick: [], personal: [] }
+  const fromKey = dayKey(from)
+  const toKey = dayKey(to)
+  for (const [k, ex] of Object.entries(extras)) {
+    if (!ex.leave || k < fromKey || k >= toKey || !(shifts[k] ?? []).includes('off')) continue
+    out[ex.leave].push(k)
+  }
+  for (const list of Object.values(out)) list.sort()
+  return out
+}

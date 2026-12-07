@@ -2589,8 +2589,9 @@
 
 /* ── Actual @media print overrides for CasePrintView ── */
 @media print {
-  /* Hide everything except the print-doc */
-  body > * { display: none !important; }
+  /* Hide everything except the print-doc. Not `body > *`: that also hides #root, the
+     print view's own ancestor, so the page came out blank (and it hit every other print too) */
+  body:has(#print-view) .app > *:not(#print-view) { display: none !important; }
   #print-view { display: block !important; position: static !important; }
   .no-print { display: none !important; }
 

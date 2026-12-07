@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icon'
 import { buildIcs, saveIcs } from '../utils/ics'
-import { addDays, dayKey, swapLabel, type ExtrasMap, type ShiftMap } from '../utils/shifts'
+import { NumberInput } from './NumberInput'
+import {
+  addDays, dayKey, LEAVE_TYPES, leaveDays, leaveYear, swapLabel,
+  type ExtrasMap, type LeaveSettings, type ShiftMap,
+} from '../utils/shifts'
 
 const shortDate = (key: string) => {
   const [y, m, d] = key.split('-').map(Number)
@@ -130,6 +134,85 @@ export function CalendarExport({ shifts, extras, month, caseTitle }: {
       <p className="shifts__section-hint">
         Google Calendar ใช้การเตือนตามที่ตั้งไว้ในปฏิทินเอง · ถ้าแก้เวรทีหลัง ให้ส่งออกใหม่แล้วลบรายการเก่าในปฏิทิน
       </p>
+    </section>
+  )
+}
+
+// ── Leave balance ────────────────────────────────────────────────────────────
+
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleDateString('th-TH', { month: 'long' }))
+
+/** Leave used and left in the leave year of the month on display; allowances are editable */
+export function LeaveSection({ shifts, extras, leave, month, onChange, onOpenDay }: {
+  shifts: ShiftMap
+  extras: ExtrasMap
+  leave: LeaveSettings
+  month: Date
+  onChange: (leave: LeaveSettings) => void
+  onOpenDay: (key: string) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const year = leaveYear(month, leave.yearStart)
+  const taken = leaveDays(shifts, extras, year.from, year.to)
+
+  return (
+    <section className="shifts__panel" aria-label="วันลา">
+      <div className="shifts__pay-head">
+        <h2>วันลา · {year.label}</h2>
+        <button type="button" className="shifts__pay-edit" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+          <Icon name={editing ? 'check' : 'pencil'} size={15} /> {editing ? 'เสร็จ' : 'แก้ไขสิทธิ์'}
+        </button>
+      </div>
+      <ul className="leave-list">
+        {LEAVE_TYPES.map((l) => {
+          const used = taken[l.id].length
+          const quota = leave[l.id]
+          const left = quota - used
+          return (
+            <li key={l.id} style={{ '--leave-color': l.color } as React.CSSProperties}>
+              <div className="leave-list__head">
+                <strong>{l.label}</strong>
+                <span className={left < 0 ? 'is-over' : ''}>
+                  ใช้ {used} / {quota} วัน · {left >= 0 ? `เหลือ ${left}` : `เกิน ${-left}`}
+                </span>
+              </div>
+              <span className="leave-list__bar" aria-hidden="true">
+                <span style={{ width: `${quota > 0 ? Math.min(100, (used / quota) * 100) : used ? 100 : 0}%` }} />
+              </span>
+              {used > 0 && (
+                <div className="leave-list__days">
+                  {taken[l.id].map((k) => (
+                    <button key={k} type="button" onClick={() => onOpenDay(k)}>{shortDate(k)}</button>
+                  ))}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {editing ? (
+        <div className="pay-form">
+          {LEAVE_TYPES.map((l) => (
+            <label key={l.id}>
+              <span>{l.label}</span>
+              <span className="pay-form__input">
+                <NumberInput value={leave[l.id]} max={366} step="0.5" onChange={(v) => onChange({ ...leave, [l.id]: v })} />
+                <small>วัน/ปี</small>
+              </span>
+            </label>
+          ))}
+          <label>
+            <span>ปีวันลาเริ่มเดือน</span>
+            <span className="pay-form__input">
+              <select value={leave.yearStart} onChange={(e) => onChange({ ...leave, yearStart: Number(e.target.value) })}>
+                {MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}{i === 9 ? ' (ปีงบประมาณ)' : ''}</option>)}
+              </select>
+            </span>
+          </label>
+        </div>
+      ) : (
+        <p className="shifts__section-hint">แตะวัน OFF ในตาราง แล้วเลือกว่าเป็นลาพักร้อน ลาป่วย หรือลากิจ</p>
+      )}
     </section>
   )
 }

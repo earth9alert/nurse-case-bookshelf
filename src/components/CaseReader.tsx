@@ -566,7 +566,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                 </button>
               )}
               {onCount && (
-                <button type="button" className="reader-tool" onClick={onCount} aria-label="นับเครื่องมือและผ้าซับของเคสนี้" title="นับของ">
+                <button type="button" className="reader-tool reader-tool--labeled" onClick={onCount} aria-label="นับเครื่องมือและผ้าซับของเคสนี้" title="นับของ">
                   <Icon name="clipboard" size={20} />
                   <span className="reader-tool__label">นับของ</span>
                 </button>

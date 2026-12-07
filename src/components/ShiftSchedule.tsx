@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
-import { CalendarExport, SwapsSection } from './ShiftMore'
+import { NumberInput } from './NumberInput'
+import { OtCaseLog } from './OtCaseLog'
+import { CalendarExport, LeaveSection, SwapsSection } from './ShiftMore'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
-  addDays, baht, computeMonthPay, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel,
+  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel,
   type DayExtras, type ExtrasMap, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
@@ -22,6 +24,10 @@ interface ShiftScheduleProps {
   caseOptions: CaseOption[]
   onOpenCase: (id: string) => void
   onOpenYear: () => void
+  /** Monthly report for HR / OT claims, for the month on display */
+  onOpenReport: (month: Date) => void
+  /** Names from the surgeon notes, suggested in the OT case log */
+  surgeonNames: string[]
 }
 
 const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
@@ -54,7 +60,7 @@ function fromKey(key: string): Date {
 
 export function ShiftSchedule({
   shifts, extras, settings, onSetDay, onToggleShift, onSetExtras, onSetSettings, syncStatus,
-  caseOptions, onOpenCase, onOpenYear,
+  caseOptions, onOpenCase, onOpenYear, onOpenReport, surgeonNames,
 }: ShiftScheduleProps) {
   const today = new Date()
   const todayKey = dayKey(today)
@@ -187,6 +193,7 @@ export function ShiftSchedule({
               ex?.ot ? `OT case ${ex.ot}` : '',
               ex?.team ? teamLabel(ex.team) : '',
               ex?.swap ? 'แลกเวร' : '',
+              ex?.leave && codes.includes('off') ? LEAVE_BY_ID[ex.leave].label : '',
               ex?.cases?.length ? `${ex.cases.length} เคส` : '',
             ].filter(Boolean).join(', ')
             return (
@@ -218,6 +225,11 @@ export function ShiftSchedule({
                     {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
                     {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
                     {ex.swap ? <span className="extra-tag extra-tag--swap">⇄</span> : null}
+                    {ex.leave && codes.includes('off') ? (
+                      <span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_BY_ID[ex.leave].color } as React.CSSProperties}>
+                        {LEAVE_BY_ID[ex.leave].short}
+                      </span>
+                    ) : null}
                     {ex.cases?.length ? <span className="extra-tag extra-tag--case">{ex.cases.length}</span> : null}
                   </span>
                 )}
@@ -250,6 +262,7 @@ export function ShiftSchedule({
           <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
           <span><span className="extra-tag extra-tag--swap">⇄</span> แลกเวร</span>
           <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
+          <span><span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_TYPES[0].color } as React.CSSProperties}>พร</span> วันลา</span>
         </div>
       </div>
 
@@ -287,6 +300,24 @@ export function ShiftSchedule({
 
       <PaySection monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
+      <button type="button" className="shifts__year-link" onClick={() => onOpenReport(month)}>
+        <Icon name="fileText" size={20} />
+        <span>
+          <strong>ใบสรุปเบิก OT / ส่ง HR</strong>
+          <small>ตารางเวร ชั่วโมง OT case และเงิน ของ{monthLabel(month)} · พิมพ์หรือบันทึก PDF</small>
+        </span>
+        <Icon name="chevronRight" size={18} />
+      </button>
+
+      <LeaveSection
+        shifts={shifts}
+        extras={extras}
+        leave={settings.leave}
+        month={month}
+        onChange={(leave) => onSetSettings({ ...settings, leave })}
+        onOpenDay={setOpenKey}
+      />
+
       <button type="button" className="shifts__year-link" onClick={onOpenYear}>
         <Icon name="chart" size={20} />
         <span>
@@ -308,6 +339,7 @@ export function ShiftSchedule({
           pay={settings.pay}
           stretch={longestStretch(shifts, fromKey(openKey))}
           caseOptions={caseOptions}
+          surgeonNames={surgeonNames}
           onOpenCase={onOpenCase}
           planned={openKey > todayKey}
           isToday={openKey === todayKey}
@@ -336,6 +368,7 @@ interface DaySheetProps {
   /** Longest unbroken stretch of work through this day, in hours */
   stretch: number
   caseOptions: CaseOption[]
+  surgeonNames: string[]
   onOpenCase: (id: string) => void
   planned: boolean
   isToday: boolean
@@ -347,7 +380,7 @@ interface DaySheetProps {
 }
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
@@ -396,7 +429,7 @@ function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCas
           <div className="day-sheet__title">
             <h3 id="day-sheet-title">{longDate(date)}</h3>
             <p>
-              {isOff ? 'OFF · วันหยุด 🌿' : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}
+              {isOff ? (extras?.leave ? `${LEAVE_BY_ID[extras.leave].label} 🌿` : 'OFF · วันหยุด 🌿') : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}
               {dayExtraPay > 0 && ` · +${baht(dayExtraPay)}`}
             </p>
             {stretch >= LONG_STRETCH_HOURS && (
@@ -435,6 +468,30 @@ function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCas
         </div>
 
         <div className="day-sheet__extras">
+          {isOff && (
+            <div className="day-extra">
+              <span className="day-extra__title"><strong>วันหยุดแบบไหน</strong><small>นับวันลาคงเหลือให้</small></span>
+              <div className="team-picker" role="radiogroup" aria-label="ประเภทวันหยุด">
+                <button type="button" role="radio" aria-checked={!extras?.leave} className={!extras?.leave ? 'is-active' : ''} onClick={() => onSetExtras({ leave: undefined })}>
+                  วันหยุดปกติ
+                </button>
+                {LEAVE_TYPES.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={extras?.leave === l.id}
+                    className={extras?.leave === l.id ? 'is-active' : ''}
+                    style={extras?.leave === l.id ? { background: l.color, borderColor: l.color } : undefined}
+                    onClick={() => onSetExtras({ leave: l.id })}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className={`day-extra${ot ? ' is-on' : ''}`}>
             <label className="day-extra__check">
               <input type="checkbox" checked={ot > 0} onChange={(e) => onSetExtras({ ot: e.target.checked ? 1 : 0 })} />
@@ -445,6 +502,15 @@ function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, onOpenCas
             </label>
             {ot > 0 && (
               <Stepper label="จำนวนเคส OT" value={ot} onChange={(v) => onSetExtras({ ot: v })} min={1} />
+            )}
+            {ot > 0 && (
+              <OtCaseLog
+                count={ot}
+                log={extras?.otLog ?? []}
+                surgeonNames={surgeonNames}
+                procNames={caseOptions.map((c) => c.title)}
+                onChange={(otLog) => onSetExtras({ otLog })}
+              />
             )}
           </div>
 
@@ -577,34 +643,6 @@ const PAY_FIELDS: { key: keyof PaySettings; label: string; unit: string }[] = [
   { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
 ]
 
-function PayInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  // Keep what's typed (even empty) while editing; only valid numbers are saved
-  const [text, setText] = useState(String(value))
-  const [last, setLast] = useState(value)
-  if (value !== last) {
-    setLast(value)
-    setText(String(value))
-  }
-  return (
-    <input
-      type="number"
-      inputMode="decimal"
-      min={0}
-      step="any"
-      value={text}
-      onChange={(e) => {
-        setText(e.target.value)
-        const n = Number(e.target.value)
-        if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= 0) {
-          setLast(n)
-          onChange(n)
-        }
-      }}
-      onBlur={() => setText(String(last))}
-    />
-  )
-}
-
 function PaySection({ monthName, summary, earned, pay, onChange }: {
   monthName: string
   summary: ReturnType<typeof computeMonthPay>
@@ -672,7 +710,7 @@ function PaySection({ monthName, summary, earned, pay, onChange }: {
             <label key={f.key}>
               <span>{f.label}</span>
               <span className="pay-form__input">
-                <PayInput value={pay[f.key]} onChange={(v) => onChange({ ...pay, [f.key]: v })} />
+                <NumberInput value={pay[f.key]} onChange={(v) => onChange({ ...pay, [f.key]: v })} />
                 <small>{f.unit}</small>
               </span>
             </label>

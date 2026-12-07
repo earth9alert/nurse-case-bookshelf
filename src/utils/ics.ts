@@ -1,4 +1,4 @@
-import { SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
+import { LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
 
 /** Calendar file (.ics) of the schedule, to add the shifts to the phone's calendar app */
 
@@ -83,7 +83,7 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
           `DTSTAMP:${stamp}`,
           `DTSTART;VALUE=DATE:${y}${m}${d}`,
           `DTEND;VALUE=DATE:${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`,
-          fold(`SUMMARY:${escapeText(`${info.emoji} OFF`)}`),
+          fold(`SUMMARY:${escapeText(`${info.emoji} ${ex?.leave ? LEAVE_BY_ID[ex.leave].label : 'OFF'}`)}`),
           'TRANSP:TRANSPARENT',
           'END:VEVENT',
         )

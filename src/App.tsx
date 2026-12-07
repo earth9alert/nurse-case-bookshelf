@@ -47,13 +47,14 @@ const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ d
 const CategoryEditor = lazy(() => import('./components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
 const YearSummary = lazy(() => import('./components/YearSummary').then((m) => ({ default: m.YearSummary })))
 const SurgeonNotes = lazy(() => import('./components/SurgeonNotes').then((m) => ({ default: m.SurgeonNotes })))
+const MonthReport = lazy(() => import('./components/MonthReport').then((m) => ({ default: m.MonthReport })))
 const CountSheet = lazy(() => import('./components/CountSheet').then((m) => ({ default: m.CountSheet })))
 const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
 
-type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count'
+type View = 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report']
 type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
@@ -136,6 +137,11 @@ function App() {
     return map
   }, [shiftExtras])
   const [countCaseTitle, setCountCaseTitle] = useState<string | undefined>(undefined)
+  const [reportMonth, setReportMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const surgeonNames = useMemo(
+    () => [...new Set(surgeons.map((s) => s.name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')),
+    [surgeons],
+  )
 
   const [view, setView] = useState<View>('lobby')
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
@@ -427,6 +433,7 @@ function App() {
       case 'year': return 'ชั่วโมง เงิน และเคส ทั้งปี'
       case 'surgeons': return `${surgeons.length} คน · ถุงมือ ไหม สิ่งที่ชอบ`
       case 'count': return 'นับเครื่องมือ ผ้าซับ เข็ม'
+      case 'report': return reportMonth.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
     }
   })()
 
@@ -456,7 +463,9 @@ function App() {
                       ? 'โน้ตหมอ'
                       : view === 'count'
                         ? 'นับของ'
-                        : 'ห้องสมุดของน้องสมาย'}
+                        : view === 'report'
+                          ? 'ใบสรุปเบิก OT'
+                          : 'ห้องสมุดของน้องสมาย'}
             </h1>
             <p>{headerSubtitle}</p>
           </div>
@@ -724,6 +733,11 @@ function App() {
           caseOptions={caseOptions}
           onOpenCase={openCaseById}
           onOpenYear={() => navigate('year')}
+          onOpenReport={(m) => {
+            setReportMonth(m)
+            navigate('report')
+          }}
+          surgeonNames={surgeonNames}
         />
       )}
 
@@ -778,6 +792,16 @@ function App() {
           <SurgeonNotes surgeons={surgeons} status={surgeonsStatus} onChange={updateSurgeons} />
         )}
         {view === 'count' && <CountSheet initialCaseTitle={countCaseTitle} />}
+        {view === 'report' && (
+          <MonthReport
+            month={reportMonth}
+            shifts={shifts}
+            extras={shiftExtras}
+            settings={shiftSettings}
+            onChangeMonth={setReportMonth}
+            onSetProfile={(profile) => setShiftSettings({ ...shiftSettings, profile })}
+          />
+        )}
 
         {/* ── Print / PDF View ── */}
         {view === 'print' && printCase && (
