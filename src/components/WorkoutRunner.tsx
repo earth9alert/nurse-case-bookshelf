@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from './Icon'
 import { useWakeLock } from '../hooks/useWakeLock'
+import { useSweet } from '../utils/sweetContext'
 import {
   FEELS, ZONES, roundKm, segmentKcal, totalMinutes, zoneSpeed,
   type Feel, type Speeds, type Workout,
@@ -44,6 +45,8 @@ export function WorkoutRunner({ workout, speeds, weight, onSave, onClose }: {
   onSave: (r: RunResult) => void
   onClose: () => void
 }) {
+  const sweet = useSweet()
+  const sweetName = sweet.on && sweet.name ? ` ${sweet.name}` : ''
   const wake = useWakeLock()
   const audio = useRef<AudioContext | null>(null)
   const [phase, setPhase] = useState<'ready' | 'running' | 'paused' | 'done'>('ready')
@@ -131,9 +134,9 @@ export function WorkoutRunner({ workout, speeds, weight, onSave, onClose }: {
       setPhase('done')
       beep(1180, 600)
       navigator.vibrate?.([300, 100, 300])
-      if (voice) speak('ครบแล้ว เก่งมาก อย่าลืมยืดเหยียดนะ')
+      if (voice) speak(sweet.on ? `ครบแล้ว เก่งที่สุดเลย${sweetName} ภูมิใจในตัวเธอนะ อย่าลืมยืดเหยียดกับดื่มน้ำด้วยนะ` : 'ครบแล้ว เก่งมาก อย่าลืมยืดเหยียดนะ')
     }
-  }, [elapsed, total, phase, voice])
+  }, [elapsed, total, phase, voice, sweet.on, sweetName])
 
   // Escape pauses instead of leaving the page mid-run
   useEffect(() => {
@@ -214,7 +217,11 @@ export function WorkoutRunner({ workout, speeds, weight, onSave, onClose }: {
 
       {phase === 'done' ? (
         <div className="runner__done">
-          <p className="runner__done-title">{elapsed >= total ? 'ครบแล้ว เก่งมาก 🎉' : 'จบการซ้อม'}</p>
+          <p className="runner__done-title">
+            {elapsed >= total
+              ? sweet.on ? `ครบแล้ว เก่งที่สุดเลย${sweetName} 🎉` : 'ครบแล้ว เก่งมาก 🎉'
+              : sweet.on ? 'วันนี้แค่นี้ก็เก่งแล้วนะ 💕' : 'จบการซ้อม'}
+          </p>
           <div className="runner__stats">
             <span><b>{minutesDone}</b> นาที</span>
             <span><b>{sofar.km}</b> กม.</span>

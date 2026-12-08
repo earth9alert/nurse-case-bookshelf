@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import type { CaseOption } from './DayCasesPicker'
 import { careNotes } from '../utils/wellbeing'
+import { sweetShiftLine } from '../utils/sweet'
+import { useSweet } from '../utils/sweetContext'
 import {
   addDays, baht, dayKey, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
@@ -102,6 +104,7 @@ function useNow(intervalMs: number) {
 
 /** Home-screen card: today's shifts, how long until / how much is left, and a word of encouragement */
 export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases }: ShiftTodayCardProps) {
+  const sweet = useSweet()
   const now = useNow(30_000)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const todayKey = dayKey(today)
@@ -148,7 +151,11 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
   const theme: ShiftCode | 'off' | 'done' =
     list.length === 0 ? 'off' : allDone ? 'done' : (ongoing ?? upcoming ?? list[0]).info.code
 
-  const message =
+  const sweetTheme =
+    list.length === 0
+      ? isOffToday && todayExtras?.leave === 'sick' ? 'sick' : 'off'
+      : allDone ? 'done' : totalHours >= 14 ? 'long' : (ongoing ?? upcoming ?? list[0]).info.code
+  const message = sweet.on ? sweetShiftLine(sweetTheme, sweet.name, todayKey) :
     list.length === 0
       ? isOffToday && todayExtras?.leave === 'sick'
         ? 'พักผ่อนให้เต็มที่ ดื่มน้ำอุ่น ๆ หายไว ๆ นะครับ 🍵'
@@ -192,7 +199,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
       ? 'พรุ่งนี้'
       : ahead.date.toLocaleDateString('th-TH', { weekday: 'long' })
     : ''
-  const care = careNotes(shifts, now)
+  const care = careNotes(shifts, now, sweet.on)
 
   // Week strip: today and the next 6 days
   const week = Array.from({ length: 7 }, (_, i) => {

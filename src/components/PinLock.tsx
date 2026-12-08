@@ -4,6 +4,7 @@ import {
   DELAY_OPTIONS, LOCK_NOW_EVENT, PIN_LENGTH, PIN_SETTINGS_EVENT,
   checkPin, clearPin, delayLabel, hasPin, lockDelay, lockedUntil, recordFail, resetFails, setLockDelay, setPin,
 } from '../utils/pinLock'
+import { readSweetLocal } from '../utils/sweet'
 
 /** 6 dots and a phone-style number pad; also takes digits from a keyboard */
 function PinPad({ title, hint, onComplete, waitUntil = 0, children }: {
@@ -122,6 +123,7 @@ async function verify(pin: string, onWait: () => void): Promise<string | null> {
 function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const [until, setUntil] = useState(lockedUntil)
   const [forgot, setForgot] = useState(false)
+  const [sweet] = useState(readSweetLocal)
 
   // Keep app shortcuts (search, dark mode…) from firing behind the lock; Tab still moves focus.
   // Digits and Backspace go on to the pad, which stops them itself (its listener may be added
@@ -140,7 +142,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       <div className="pinlock__inner">
         <span className="pinlock__logo"><AppLogo size={56} /></span>
         <PinPad
-          title="ใส่รหัสเพื่อเปิดแอป"
+          title={sweet.on ? `ใส่รหัสหน่อยนะ${sweet.name ? ` ${sweet.name}` : ''} 🌸` : 'ใส่รหัสเพื่อเปิดแอป'}
           waitUntil={until}
           onComplete={async (pin) => {
             const err = await verify(pin, () => setUntil(lockedUntil()))

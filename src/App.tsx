@@ -32,6 +32,9 @@ import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
 import { useShifts } from './hooks/useShifts'
 import { useCloudDoc } from './hooks/useCloudDoc'
+import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
+import { SweetContext } from './utils/sweetContext'
+import { SweetSettings } from './components/SweetSettings'
 import { parseSurgeons, SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY } from './utils/surgeons'
 import {
   countItemsFrom, instrumentCards, INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets,
@@ -147,6 +150,13 @@ function App() {
     useCloudDoc(LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, parseLicense, true)
   const { value: workouts, update: updateWorkouts, status: workoutsStatus } =
     useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc, true)
+  const { value: sweet, update: updateSweet } = useCloudDoc(SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, true)
+  const [sweetOpen, setSweetOpen] = useState(false)
+  useEffect(() => {
+    const open = () => setSweetOpen(true)
+    window.addEventListener(SWEET_SETTINGS_EVENT, open)
+    return () => window.removeEventListener(SWEET_SETTINGS_EVENT, open)
+  }, [])
   const scheduleBackup = useMemo(
     () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license, workouts }),
     [shifts, shiftExtras, shiftSettings, surgeons, instrumentSets, license, workouts],
@@ -497,6 +507,7 @@ function App() {
 
   return (
     <ErrorBoundary>
+    <SweetContext.Provider value={sweet}>
     <div className="app">
       <a className="skip-link" href="#main">ข้ามไปเนื้อหา</a>
       <header className={`app-header${view !== 'lobby' ? ' app-header--sub' : ''}${view === 'lobby' || view === 'room' ? '' : ' app-header--plain'}`}>
@@ -948,7 +959,10 @@ function App() {
       )}
 
       <Toast toast={toast} onDismiss={dismissToast} />
+
+      {sweetOpen && <SweetSettings value={sweet} onChange={(next) => updateSweet(() => next)} onClose={() => setSweetOpen(false)} />}
     </div>
+    </SweetContext.Provider>
     </ErrorBoundary>
   )
 }

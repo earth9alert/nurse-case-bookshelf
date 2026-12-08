@@ -3006,3 +3006,87 @@
   background: #c4536f;
   border-color: #c4536f;
 }
+
+/* ── ข้อความจากแฟน ─────────────────────────────────────────── */
+
+.lobby-hero__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  margin: 0.55rem 0 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lobby-hero__note small {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lobby-hero__note-icon {
+  font-size: 1.2rem;
+  line-height: 1.3;
+  animation: sweet-bob 2.8s ease-in-out infinite;
+}
+
+@keyframes sweet-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-2px) rotate(-6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-hero__note-icon { animation: none; }
+}
+
+.sweet__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sweet__switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.sweet__field textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.sweet__preview {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  font-size: 0.9rem;
+  line-height: 1.6;
+}

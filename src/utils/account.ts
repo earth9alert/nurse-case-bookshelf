@@ -1,12 +1,13 @@
 /**
  * Sign-in for the shared library. Accounts are made by invitation only (Supabase → Authentication →
  * Users → Invite); there is no sign-up in the app. Every member sees and edits the shared data;
- * the licence / CNEU tracker and the treadmill plan belong to each account.
+ * the licence / CNEU tracker, the treadmill plan and "ข้อความจากแฟน" belong to each account.
  */
 import type { Session } from '@supabase/supabase-js'
 import { getSupabase } from '../hooks/useSupabase'
 import { LICENSE_STORAGE_KEY } from './license'
 import { WEIGHT_STORAGE_KEY, WORKOUT_STORAGE_KEY } from './workout'
+import { SWEET_STORAGE_KEY } from './sweet'
 
 /** Which account this device's personal data belongs to */
 const ACCOUNT_KEY = 'nurse-bookshelf-account'
@@ -25,7 +26,7 @@ const KEEP_ON_SIGN_OUT = new Set([
   'nurse-bookshelf-reading-settings',
 ])
 
-const PERSONAL_KEYS = [LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY]
+const PERSONAL_KEYS = [LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY]
 
 /** Cache Storage name for case and instrument photos (see vite.config.ts) */
 export const PHOTO_CACHE = 'case-photos'

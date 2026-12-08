@@ -1,4 +1,5 @@
 import { addDays, dayKey, SHIFT_BY_CODE, shiftHours, type ShiftMap } from './shifts'
+import { SWEET_CARE } from './sweet'
 
 /** Gentle self-care hints from the roster: long stretches, rest after nights, heavy weeks */
 
@@ -65,7 +66,8 @@ export interface CareNote {
   text: string
 }
 
-export function careNotes(shifts: ShiftMap, now: Date): CareNote[] {
+/** `sweet`: the caring voice of "ข้อความจากแฟน" (utils/sweet.ts) */
+export function careNotes(shifts: ShiftMap, now: Date, sweet = false): CareNote[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const yesterday = addDays(today, -1)
   const hour = (now.getTime() - today.getTime()) / 3_600_000
@@ -78,29 +80,31 @@ export function careNotes(shifts: ShiftMap, now: Date): CareNote[] {
   if (afterNight && hour >= 7 && hour < 15) {
     notes.push({
       icon: 'bed',
-      text: todayWork.length
+      text: sweet
+        ? todayWork.length ? SWEET_CARE.afterNightWork : SWEET_CARE.afterNightOff
+        : todayWork.length
         ? 'ลงเวรดึกแล้ว ตอนนี้งีบก่อนขึ้นเวรถัดไปนะ ปิดม่าน ปิดเสียงโทรศัพท์ แล้วพักให้ได้มากที่สุด'
         : 'ลงเวรดึกแล้ว นอนยาวช่วง 08.00–14.00 ได้เลย ปิดม่านให้มืด เลี่ยงกาแฟ ตื่นมาค่อยออกไปโดนแดดนิดนึง',
     })
   }
   // ดึก tonight
   if (todayCodes.includes('night') && hour >= 9 && hour < 22) {
-    notes.push({ icon: 'bed', text: 'คืนนี้มีเวรดึก ลองงีบสัก 1–2 ชั่วโมงช่วงบ่าย และกินมื้อหลักก่อนขึ้นเวร' })
+    notes.push({ icon: 'bed', text: sweet ? SWEET_CARE.nightTonight : 'คืนนี้มีเวรดึก ลองงีบสัก 1–2 ชั่วโมงช่วงบ่าย และกินมื้อหลักก่อนขึ้นเวร' })
   }
 
   const stretch = longestStretch(shifts, today)
   if (stretch >= LONG_STRETCH_HOURS) {
-    notes.push({ icon: 'flame', text: `วันนี้ทำงานติดกันยาว ${stretch} ชั่วโมง พกน้ำ พกขนม หาจังหวะนั่งพักทุกครั้งที่ได้` })
+    notes.push({ icon: 'flame', text: sweet ? SWEET_CARE.stretch(stretch) : `วันนี้ทำงานติดกันยาว ${stretch} ชั่วโมง พกน้ำ พกขนม หาจังหวะนั่งพักทุกครั้งที่ได้` })
   }
 
   const streak = workStreak(shifts, isWorkDay(shifts, today) ? today : yesterday)
   if (streak >= 6) {
-    notes.push({ icon: 'alert', text: `ทำงานติดกันมา ${streak} วันแล้ว ไม่มีวันพักเลย ดูแลตัวเองด้วยนะครับ` })
+    notes.push({ icon: 'alert', text: sweet ? SWEET_CARE.streak(streak) : `ทำงานติดกันมา ${streak} วันแล้ว ไม่มีวันพักเลย ดูแลตัวเองด้วยนะครับ` })
   }
 
   const week = hoursBetween(shifts, today, 7)
   if (week >= 72) {
-    notes.push({ icon: 'alert', text: `7 วันข้างหน้าลงเวรไว้ ${week} ชั่วโมง หนักมาก วางแผนนอนให้พอระหว่างเวร` })
+    notes.push({ icon: 'alert', text: sweet ? SWEET_CARE.week(week) : `7 วันข้างหน้าลงเวรไว้ ${week} ชั่วโมง หนักมาก วางแผนนอนให้พอระหว่างเวร` })
   }
   return notes
 }

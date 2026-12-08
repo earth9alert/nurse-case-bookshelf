@@ -2,6 +2,8 @@ import type { SurgicalCase } from '../types/case'
 import { Icon } from './Icon'
 import { TOTAL_SECTIONS } from '../utils/readProgress'
 import type { StudyStreak } from '../utils/studyStreak'
+import { SWEET_SETTINGS_EVENT, sweetGreeting, sweetNote, sweetSub } from '../utils/sweet'
+import { useSweet } from '../utils/sweetContext'
 
 interface LobbyHeroProps {
   cases: SurgicalCase[]
@@ -24,6 +26,7 @@ function greeting(hour: number): string {
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
 export function LobbyHero({ cases, readCounts, streak, onStudyAll, onOpenCase, continueCase }: LobbyHeroProps) {
   const now = new Date()
+  const sweet = useSweet()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
   const favorites = cases.filter((c) => c.isFavorite).length
   const fullyRead = cases.filter((c) => (readCounts.get(c.id) ?? 0) >= TOTAL_SECTIONS).length
@@ -34,9 +37,23 @@ export function LobbyHero({ cases, readCounts, streak, onStudyAll, onOpenCase, c
       <div className="lobby-hero__text">
         <p className="lobby-hero__date">{today}</p>
         <h2 className="lobby-hero__title">
-          {greeting(now.getHours())} <span aria-hidden="true">🌸</span>
+          {sweet.on ? sweetGreeting(now.getHours(), sweet.name) : greeting(now.getHours())} <span aria-hidden="true">🌸</span>
         </h2>
-        <p className="lobby-hero__sub">พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม</p>
+        <p className="lobby-hero__sub">{sweet.on ? sweetSub(now) : 'พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม'}</p>
+        {sweet.on && (
+          <button
+            type="button"
+            className="lobby-hero__note"
+            onClick={() => window.dispatchEvent(new Event(SWEET_SETTINGS_EVENT))}
+            aria-label="ข้อความจากแฟน (กดเพื่อตั้งค่า)"
+          >
+            <span className="lobby-hero__note-icon" aria-hidden="true">💌</span>
+            <span>
+              {sweetNote(sweet, now)}
+              {sweet.from && <small> — {sweet.from} 💕</small>}
+            </span>
+          </button>
+        )}
         <div className="lobby-hero__chips">
           {streak.days > 0 && (
             <span className={`streak-chip${streak.studiedToday ? ' is-today' : ''}`} title="จำนวนวันที่ทบทวนต่อเนื่อง">
