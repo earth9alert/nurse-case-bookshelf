@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { AnatomyImage } from '../types/case'
 import { processImageFile, canAddMoreImages } from '../utils/imageUpload'
 import { Icon } from './Icon'
+import { CloudImg } from './CloudImg'
 
 interface AnatomyImageUploadProps {
   images: AnatomyImage[]
@@ -99,7 +100,7 @@ export function AnatomyImageUpload({ images, label = 'อัปโหลดร�
         <ul className="anatomy-upload__list">
           {images.map((img) => (
             <li key={img.id} className="anatomy-upload__item">
-              <img src={img.imageUrl} alt={img.caption || 'รูป'} />
+              <CloudImg src={img.imageUrl} alt={img.caption || 'รูป'} />
               <input
                 type="text"
                 value={img.caption}

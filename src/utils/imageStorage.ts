@@ -128,3 +128,77 @@ export async function deleteImageFromStorage(imageUrl: string): Promise<void> {
     console.error('[imageStorage] Delete error:', err)
   }
 }
+
+// ── Private bucket: photos are shown through short-lived signed links ─────────
+// Cases keep the photo's plain Storage address (…/object/public/case-images/<path>) as its id; the
+// bucket itself is private, so the address alone opens nothing. Signed links are made for
+// signed-in members and kept for a while so the photo cache (vite.config.ts) can reuse them.
+
+const SIGNED_KEY = 'nurse-bookshelf-signed-urls'
+const SIGN_SECONDS = 7 * 24 * 3600
+/** Make a new link when less than this is left */
+const RENEW_MS = 24 * 3600 * 1000
+const MAX_SIGNED = 600
+
+type SignedCache = Record<string, { url: string; exp: number }>
+
+const pathRe = new RegExp(`/storage/v1/object/(?:public|sign|authenticated)/${BUCKET_NAME}/([^?#]+)`)
+
+/** The object path inside the bucket, or null for anything else (data: URLs, other sites) */
+export function storagePath(url: string): string | null {
+  const m = pathRe.exec(url)
+  if (!m) return null
+  try {
+    return decodeURIComponent(m[1])
+  } catch {
+    return m[1]
+  }
+}
+
+function readSigned(): SignedCache {
+  try {
+    const v = JSON.parse(localStorage.getItem(SIGNED_KEY) ?? '{}') as unknown
+    return v && typeof v === 'object' ? (v as SignedCache) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeSigned(cache: SignedCache) {
+  const now = Date.now()
+  const entries = Object.entries(cache).filter(([, v]) => v.exp > now).sort((a, b) => b[1].exp - a[1].exp).slice(0, MAX_SIGNED)
+  try {
+    localStorage.setItem(SIGNED_KEY, JSON.stringify(Object.fromEntries(entries)))
+  } catch { /* full: links are made again when needed */ }
+}
+
+const inflight = new Map<string, Promise<string>>()
+
+/** Something an <img> can show for a stored photo address */
+export function cachedImageUrl(url: string): string | null {
+  const path = storagePath(url)
+  if (!path) return url
+  const hit = readSigned()[path]
+  return hit && hit.exp > Date.now() ? hit.url : null
+}
+
+export async function resolveImageUrl(url: string): Promise<string> {
+  const path = storagePath(url)
+  if (!path) return url
+  const hit = readSigned()[path]
+  if (hit && hit.exp - Date.now() > RENEW_MS) return hit.url
+  const pending = inflight.get(path)
+  if (pending) return pending
+  const job = (async () => {
+    const client = getSupabase()
+    if (!client) return hit?.url ?? url
+    const { data, error } = await client.storage.from(BUCKET_NAME).createSignedUrl(path, SIGN_SECONDS)
+    if (error || !data?.signedUrl) return hit && hit.exp > Date.now() ? hit.url : url
+    const cache = readSigned()
+    cache[path] = { url: data.signedUrl, exp: Date.now() + SIGN_SECONDS * 1000 }
+    writeSigned(cache)
+    return data.signedUrl
+  })().finally(() => inflight.delete(path))
+  inflight.set(path, job)
+  return job
+}

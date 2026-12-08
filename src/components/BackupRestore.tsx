@@ -4,6 +4,8 @@ import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 import { Icon } from './Icon'
 import { PIN_SETTINGS_EVENT, hasPin } from '../utils/pinLock'
+import { ACCOUNT_SETTINGS_EVENT } from '../utils/account'
+import { getCurrentUserId } from '../hooks/useSupabase'
 import type { ScheduleBackup } from '../utils/backup'
 
 interface BackupRestoreProps {
@@ -269,6 +271,22 @@ export function BackupRestore({
                   <small>{hasPin() ? 'เปิดใช้อยู่ · เปลี่ยนรหัส ตั้งเวลาล็อก หรือปิด' : 'ต้องใส่รหัสก่อนเปิดแอป เหมือนล็อกหน้าจอโทรศัพท์'}</small>
                 </span>
               </button>
+              {getCurrentUserId() && (
+                <button
+                  type="button"
+                  className="sheet__item"
+                  onClick={() => {
+                    onClose()
+                    window.dispatchEvent(new Event(ACCOUNT_SETTINGS_EVENT))
+                  }}
+                >
+                  <span className="sheet__item-icon" aria-hidden="true"><Icon name="user" /></span>
+                  <span>
+                    <strong>บัญชีผู้ใช้</strong>
+                    <small>เปลี่ยนรหัสผ่าน · ออกจากระบบและลบข้อมูลในเครื่อง</small>
+                  </span>
+                </button>
+              )}
             </div>
 
             <h3 className="sheet__section">ขั้นสูง</h3>

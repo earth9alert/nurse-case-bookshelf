@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Flashcard } from '../utils/flashcardDeck'
 import { recordStudyDay } from '../utils/studyStreak'
 import { Icon } from './Icon'
+import { CloudImg } from './CloudImg'
 
 interface FlashcardsProps {
   title: string
@@ -179,7 +180,7 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
                   <span className="flashcard__chip">{current.label}</span>
                   <span className="flashcard__case">{current.caseTitle}</span>
                 </div>
-                {current.image && <img className="flashcard__image" src={current.image} alt="" draggable={false} />}
+                {current.image && <CloudImg className="flashcard__image" src={current.image} alt="" draggable={false} />}
                 <p className={`flashcard__question${current.kind === 'cloze' ? ' is-cloze' : ''}${current.image ? ' has-image' : ''}`}>{current.question}</p>
                 <span className="flashcard__hint"><Icon name="rotate" size={16} /> แตะเพื่อดูคำตอบ</span>
               </div>
@@ -188,7 +189,7 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
                   <span className="flashcard__chip">คำตอบ</span>
                   <span className="flashcard__case">{current.caseTitle}</span>
                 </div>
-                {current.image && <img className="flashcard__image is-small" src={current.image} alt="" draggable={false} />}
+                {current.image && <CloudImg className="flashcard__image is-small" src={current.image} alt="" draggable={false} />}
                 {current.answer.length === 1 ? (
                   <p className="flashcard__answer-single">{current.answer[0]}</p>
                 ) : current.kind === 'instrument' ? (

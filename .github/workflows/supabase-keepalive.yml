@@ -1,5 +1,5 @@
 # Free Supabase projects pause after ~7 days without activity (the app then shows "ซิงก์ไม่ได้").
-# A tiny read-only query every day keeps the project awake.
+# A tiny ping every day keeps the project awake (it reads no data).
 name: Supabase keep-alive
 
 on:
@@ -25,8 +25,9 @@ jobs:
             exit 1
           fi
           for attempt in 1 2 3; do
-            status=$(curl -s -o /dev/null -w '%{http_code}' \
-              "$SUPABASE_URL/rest/v1/cases?select=id&limit=1" \
+            # public.keepalive() (supabase/secure-access.sql) answers "true" and opens no data
+            status=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              "$SUPABASE_URL/rest/v1/rpc/keepalive" -H "Content-Type: application/json" -d '{}' \
               -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY") || status=000
             echo "Attempt $attempt: HTTP $status"
             [ "$status" = "200" ] && exit 0

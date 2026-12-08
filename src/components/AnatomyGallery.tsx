@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AnatomyImage } from '../types/case'
 import { Icon } from './Icon'
+import { CloudImg } from './CloudImg'
 
 interface AnatomyGalleryProps {
   images: AnatomyImage[]
@@ -230,7 +231,7 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
               onClick={() => openLightbox(img)}
               aria-label={img.caption ? `ดูรูป: ${img.caption}` : 'ดูรูป anatomy ขนาดใหญ่'}
             >
-              <img src={img.imageUrl} alt={img.caption || 'รูป anatomy'} loading="lazy" />
+              <CloudImg src={img.imageUrl} alt={img.caption || 'รูป anatomy'} loading="lazy" />
               <span className="anatomy-gallery__zoom" aria-hidden="true"><Icon name="search" size={16} /></span>
               {img.caption && <span className="anatomy-gallery__caption">{img.caption}</span>}
             </button>
@@ -295,7 +296,7 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
                   transform: `translate(-50%, -50%) scale(${zoom})`,
                 }}
               >
-                                <img
+                                <CloudImg
                   className="anatomy-lightbox__image"
                   src={lightbox.imageUrl}
                   alt={lightbox.caption || 'รูป anatomy'}

@@ -2918,3 +2918,91 @@
     display: none;
   }
 }
+
+/* ── Sign-in (AuthGate) ───────────────────────────────────── */
+
+.auth__form {
+  max-width: 380px;
+}
+
+.auth__form > .auth__field,
+.auth__form > .shifts__action,
+.auth__form > .pinset__done,
+.auth__form > .auth__error,
+.auth__form > .pinset {
+  width: 100%;
+}
+
+.auth__field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.auth__field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.auth__field input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.auth__pw {
+  position: relative;
+  display: block;
+}
+
+.auth__pw input {
+  padding-right: 4.2rem;
+}
+
+.auth__eye {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth__error {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #c4536f 12%, var(--surface));
+  color: #b2405d;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.auth__submit {
+  min-height: 48px;
+}
+
+.auth__note {
+  text-align: center;
+}
+
+.pinset__off-solid {
+  background: #c4536f;
+  border-color: #c4536f;
+}

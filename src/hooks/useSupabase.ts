@@ -6,6 +6,17 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 
 let supabaseClient: SupabaseClient | null = null
 
+/**
+ * An invite or password-reset email opens the app with "#access_token=…&type=invite|recovery".
+ * Read it before the client takes the tokens out of the address, so the app can ask for a new
+ * password.
+ */
+const linkParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.hash.slice(1))
+export const AUTH_LINK_TYPE: 'invite' | 'recovery' | null =
+  linkParams.get('type') === 'invite' ? 'invite' : linkParams.get('type') === 'recovery' ? 'recovery' : null
+export const AUTH_LINK_ERROR: string | null = linkParams.get('error_description')
+if (AUTH_LINK_ERROR && typeof history !== 'undefined') history.replaceState(null, '', location.pathname + location.search)
+
 export function initSupabase(): SupabaseClient | null {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     console.warn('[Supabase] Missing credentials - cloud sync disabled')
@@ -13,11 +24,19 @@ export function initSupabase(): SupabaseClient | null {
   }
 
   if (!supabaseClient) {
-    supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    console.log('[Supabase] Client initialized successfully')
+    supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+    })
   }
   return supabaseClient
 }
+
+/** The signed-in account (set by AuthGate); personal documents are stored under it */
+let currentUserId: string | null = null
+export const setCurrentUserId = (id: string | null) => {
+  currentUserId = id
+}
+export const getCurrentUserId = () => currentUserId
 
 export function getSupabase(): SupabaseClient | null {
   return supabaseClient || initSupabase()
@@ -109,11 +128,12 @@ export function isSupabaseEnabled(): boolean {
   return !!getSupabase()
 }
 
-// Get shared user ID (same for all users so all devices see the same data)
+/**
+ * Owner id of the shared data (cases, photos, roster, surgeon notes, instrument sets) that every
+ * signed-in member sees and edits. The nil UUID; the database only lets signed-in members at it.
+ */
+export const SHARED_USER_ID = '00000000-0000-0000-0000-000000000000'
 export function getAnonymousUserId(): string {
-  // Use a fixed UUID so all devices/users share the same data
-  // UUID: 00000000-0000-0000-0000-000000000000 is the "nil UUID" - universally recognized as shared
-  const SHARED_USER_ID = '00000000-0000-0000-0000-000000000000'
   return SHARED_USER_ID
 }
 

@@ -144,9 +144,9 @@ function App() {
   const { value: instrumentSets, update: updateInstrumentSets, status: instrumentsStatus } =
     useCloudDoc(INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets)
   const { value: license, update: updateLicense, status: licenseStatus } =
-    useCloudDoc(LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, parseLicense)
+    useCloudDoc(LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, parseLicense, true)
   const { value: workouts, update: updateWorkouts, status: workoutsStatus } =
-    useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc)
+    useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc, true)
   const scheduleBackup = useMemo(
     () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license, workouts }),
     [shifts, shiftExtras, shiftSettings, surgeons, instrumentSets, license, workouts],

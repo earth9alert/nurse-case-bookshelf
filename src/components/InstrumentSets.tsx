@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { CloudImg } from './CloudImg'
 import { DocSyncStatus } from './DocSyncStatus'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import type { CloudDocStatus } from '../hooks/useCloudDoc'
@@ -204,7 +205,7 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
                   </span>
                   {photos.length > 0 && (
                     <span className="iset__thumbs" aria-hidden="true">
-                      {photos.slice(0, 6).map((i) => <img key={i.id} src={i.image} alt="" loading="lazy" />)}
+                      {photos.slice(0, 6).map((i) => <CloudImg key={i.id} src={i.image} alt="" loading="lazy" />)}
                       {photos.length > 6 && <span>+{photos.length - 6}</span>}
                     </span>
                   )}
@@ -259,7 +260,7 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
                             disabled={uploading !== null}
                             aria-label={i.image ? `เปลี่ยนรูป ${label}` : `ใส่รูป ${label}`}
                           >
-                            {i.image ? <img src={i.image} alt="" loading="lazy" /> : <Icon name="camera" size={22} />}
+                            {i.image ? <CloudImg src={i.image} alt="" loading="lazy" /> : <Icon name="camera" size={22} />}
                             {uploading === i.id && (
                               <span className="iset-item__busy"><Icon name="sync" size={20} className="icon--spin" /></span>
                             )}

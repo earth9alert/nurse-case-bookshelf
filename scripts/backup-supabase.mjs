@@ -5,7 +5,9 @@
 // self-contained, then gzips and encrypts it. The repo is public, so the backup
 // is never written unencrypted. Read-only against Supabase.
 //
-// Env: SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_PASSWORD, OUT_DIR (default: backups)
+// Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_BACKUP_EMAIL, SUPABASE_BACKUP_PASSWORD (a member
+// account: the data is members-only, see supabase/secure-access.sql), BACKUP_PASSWORD (encryption),
+// OUT_DIR (default: backups). The account's own licence/CNEU and treadmill plan are included.
 // Restore: node scripts/decrypt-backup.mjs <file.enc>  → import the .json in the app (☰ → นำเข้าข้อมูล)
 
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -15,7 +17,7 @@ import { encryptBackup } from './backup-crypto.mjs'
 const SHARED_USER_ID = '00000000-0000-0000-0000-000000000000'
 const PAGE_SIZE = 500
 
-const { SUPABASE_URL, SUPABASE_ANON_KEY, BACKUP_PASSWORD } = process.env
+const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_BACKUP_EMAIL, SUPABASE_BACKUP_PASSWORD, BACKUP_PASSWORD } = process.env
 const OUT_DIR = process.env.OUT_DIR || 'backups'
 
 function fail(message) {
@@ -28,7 +30,26 @@ if (!BACKUP_PASSWORD || BACKUP_PASSWORD.length < 12) {
   fail('BACKUP_PASSWORD is required (12+ characters) — backups are never stored unencrypted')
 }
 
-const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+if (!SUPABASE_BACKUP_EMAIL || !SUPABASE_BACKUP_PASSWORD) {
+  fail('SUPABASE_BACKUP_EMAIL and SUPABASE_BACKUP_PASSWORD are required (a member account; the data is members-only)')
+}
+
+/** Sign in as the member account; every request below is made as that account */
+async function signIn() {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: SUPABASE_BACKUP_EMAIL, password: SUPABASE_BACKUP_PASSWORD }),
+  })
+  if (!res.ok) fail(`Sign-in failed: HTTP ${res.status}`)
+  const body = await res.json()
+  if (!body.access_token || !body.user?.id) fail('Sign-in failed: no session')
+  return body
+}
+
+const session = await signIn()
+const MY_ID = session.user.id
+const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` }
 
 async function fetchAllRows() {
   const rows = []
@@ -69,8 +90,12 @@ async function fetchSchedule() {
     console.log(`::warning::Shift settings not backed up: HTTP ${sres.status}`)
   }
 
-  // Synced documents: surgeon notes, instrument sets, licence/CNEU, treadmill plan (same keys as the backup file)
-  const dres = await fetch(`${SUPABASE_URL}/rest/v1/user_docs?select=key,data&key=in.(surgeons,instruments,license,workouts)&user_id=eq.${SHARED_USER_ID}`, { headers })
+  // Synced documents: surgeon notes and instrument sets (shared), licence/CNEU and treadmill plan
+  // (this account's own) — same keys as the backup file
+  const dres = await fetch(
+    `${SUPABASE_URL}/rest/v1/user_docs?select=key,data&or=(and(user_id.eq.${SHARED_USER_ID},key.in.(surgeons,instruments)),and(user_id.eq.${MY_ID},key.in.(license,workouts)))`,
+    { headers },
+  )
   if (dres.ok) {
     for (const row of await dres.json()) {
       if (Array.isArray(row?.data) ? row.data.length : row?.data && typeof row.data === 'object') out[row.key] = row.data
@@ -81,13 +106,17 @@ async function fetchSchedule() {
   return out
 }
 
+const STORAGE_PATH = /\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^?#]+)/
+
 /** Replace Supabase Storage URLs with data: URLs so the backup survives losing the project */
 async function embedImages(value, cache, stats) {
   if (typeof value === 'string') {
-    if (!value.includes('/storage/v1/object/public/')) return value
+    const m = STORAGE_PATH.exec(value)
+    if (!m) return value
     if (!cache.has(value)) {
       cache.set(value, (async () => {
-        const res = await fetch(value)
+        // The bucket is private: download as the signed-in member
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/${m[1]}`, { headers })
         if (!res.ok) {
           stats.failed += 1
           return value // keep the URL rather than lose the reference

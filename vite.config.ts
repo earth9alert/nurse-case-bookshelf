@@ -30,6 +30,27 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         runtimeCaching: [
           {
+            // Case and instrument photos (private bucket, signed links): keep them for offline
+            // use. The link's token changes each week, so the cache key leaves it out.
+            // Cleared on sign-out (utils/account.ts, PHOTO_CACHE).
+            urlPattern: /\/storage\/v1\/object\/sign\/case-images\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'case-photos',
+              expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [0, 200] },
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ request }) => {
+                    const url = new URL(request.url)
+                    url.search = ''
+                    return url.href
+                  },
+                },
+              ],
+            },
+          },
+          {
             // Cache Google Fonts
             urlPattern: /^https:\/\/fonts\.googleapis\.com/,
             handler: 'StaleWhileRevalidate',

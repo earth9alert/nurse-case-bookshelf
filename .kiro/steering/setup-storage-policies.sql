@@ -1,3 +1,4 @@
+-- ⚠️ OUTDATED: these open the photo bucket to anyone. Do not run; use supabase/secure-access.sql.
 -- Supabase Storage RLS Policies Setup for case-images bucket
 -- Run this SQL in Supabase SQL Editor to enable uploads and downloads
 

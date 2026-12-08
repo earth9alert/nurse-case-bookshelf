@@ -1,3 +1,5 @@
+-- ⚠️ This sets up the tables for the old open (anon) access. Run supabase/secure-access.sql
+-- right after it, every time, or anyone with the site can read and change the data.
 -- ตารางเวร (shift schedule) for cloud sync
 -- Run once in the Supabase SQL Editor: https://app.supabase.com/project/_/sql/new
 -- One row per day, so edits on different days from different devices never overwrite each other.

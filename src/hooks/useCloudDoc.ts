@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { downloadUserDoc, getAnonymousUserId, isSupabaseEnabled, uploadUserDoc } from './useSupabase'
+import { downloadUserDoc, getAnonymousUserId, getCurrentUserId, isSupabaseEnabled, uploadUserDoc } from './useSupabase'
 
 export type CloudDocStatus = 'local' | 'loading' | 'synced' | 'pending' | 'syncing' | 'error' | 'missing-table'
 
@@ -32,9 +32,11 @@ function flag(key: string, on?: boolean): boolean {
 /**
  * One small document kept on this device and in Supabase (table user_docs, one row per key).
  * The whole document is saved at once; an edit not uploaded yet wins over the cloud copy.
+ * Shared documents are seen by every signed-in member; personal ones only by the account's owner.
  */
-export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: unknown) => T) {
+export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: unknown) => T, personal = false) {
   const cloud = isSupabaseEnabled()
+  const ownerId = useCallback(() => (personal ? getCurrentUserId() : getAnonymousUserId()), [personal])
   const pendingKey = `${storageKey}-pending`
   const [value, setValue] = useState<T>(() => readLocal(storageKey, parse))
   const [status, setStatus] = useState<CloudDocStatus>(cloud ? 'loading' : 'local')
@@ -50,10 +52,15 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
       setStatus('synced')
       return
     }
+    const owner = ownerId()
+    if (!owner) {
+      setStatus('error')
+      return
+    }
     busy.current = true
     setStatus('syncing')
     const snap = valueRef.current
-    const result = await uploadUserDoc(getAnonymousUserId(), docKey, snap)
+    const result = await uploadUserDoc(owner, docKey, snap)
     busy.current = false
     if (!result.ok) {
       if (result.missingTable) {
@@ -69,11 +76,16 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
       flag(pendingKey, false)
       setStatus('synced')
     } else void push()
-  }, [cloud, docKey, pendingKey])
+  }, [cloud, docKey, ownerId, pendingKey])
 
   const pull = useCallback(async () => {
     if (!cloud || busy.current) return
-    const result = await downloadUserDoc(getAnonymousUserId(), docKey)
+    const owner = ownerId()
+    if (!owner) {
+      setStatus('error')
+      return
+    }
+    const result = await downloadUserDoc(owner, docKey)
     if (!result.ok) {
       if (result.missingTable) {
         missing.current = true
@@ -93,7 +105,7 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
     writeLocal(storageKey, next)
     setValue(next)
     setStatus('synced')
-  }, [cloud, docKey, parse, pendingKey, push, storageKey])
+  }, [cloud, docKey, ownerId, parse, pendingKey, push, storageKey])
 
   useEffect(() => {
     if (!cloud) return

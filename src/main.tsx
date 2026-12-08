@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { PinGate } from './components/PinLock.tsx'
+import { AuthGate } from './components/AuthGate.tsx'
 import { registerSW } from 'virtual:pwa-register'
 
 // Global error handler for uncaught errors and rejections
@@ -64,9 +65,11 @@ if (!rootEl) throw new Error('Root element #root not found in DOM')
 createRoot(rootEl).render(
   <StrictMode>
     <ErrorBoundary>
-      <PinGate>
-        <App />
-      </PinGate>
+      <AuthGate>
+        <PinGate>
+          <App />
+        </PinGate>
+      </AuthGate>
     </ErrorBoundary>
   </StrictMode>,
 )
