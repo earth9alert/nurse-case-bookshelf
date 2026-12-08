@@ -21,8 +21,25 @@ function useImageSrc(src: string | undefined): string | undefined {
   return cachedImageUrl(src) ?? undefined
 }
 
-/** <img> for photos kept in the private Storage bucket (data: URLs and other links pass through) */
-export function CloudImg({ src, ...rest }: ImgHTMLAttributes<HTMLImageElement> & { src?: string }) {
+/**
+ * <img> for photos kept in the private Storage bucket (data: URLs and other links pass through).
+ * Decodes off the main thread and fades in once loaded, instead of popping in line by line.
+ */
+export function CloudImg({ src, onLoad, ...rest }: ImgHTMLAttributes<HTMLImageElement> & { src?: string }) {
   const url = useImageSrc(src)
-  return url ? <img src={url} {...rest} /> : <img {...rest} data-loading="true" />
+  const [loaded, setLoaded] = useState<string | null>(null)
+  if (!url) return <img decoding="async" {...rest} data-cloud="" data-loading="true" />
+  return (
+    <img
+      decoding="async"
+      {...rest}
+      src={url}
+      data-cloud=""
+      data-loaded={loaded === url ? '' : undefined}
+      onLoad={(e) => {
+        setLoaded(url)
+        onLoad?.(e)
+      }}
+    />
+  )
 }

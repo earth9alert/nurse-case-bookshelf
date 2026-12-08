@@ -1,0 +1,126 @@
+/* ── Touch screens and smoothness ─────────────────────────────────────────────
+   Loaded last. Hover styles only apply on devices with a real pointer (see the
+   hover-only PostCSS step in vite.config.ts), so nothing "sticks" after a tap. */
+
+html {
+  /* No pull-to-refresh reload by accident when scrolling back to the top (Android) */
+  overscroll-behavior-y: contain;
+}
+
+/* The page behind a menu, dialog or full-screen tool stays put */
+html:has(.sheet-overlay, .confirm-overlay, .day-sheet__overlay, .anatomy-lightbox, .flashcards, .runner, .pinlock, .backup-modal-overlay, .backup-recovery-modal-overlay),
+html:has(.sheet-overlay, .confirm-overlay, .day-sheet__overlay, .anatomy-lightbox, .flashcards, .runner, .pinlock, .backup-modal-overlay, .backup-recovery-modal-overlay) body {
+  overflow: hidden;
+}
+
+/* Taps register at once: no wait for a possible double-tap zoom */
+button,
+a,
+label,
+select,
+summary,
+[role='button'],
+[role='tab'],
+[role='radio'],
+[role='gridcell'] {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  /* iPhone and iPad zoom the whole page into a field whose text is under 16px, and stay
+     zoomed after typing. Keep every field at 16px on touch screens (bigger ones keep their size). */
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea):not(.cat-custom-icon__input, .count-num input) {
+    font-size: 16px !important;
+  }
+}
+
+@media (hover: none) {
+  /* A quick press-in so a tap feels answered. `scale` adds to any transform a button already has. */
+  :is(button, [role='button'], .sheet__item):not(:disabled):active {
+    scale: 0.97;
+  }
+
+  /* Big cards: a gentler press */
+  :is(.lobby__door, .lobby-hero__continue, .case-list__item, .shift-today, .tool-row button):active {
+    scale: 0.985;
+  }
+}
+
+/* Lines break in nicer places (no single word left alone on the last line) */
+p,
+li,
+dd,
+small {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Small phones: a little less padding in the top bar so the title fits */
+@media (max-width: 420px) {
+  .app-header {
+    column-gap: 0.6rem;
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  .app-header__brand {
+    gap: 0.6rem;
+  }
+}
+
+/* Wide screens: the title column keeps enough room for the subtitle */
+@media (min-width: 900px) {
+  .app-header:not(.app-header--plain) {
+    grid-template-columns: minmax(270px, 1.25fr) minmax(300px, 520px) minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  /* The case editor: typing area at 16px (no zoom) and toolbar buttons big enough for a finger */
+  [contenteditable='true'] {
+    font-size: 16px !important;
+  }
+
+  .rte-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .rte-btn--text {
+    padding-inline: 0.6rem;
+  }
+
+  .rte-swatch {
+    width: 32px;
+    height: 32px;
+  }
+
+  .rte-toolbar {
+    gap: 6px;
+  }
+
+  .count__remove {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Photos fade in once loaded (CloudImg) */
+img[data-cloud] {
+  transition: opacity 0.25s ease-out;
+}
+
+img[data-cloud]:not([data-loaded]) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  img[data-cloud] {
+    transition: none;
+  }
+}

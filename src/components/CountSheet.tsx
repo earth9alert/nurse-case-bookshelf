@@ -75,7 +75,7 @@ const hasCounts = (s: CountState) => s.items.some((i) => i.base > 0 || i.added >
 function NumField({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
   return (
     <span className="count-num" role="group" aria-label={label}>
-      <button type="button" onClick={() => onChange(Math.max(0, (value ?? 0) - 1))} disabled={!value} aria-label={`ลด ${label}`}>−</button>
+      <button type="button" onClick={() => onChange(Math.max(0, (value ?? 0) - 1))} disabled={!value} aria-label={`ลด ${label} 1`}>−</button>
       <input
         type="text"
         inputMode="numeric"
@@ -88,7 +88,7 @@ function NumField({ label, value, onChange }: { label: string; value: number | n
         }}
         onFocus={(e) => e.currentTarget.select()}
       />
-      <button type="button" onClick={() => onChange(Math.min(9999, (value ?? 0) + 1))} aria-label={`เพิ่ม ${label}`}>+</button>
+      <button type="button" onClick={() => onChange(Math.min(9999, (value ?? 0) + 1))} aria-label={`บวก ${label} 1`}>+</button>
     </span>
   )
 }
@@ -184,7 +184,7 @@ export function CountSheet({ initialCaseTitle, presetItems, sets = [] }: {
               </div>
               <div className="count__fields">
                 <label><span>ตั้งต้น</span><NumField label={`${i.name} ตั้งต้น`} value={i.base} onChange={(v) => setItem(i.id, { base: v ?? 0 })} /></label>
-                <label><span>เพิ่มระหว่างผ่า</span><NumField label={`${i.name} เพิ่ม`} value={i.added} onChange={(v) => setItem(i.id, { added: v ?? 0 })} /></label>
+                <label><span>เพิ่มระหว่างผ่า</span><NumField label={`${i.name} ที่ส่งเพิ่มระหว่างผ่า`} value={i.added} onChange={(v) => setItem(i.id, { added: v ?? 0 })} /></label>
                 <label><span>นับปิด</span><NumField label={`${i.name} นับปิด`} value={i.final} onChange={(v) => setItem(i.id, { final: v })} /></label>
               </div>
             </li>

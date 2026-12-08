@@ -2,7 +2,31 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/**
+ * Hover styles only for devices with a real pointer. On phones and iPads a tap leaves the
+ * element "hovered", so lifts and colour changes used to stick until the next tap elsewhere.
+ * Each rule with :hover is moved into @media (hover: hover); its other selectors stay as they are.
+ */
+const hoverOnlyWithPointer = {
+  postcssPlugin: 'hover-only-with-pointer',
+  Rule(rule: any, { AtRule }: any) {
+    if (!rule.selector.includes(':hover')) return
+    for (let p = rule.parent; p; p = p.parent) {
+      if (p.type === 'atrule' && (/hover/.test(p.params) || /keyframes$/.test(p.name))) return
+    }
+    const hover = rule.selectors.filter((sel: string) => sel.includes(':hover'))
+    const rest = rule.selectors.filter((sel: string) => !sel.includes(':hover'))
+    const media = new AtRule({ name: 'media', params: '(hover: hover)' })
+    media.append(rule.clone({ selectors: hover }))
+    if (rest.length) {
+      rule.selectors = rest
+      rule.after(media)
+    } else rule.replaceWith(media)
+  },
+}
+
 export default defineConfig({
+  css: { postcss: { plugins: [hoverOnlyWithPointer] } },
   plugins: [
     react(),
     VitePWA({

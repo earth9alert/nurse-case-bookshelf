@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { Bookshelf } from './components/Bookshelf'
@@ -51,6 +52,7 @@ import './styles/refresh-v3.css'
 import './styles/features.css'
 import './styles/shifts.css'
 import './styles/tools.css'
+import './styles/touch.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -230,6 +232,8 @@ function App() {
   }, [view])
 
   const navigate = useCallback((next: View) => {
+    // Remember where this screen was scrolled to, so Back returns to the same place
+    window.history.replaceState({ ...window.history.state, scrollY: window.scrollY }, '')
     const depth = (window.history.state?.depth ?? 0) + 1
     window.history.pushState({ view: next, depth }, '')
     depthRef.current = depth
@@ -250,9 +254,13 @@ function App() {
   useEffect(() => {
     // The app always starts in the lobby; drop any state the browser kept across a reload
     window.history.replaceState({ view: 'lobby', depth: 0 }, '')
+    // Scroll positions are restored by the app itself, after the screen is rendered
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
     const onPop = (e: PopStateEvent) => {
       const next: View = e.state?.view ?? 'lobby'
       const depth: number = e.state?.depth ?? 0
+      const scrollY: number = typeof e.state?.scrollY === 'number' ? e.state.scrollY : 0
+      const restore = () => window.scrollTo({ top: scrollY, behavior: 'instant' })
       const direction = depth < depthRef.current ? 'back' : 'forward'
       depthRef.current = depth
       const apply = () => {
@@ -264,8 +272,10 @@ function App() {
       }
       // Skip our animation when the browser already animated (Safari swipe-back) or nothing changes
       const uaAnimated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
-      if (uaAnimated || next === viewRef.current) apply()
-      else runViewTransition(apply, direction)
+      if (uaAnimated || next === viewRef.current) {
+        flushSync(apply)
+        restore()
+      } else runViewTransition(apply, direction, restore)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -681,8 +691,8 @@ function App() {
                     <button type="button" onClick={() => navigate('surgeons')}>
                       <Icon name="user" size={20} /><span>โน้ตหมอ</span>
                     </button>
-                    <button type="button" onClick={() => navigate('license')}>
-                      <Icon name="idCard" size={20} /><span><span className="nowrap">ใบประกอบ</span> / CNEU</span>
+                    <button type="button" onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
+                      <Icon name="idCard" size={20} /><span>ใบประกอบ</span>
                     </button>
                     <button type="button" onClick={() => navigate('workout')}>
                       <Icon name="run" size={20} /><span>วิ่งลู่</span>
