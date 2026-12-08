@@ -38,6 +38,7 @@ import {
   type InstrumentSet,
 } from './utils/instruments'
 import { LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, licenseAlert, parseLicense } from './utils/license'
+import { WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc, totalMinutes, weekPlan, weekStart } from './utils/workout'
 import type { CountPreset } from './components/CountSheet'
 import { dayKey } from './utils/shifts'
 import type { CaseOption } from './components/DayCasesPicker'
@@ -58,13 +59,14 @@ const CountSheet = lazy(() => import('./components/CountSheet').then((m) => ({ d
 const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
 const InstrumentSets = lazy(() => import('./components/InstrumentSets').then((m) => ({ default: m.InstrumentSets })))
 const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m) => ({ default: m.LicenseTracker })))
+const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m) => ({ default: m.WorkoutPlanner })))
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license'
+  | 'instruments' | 'license' | 'workout'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -75,6 +77,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   report: 'ใบสรุปเบิก OT',
   instruments: 'เซ็ตเครื่องมือ',
   license: 'ใบประกอบ / CNEU',
+  workout: 'วิ่งลู่',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -142,9 +145,11 @@ function App() {
     useCloudDoc(INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets)
   const { value: license, update: updateLicense, status: licenseStatus } =
     useCloudDoc(LICENSE_DOC_KEY, LICENSE_STORAGE_KEY, parseLicense)
+  const { value: workouts, update: updateWorkouts, status: workoutsStatus } =
+    useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc)
   const scheduleBackup = useMemo(
-    () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license }),
-    [shifts, shiftExtras, shiftSettings, surgeons, instrumentSets, license],
+    () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license, workouts }),
+    [shifts, shiftExtras, shiftSettings, surgeons, instrumentSets, license, workouts],
   )
   const caseOptions = useMemo<CaseOption[]>(
     () => cases.map((c) => ({ id: c.id, title: c.title || 'ไม่มีชื่อ', subtitle: c.subtitle, color: c.color })),
@@ -336,6 +341,14 @@ function App() {
   // Re-checked whenever the screen changes, so it stays right across midnight
   // eslint-disable-next-line react-hooks/exhaustive-deps -- view is a refresh trigger
   const licenseNotice = useMemo(() => licenseAlert(license), [license, view])
+  // Today's treadmill session on the home screen, once the plan is in use and until it's done (view: refresh trigger, as above)
+  const workoutToday = useMemo(() => {
+    if (!workouts.log.length && !Object.keys(workouts.overrides).length) return null
+    const key = dayKey(new Date())
+    if (workouts.log.some((e) => e.date === key)) return null
+    return weekPlan(weekStart(new Date()), workouts, shifts, shiftExtras).find((d) => d.key === key)?.workout ?? null
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- view is a refresh trigger
+  }, [workouts, shifts, shiftExtras, view])
 
   const openStudy = (source: SurgicalCase[], title: string) => {
     setStudy({ title, cards: buildDeck(source), key: Date.now() })
@@ -478,6 +491,7 @@ function App() {
       case 'report': return reportMonth.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
       case 'instruments': return `${instrumentSets.length} เซ็ต · รูป ชื่อ จำนวน`
       case 'license': return 'วันหมดอายุ · CNEU'
+      case 'workout': return 'แผนซ้อมตามตารางเวร'
     }
   })()
 
@@ -575,6 +589,16 @@ function App() {
                 }
               : licenseFromFile))
           }
+          const workoutsFromFile = s.workouts
+          if (workoutsFromFile) {
+            updateWorkouts((prev) => (merge
+              ? {
+                  ...workoutsFromFile,
+                  overrides: { ...prev.overrides, ...workoutsFromFile.overrides },
+                  log: [...prev.log.filter((x) => !workoutsFromFile.log.some((f) => f.id === x.id)), ...workoutsFromFile.log],
+                }
+              : workoutsFromFile))
+          }
         }}
         onNavigate={(v) => { if (v === 'lobby') goHome() }}
         open={menuOpen}
@@ -628,6 +652,14 @@ function App() {
                     </button>
                   )}
 
+                  {workoutToday && (
+                    <button type="button" className="license-alert workout-nudge" onClick={() => navigate('workout')}>
+                      <Icon name="run" size={20} />
+                      <span>วันนี้ซ้อม: {workoutToday.name} {totalMinutes(workoutToday)} นาที</span>
+                      <Icon name="chevronRight" size={18} />
+                    </button>
+                  )}
+
                   <nav className="tool-row" aria-label="เครื่องมือ">
                     <button type="button" onClick={() => openCount()}>
                       <Icon name="clipboard" size={20} /><span>นับของ</span>
@@ -640,6 +672,9 @@ function App() {
                     </button>
                     <button type="button" onClick={() => navigate('license')}>
                       <Icon name="idCard" size={20} /><span><span className="nowrap">ใบประกอบ</span> / CNEU</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('workout')}>
+                      <Icon name="run" size={20} /><span>วิ่งลู่</span>
                     </button>
                     <button type="button" onClick={() => navigate('year')}>
                       <Icon name="chart" size={20} /><span>สรุปรายปี</span>
@@ -871,6 +906,16 @@ function App() {
           />
         )}
         {view === 'license' && <LicenseTracker doc={license} status={licenseStatus} onChange={updateLicense} />}
+        {view === 'workout' && (
+          <WorkoutPlanner
+            doc={workouts}
+            status={workoutsStatus}
+            onChange={updateWorkouts}
+            shifts={shifts}
+            extras={shiftExtras}
+            onOpenSchedule={() => navigate('shifts')}
+          />
+        )}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}

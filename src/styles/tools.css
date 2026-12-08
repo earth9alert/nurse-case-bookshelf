@@ -45,7 +45,12 @@
 .surgeon__form textarea,
 .license__form input,
 .license__expiry input,
-.count__from-set select {
+.count__from-set select,
+.workout__day-edit select,
+.workout__add input,
+.workout__field select,
+.workout__field input,
+.workout__speeds input {
   min-width: 0;
   min-height: 42px;
   padding: 0 0.7rem;
@@ -65,7 +70,12 @@
 .surgeon__form textarea:focus,
 .license__form input:focus,
 .license__expiry input:focus,
-.count__from-set select:focus {
+.count__from-set select:focus,
+.workout__day-edit select:focus,
+.workout__add input:focus,
+.workout__field select:focus,
+.workout__field input:focus,
+.workout__speeds input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--ring);
@@ -1863,4 +1873,806 @@
   color: #52606d;
   font-size: 1rem;
   text-align: center;
+}
+
+/* ── Treadmill plan ── */
+.workout__week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.workout__week-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.workout__week-head span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.workout__score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.6rem;
+  margin: 0.8rem 0 0.45rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.workout__score b {
+  color: var(--text);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.workout__score span {
+  margin-left: auto;
+}
+
+.workout__today h2,
+.workout__h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.workout__today-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.8rem;
+}
+
+.workout__today-main strong {
+  font-size: 1.3rem;
+}
+
+.workout__facts {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.workout__blurb {
+  margin: 0.45rem 0 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.workout__today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.workout__today-actions > button {
+  flex: 1 1 160px;
+}
+
+.workout__done-line {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #3fa77a 14%, var(--surface));
+  color: #2f8a63;
+  font-weight: 600;
+}
+
+.workout__rest {
+  margin: 0 0 0.7rem;
+  font-weight: 600;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Workout shape: width = time, height = speed */
+.wgraph {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 44px;
+  margin-top: 0.55rem;
+}
+
+.wgraph > span {
+  flex-basis: 0;
+  min-width: 3px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--zone);
+}
+
+.wgraph > span.is-hill {
+  background: repeating-linear-gradient(135deg, var(--zone) 0 5px, color-mix(in srgb, var(--zone) 65%, #fff) 5px 8px);
+}
+
+/* The week */
+.workout__days {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workout__days > li {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.workout__days > li.is-today {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.workout__days > li.is-past:not(.is-done) {
+  opacity: 0.65;
+}
+
+.workout__day {
+  display: grid;
+  grid-template-columns: 3.4rem auto minmax(0, 1fr) 1.4rem;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workout__day:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.workout__day-date {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.workout__day-shifts {
+  display: flex;
+  gap: 3px;
+  min-width: 1.4rem;
+}
+
+.workout__day-shifts i {
+  display: grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.2rem;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.workout__day-main {
+  display: grid;
+  min-width: 0;
+}
+
+.workout__day-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workout__day-main strong.is-rest {
+  color: var(--text-muted);
+}
+
+.workout__day-main small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workout__day-mark {
+  color: #3fa77a;
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.workout__day-edit {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 0.7rem 0.75rem;
+}
+
+.workout__day-edit .shifts__section-hint {
+  margin: 0;
+}
+
+.workout__day-edit label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.workout__day-edit .workout__blurb {
+  margin: 0;
+}
+
+/* Library */
+.workout__section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.workout__section-toggle > span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.workout__section-toggle .icon {
+  transition: transform 0.2s ease;
+}
+
+.workout__section-toggle .icon.is-open {
+  transform: rotate(90deg);
+}
+
+.workout__library h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.workout__library ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workout__library li {
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.workout__library .workout__blurb {
+  margin: 0.45rem 0 0.25rem;
+}
+
+.workout__lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Log */
+.workout__bars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.35rem;
+  height: 120px;
+  padding-top: 1rem;
+}
+
+.workout__bars > span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.workout__bars i {
+  display: block;
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--accent) 40%, var(--surface-2));
+}
+
+.workout__bars > span.is-met i {
+  background: var(--accent);
+}
+
+.workout__bars small {
+  position: absolute;
+  top: -1rem;
+  left: 0;
+  right: 0;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.workout__bars em {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-style: normal;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.workout__add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0 0.8rem;
+  padding: 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.workout__add-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.workout__add label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.workout__add input {
+  width: 100%;
+}
+
+.workout__add-note,
+.workout__add > button {
+  grid-column: 1 / -1;
+}
+
+.workout__log {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workout__log li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.4rem 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.workout__log li.is-new {
+  border-color: #3fa77a;
+  background: color-mix(in srgb, #3fa77a 8%, transparent);
+}
+
+.workout__log-date {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.workout__log-main {
+  display: grid;
+  min-width: 0;
+}
+
+.workout__log-main small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* Settings */
+.workout__settings-line {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.pay-form.workout__settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workout__levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.workout__levels button {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workout__levels button small {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.workout__levels button.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.workout__field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.workout__speeds-title {
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.workout__speeds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.workout__speeds label {
+  font-size: 0.78rem;
+}
+
+.workout__speeds input {
+  width: 100%;
+  padding: 0 0.3rem;
+  text-align: center;
+}
+
+.workout__tip p:first-child {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+  .workout__add {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .workout__add label:first-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .workout__speeds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .workout__levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Session timer ── */
+.runner {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) max(1.2rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: #16181f;
+  color: #f4f1f3;
+}
+
+.runner__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.runner__top strong {
+  overflow: hidden;
+  font-size: 1.05rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #3a3d4a;
+  border-radius: 14px;
+  background: #22252f;
+  color: #c9c6cf;
+  cursor: pointer;
+}
+
+.runner__icon.is-on {
+  border-color: #e88aa3;
+  color: #f2a7bb;
+}
+
+.runner__now {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 1.2rem 1rem 1.4rem;
+  border: 2px solid var(--zone);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--zone) 18%, #16181f);
+  text-align: center;
+}
+
+.runner__zone {
+  padding: 0.2rem 0.9rem;
+  border-radius: 999px;
+  background: var(--zone);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.runner__dials {
+  display: flex;
+  gap: 2.2rem;
+}
+
+.runner__dial {
+  display: grid;
+  justify-items: center;
+}
+
+.runner__dial b {
+  font-size: clamp(3rem, 16vw, 5.5rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.runner__dial small {
+  color: #b9b5bf;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.runner__left {
+  font-size: clamp(2.2rem, 11vw, 3.6rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.runner__step {
+  color: #b9b5bf;
+  font-size: 0.85rem;
+}
+
+.runner__next {
+  margin: 0;
+  color: #d6d2da;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.runner__track {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+
+.runner__track > span {
+  flex-basis: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--zone) 30%, #2a2d38);
+}
+
+.runner__track i {
+  display: block;
+  height: 100%;
+  background: var(--zone);
+}
+
+.runner__totals {
+  display: flex;
+  justify-content: space-between;
+  color: #b9b5bf;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.runner__actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+.runner__actions > button {
+  flex: 1;
+  min-height: 56px;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.runner__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 0;
+  background: #e0607e;
+  color: #fff;
+}
+
+.runner__go.is-pause {
+  background: #e9a23b;
+  color: #2a1d06;
+}
+
+.runner__go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.runner__ghost {
+  border: 1px solid #3a3d4a;
+  background: #22252f;
+  color: #e6e2e8;
+}
+
+.runner__ghost:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.runner__hint {
+  margin: 0;
+  color: #a9a5af;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.runner__done {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.runner__done-title {
+  margin: 1rem 0 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.runner__stats {
+  display: flex;
+  justify-content: center;
+  gap: 1.4rem;
+  color: #b9b5bf;
+}
+
+.runner__stats b {
+  display: block;
+  color: #fff;
+  font-size: 2rem;
+  text-align: center;
+}
+
+.runner__label {
+  margin: 0.4rem 0 0;
+  font-weight: 700;
+}
+
+.runner__feels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.runner__feels button {
+  min-height: 48px;
+  border: 1px solid #3a3d4a;
+  border-radius: 14px;
+  background: #22252f;
+  color: #e6e2e8;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.runner__feels button.is-on {
+  border-color: #e88aa3;
+  background: #4a2633;
+}
+
+.runner__note {
+  min-height: 46px;
+  padding: 0 0.8rem;
+  border: 1px solid #3a3d4a;
+  border-radius: 14px;
+  background: #22252f;
+  color: #f4f1f3;
+  font: inherit;
+}
+
+.runner__note:focus,
+.runner button:focus-visible {
+  outline: 2px solid #e88aa3;
+  outline-offset: 2px;
+}
+
+@media (min-width: 700px) {
+  .runner > :not(.runner__top) {
+    width: 100%;
+    max-width: 620px;
+    margin-inline: auto;
+  }
+}
+
+/* Home screen: today's treadmill session */
+.license-alert.workout-nudge {
+  border-color: color-mix(in srgb, #3fa77a 55%, var(--surface));
+  background: color-mix(in srgb, #3fa77a 12%, var(--surface));
+}
+
+.license-alert.workout-nudge svg:first-child {
+  color: #2f8a63;
 }

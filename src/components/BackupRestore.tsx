@@ -324,7 +324,8 @@ export function BackupRestore({
                 <>{fileShiftDays > 0 && <> และ<strong>ตารางเวร {fileShiftDays} วัน</strong></>}
                   {importState.schedule.surgeons?.length ? <> และ<strong>โน้ตหมอ {importState.schedule.surgeons.length} คน</strong></> : null}
                   {importState.schedule.instruments?.length ? <> และ<strong>เซ็ตเครื่องมือ {importState.schedule.instruments.length} เซ็ต</strong></> : null}
-                  {importState.schedule.license ? <> และ<strong>ข้อมูลใบประกอบ / CNEU {importState.schedule.license.entries.length} รายการ</strong></> : null}</>
+                  {importState.schedule.license ? <> และ<strong>ข้อมูลใบประกอบ / CNEU {importState.schedule.license.entries.length} รายการ</strong></> : null}
+                  {importState.schedule.workouts ? <> และ<strong>บันทึกวิ่งลู่ {importState.schedule.workouts.log.length} ครั้ง</strong></> : null}</>
               )}
               {importState.skipped > 0 && (
                 <span className="backup-modal__skipped"> (ข้ามไป {importState.skipped} รายการที่ไม่ถูกต้อง)</span>

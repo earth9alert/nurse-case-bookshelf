@@ -44,7 +44,7 @@ async function fetchAllRows() {
 
 /**
  * The schedule (ตารางเวร) in the app's backup shape: shifts, shiftExtras (OT/PR/team) and
- * shiftSettings (pay rates), plus surgeon notes, instrument sets and licence/CNEU.
+ * shiftSettings (pay rates), plus surgeon notes, instrument sets, licence/CNEU and the treadmill log.
  * Skipped if the tables don't exist yet.
  */
 async function fetchSchedule() {
@@ -69,14 +69,14 @@ async function fetchSchedule() {
     console.log(`::warning::Shift settings not backed up: HTTP ${sres.status}`)
   }
 
-  // Synced documents: surgeon notes, instrument sets, licence/CNEU (same keys as the backup file)
-  const dres = await fetch(`${SUPABASE_URL}/rest/v1/user_docs?select=key,data&key=in.(surgeons,instruments,license)&user_id=eq.${SHARED_USER_ID}`, { headers })
+  // Synced documents: surgeon notes, instrument sets, licence/CNEU, treadmill plan (same keys as the backup file)
+  const dres = await fetch(`${SUPABASE_URL}/rest/v1/user_docs?select=key,data&key=in.(surgeons,instruments,license,workouts)&user_id=eq.${SHARED_USER_ID}`, { headers })
   if (dres.ok) {
     for (const row of await dres.json()) {
       if (Array.isArray(row?.data) ? row.data.length : row?.data && typeof row.data === 'object') out[row.key] = row.data
     }
   } else {
-    console.log(`::warning::Surgeon notes, instrument sets and licence not backed up: HTTP ${dres.status}`)
+    console.log(`::warning::Surgeon notes, instrument sets, licence and treadmill log not backed up: HTTP ${dres.status}`)
   }
   return out
 }
@@ -146,7 +146,7 @@ await writeFile(join(OUT_DIR, fileName), encrypted)
 
 console.log(`✓ ${sharedCases.length} cases (+${otherRows.length} rows of other users)`)
 console.log(`✓ ${Object.keys(schedule.shifts ?? {}).length} shift days, ${Object.keys(schedule.shiftExtras ?? {}).length} days with OT/PR/team`)
-console.log(`✓ ${schedule.surgeons?.length ?? 0} surgeon notes, ${schedule.instruments?.length ?? 0} instrument sets, ${schedule.license?.entries?.length ?? 0} CNEU entries`)
+console.log(`✓ ${schedule.surgeons?.length ?? 0} surgeon notes, ${schedule.instruments?.length ?? 0} instrument sets, ${schedule.license?.entries?.length ?? 0} CNEU entries, ${schedule.workouts?.log?.length ?? 0} treadmill sessions`)
 console.log(`✓ ${stats.embedded} images embedded (${(stats.bytes / 1048576).toFixed(1)} MB), ${stats.failed} failed`)
 console.log(`✓ ${fileName} — ${(encrypted.length / 1048576).toFixed(1)} MB encrypted`)
 if (stats.failed > 0) console.log('::warning::Some images could not be downloaded; their URLs were kept')

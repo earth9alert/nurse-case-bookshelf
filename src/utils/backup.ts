@@ -7,6 +7,7 @@ import {
 import { parseSurgeons, type SurgeonNote } from './surgeons'
 import { parseInstrumentSets, type InstrumentSet } from './instruments'
 import { DEFAULT_LICENSE, parseLicense, type LicenseDoc } from './license'
+import { DEFAULT_WORKOUT_DOC, parseWorkoutDoc, type WorkoutDoc } from './workout'
 
 /** Shift schedule as stored in a backup file */
 export interface ScheduleBackup {
@@ -19,11 +20,17 @@ export interface ScheduleBackup {
   instruments?: InstrumentSet[]
   /** Licence expiry and CNEU credits */
   license?: LicenseDoc
+  /** Treadmill plan settings and log */
+  workouts?: WorkoutDoc
 }
 
 /** Anything entered on the licence page (an untouched one stays out of files) */
 const hasLicense = (l?: LicenseDoc): l is LicenseDoc =>
   Boolean(l && (l.expiry || l.entries.length || JSON.stringify({ ...l, entries: [] }) !== JSON.stringify(DEFAULT_LICENSE)))
+
+/** A treadmill doc with anything in it (an untouched one stays out of files) */
+const hasWorkouts = (w?: WorkoutDoc): w is WorkoutDoc =>
+  Boolean(w && (w.log.length || Object.keys(w.overrides).length || JSON.stringify({ ...w, log: [], overrides: {} }) !== JSON.stringify(DEFAULT_WORKOUT_DOC)))
 
 function scheduleFields(schedule?: ScheduleBackup) {
   if (!schedule) return {}
@@ -37,6 +44,7 @@ function scheduleFields(schedule?: ScheduleBackup) {
     ...(schedule.surgeons?.length ? { surgeons: schedule.surgeons } : {}),
     ...(schedule.instruments?.length ? { instruments: schedule.instruments } : {}),
     ...(hasLicense(schedule.license) ? { license: schedule.license } : {}),
+    ...(hasWorkouts(schedule.workouts) ? { workouts: schedule.workouts } : {}),
   }
 }
 
@@ -55,6 +63,7 @@ export interface BackupFile {
   surgeons?: SurgeonNote[]
   instruments?: InstrumentSet[]
   license?: LicenseDoc
+  workouts?: WorkoutDoc
 }
 
 // ── Export (without images for readability) ──────────────────────────────
@@ -220,7 +229,9 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     const instruments = parseInstrumentSets(p.instruments)
     const license = p.license ? parseLicense(p.license) : undefined
     const withLicense = hasLicense(license)
-    if (Object.keys(shifts).length || Object.keys(extras).length || settings || surgeons.length || instruments.length || withLicense) {
+    const workouts = p.workouts ? parseWorkoutDoc(p.workouts) : undefined
+    const withWorkouts = hasWorkouts(workouts)
+    if (Object.keys(shifts).length || Object.keys(extras).length || settings || surgeons.length || instruments.length || withLicense || withWorkouts) {
       schedule = {
         shifts,
         extras,
@@ -228,6 +239,7 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
         ...(surgeons.length ? { surgeons } : {}),
         ...(instruments.length ? { instruments } : {}),
         ...(withLicense ? { license } : {}),
+        ...(withWorkouts ? { workouts } : {}),
       }
     }
   } else {
