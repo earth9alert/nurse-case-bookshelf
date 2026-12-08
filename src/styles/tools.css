@@ -2676,3 +2676,245 @@
 .license-alert.workout-nudge svg:first-child {
   color: #2f8a63;
 }
+
+/* ── App lock (6-digit code) ── */
+.pin-gate {
+  display: contents;
+}
+
+.pin-gate.is-locked {
+  visibility: hidden;
+}
+
+.pinlock {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: max(1.2rem, env(safe-area-inset-top)) 1.2rem max(1.2rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--bg, var(--surface));
+}
+
+.pinlock--settings {
+  z-index: 1900;
+  place-items: start center;
+}
+
+.pinlock__inner {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 360px;
+}
+
+.pinlock--settings .pinlock__inner {
+  max-width: 420px;
+}
+
+.pinlock__logo {
+  display: grid;
+  place-items: center;
+}
+
+.pinlock__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.pinlock__bar h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.pinpad {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.pinpad__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pinpad__dots {
+  display: flex;
+  gap: 0.85rem;
+}
+
+.pinpad__dots span {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  transition: background 0.12s ease;
+}
+
+.pinpad__dots span.is-on {
+  background: var(--accent);
+}
+
+.pinpad__dots.is-shake {
+  animation: pin-shake 0.4s ease;
+}
+
+@keyframes pin-shake {
+  20%, 60% { transform: translateX(-9px); }
+  40%, 80% { transform: translateX(9px); }
+}
+
+.pinpad__msg {
+  min-height: 2.6em;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.pinpad__msg.is-error {
+  color: #c4536f;
+  font-weight: 700;
+}
+
+.pinpad__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 0.9rem 1.4rem;
+  justify-content: center;
+}
+
+.pinpad__keys button {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pinpad__keys button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+}
+
+.pinpad__keys button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pinpad__keys .pinpad__back {
+  border-color: transparent;
+  background: none;
+}
+
+.pinpad__keys button:focus-visible,
+.pinpad__link:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.pinpad__link {
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pinpad__help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.pinset {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.pinset__state {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pinset__done {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #3fa77a 14%, var(--surface));
+  color: #2f8a63;
+  font-weight: 700;
+}
+
+.pinset__field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.pinset__field select {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.pinset__actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pinset__off {
+  color: #c4536f;
+}
+
+.pinset__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+@media (max-height: 640px) {
+  .pinpad__keys {
+    grid-template-columns: repeat(3, 64px);
+    gap: 0.6rem 1.2rem;
+  }
+
+  .pinpad__keys button {
+    width: 64px;
+    height: 64px;
+    font-size: 1.5rem;
+  }
+
+  .pinlock__logo {
+    display: none;
+  }
+}

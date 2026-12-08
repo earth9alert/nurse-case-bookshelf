@@ -3,6 +3,7 @@ import type { SurgicalCase } from '../types/case'
 import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
 import { Icon } from './Icon'
+import { PIN_SETTINGS_EVENT, hasPin } from '../utils/pinLock'
 import type { ScheduleBackup } from '../utils/backup'
 
 interface BackupRestoreProps {
@@ -251,6 +252,24 @@ export function BackupRestore({
                 </div>
               </>
             )}
+
+            <h3 className="sheet__section">ความปลอดภัย</h3>
+            <div className="sheet__list">
+              <button
+                type="button"
+                className="sheet__item"
+                onClick={() => {
+                  onClose()
+                  window.dispatchEvent(new Event(PIN_SETTINGS_EVENT))
+                }}
+              >
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="lock" /></span>
+                <span>
+                  <strong>ล็อกด้วยรหัส 6 หลัก</strong>
+                  <small>{hasPin() ? 'เปิดใช้อยู่ · เปลี่ยนรหัส ตั้งเวลาล็อก หรือปิด' : 'ต้องใส่รหัสก่อนเปิดแอป เหมือนล็อกหน้าจอโทรศัพท์'}</small>
+                </span>
+              </button>
+            </div>
 
             <h3 className="sheet__section">ขั้นสูง</h3>
             <div className="sheet__list">
