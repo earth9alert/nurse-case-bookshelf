@@ -6,6 +6,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { getSupabase } from '../hooks/useSupabase'
 import { LICENSE_STORAGE_KEY } from './license'
+import { MONEY_STORAGE_KEY } from './money'
 import { WEIGHT_STORAGE_KEY, WORKOUT_STORAGE_KEY } from './workout'
 import { SWEET_STORAGE_KEY } from './sweet'
 import { WEATHER_CACHE_KEY, WEATHER_SETTINGS_KEY } from './weather'
@@ -30,6 +31,7 @@ const KEEP_ON_SIGN_OUT = new Set([
 /** One account's own data on this device (the weather place is close to where she lives or works) */
 const PERSONAL_KEYS = [
   LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY, WEATHER_SETTINGS_KEY, WEATHER_CACHE_KEY,
+  MONEY_STORAGE_KEY,
 ]
 
 /** Cache Storage name for case and instrument photos (see vite.config.ts) */

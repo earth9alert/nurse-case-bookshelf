@@ -259,6 +259,12 @@ const PATHS = {
       <path d="M12 12v6.5a2 2 0 0 1-4 0M12 3v0" />
     </>
   ),
+  wallet: (
+    <>
+      <path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4h-12A2.5 2.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+      <path d="M3 6.5A2.5 2.5 0 0 0 5.5 9h13A1.5 1.5 0 0 1 20 10.5V15h-4a2 2 0 0 1 0-4h4" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

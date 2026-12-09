@@ -33,6 +33,7 @@ import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
 import { WeatherCard } from './components/WeatherCard'
 import { useWeather } from './hooks/useWeather'
+import { MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney } from './utils/money'
 import { useShifts } from './hooks/useShifts'
 import { useCloudDoc } from './hooks/useCloudDoc'
 import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
@@ -55,6 +56,7 @@ import './styles/features.css'
 import './styles/shifts.css'
 import './styles/tools.css'
 import './styles/weather.css'
+import './styles/money.css'
 import './styles/touch.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
@@ -68,14 +70,15 @@ const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) =
 const InstrumentSets = lazy(() => import('./components/InstrumentSets').then((m) => ({ default: m.InstrumentSets })))
 const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m) => ({ default: m.LicenseTracker })))
 const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m) => ({ default: m.WorkoutPlanner })))
+const MoneyPage = lazy(() => import('./components/MoneyPage').then((m) => ({ default: m.MoneyPage })))
 const WeatherPage = lazy(() => import('./components/WeatherPage').then((m) => ({ default: m.WeatherPage })))
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license' | 'workout' | 'weather'
+  | 'instruments' | 'license' | 'workout' | 'weather' | 'money'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -88,6 +91,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   license: 'ใบประกอบ / CNEU',
   workout: 'วิ่งลู่',
   weather: 'พยากรณ์อากาศ',
+  money: 'เงินเดือนนี้',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -160,6 +164,8 @@ function App() {
   const { value: sweet, update: updateSweet } = useCloudDoc(SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, true)
   const [sweetOpen, setSweetOpen] = useState(false)
   const weather = useWeather()
+  const { value: money, update: updateMoney, status: moneyStatus } =
+    useCloudDoc(MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, true)
   useEffect(() => {
     const open = () => setSweetOpen(true)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
@@ -519,6 +525,7 @@ function App() {
       case 'license': return 'วันหมดอายุ · CNEU'
       case 'workout': return 'แผนซ้อมตามตารางเวร'
       case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
+      case 'money': return 'ได้เท่าไหร่ ควรเก็บเท่าไหร่'
     }
   })()
 
@@ -705,6 +712,9 @@ function App() {
                     </button>
                     <button type="button" onClick={() => navigate('workout')}>
                       <Icon name="run" size={20} /><span>วิ่งลู่</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('money')}>
+                      <Icon name="wallet" size={20} /><span>การเงิน</span>
                     </button>
                     <button type="button" onClick={() => navigate('year')}>
                       <Icon name="chart" size={20} /><span>สรุปรายปี</span>
@@ -934,6 +944,9 @@ function App() {
             onCount={(set) => openCount(set.name.trim() || 'เซ็ตเครื่องมือ', countItemsFrom([set]))}
             initialOpenId={openSetId}
           />
+        )}
+        {view === 'money' && (
+          <MoneyPage doc={money} status={moneyStatus} onChange={updateMoney} shifts={shifts} extras={shiftExtras} settings={shiftSettings} />
         )}
         {view === 'license' && <LicenseTracker doc={license} status={licenseStatus} onChange={updateLicense} />}
         {view === 'workout' && (

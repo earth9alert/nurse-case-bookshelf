@@ -1,0 +1,206 @@
+/* ── Monthly money ── */
+.money {
+  display: grid;
+  gap: var(--space-2, 1rem);
+}
+
+.money .shifts__card {
+  margin: 0;
+}
+
+.money-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.money-month h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  text-align: center;
+}
+
+.money-income {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.money-income > small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.money-income__total {
+  font-size: 2rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-income__parts {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+/* How much to save */
+.money-advice {
+  --save: #3fa77a;
+}
+
+.money-advice__main {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0 0 0.35rem;
+}
+
+.money-advice__main small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.money-advice__main strong {
+  color: color-mix(in srgb, var(--save) 85%, var(--text));
+  font-size: 1.9rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-advice__line {
+  margin: 0 0 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.money-advice__tiers {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.money-advice__tiers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-advice__tiers li span {
+  color: var(--text-muted);
+}
+
+.money-advice__tiers li.is-on {
+  border-color: color-mix(in srgb, var(--save) 55%, transparent);
+  background: color-mix(in srgb, var(--save) 10%, var(--surface));
+}
+
+.money-advice__tiers li.is-on span {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.money-advice__tip {
+  margin: 0.4rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Tax */
+.money-tax {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.money-tax .wx-section__title,
+.money-tax p {
+  margin: 0;
+}
+
+.money-tax__main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.money-tax__main > span {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #b8860b 10%, var(--surface));
+}
+
+.money-tax__main small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.money-tax__main strong {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-tax__line,
+.money-tax__none {
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.money-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.money-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0.1rem 0 0;
+  accent-color: var(--accent);
+}
+
+/* Settings */
+.money-settings {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.money-settings .shifts__section-hint {
+  margin: 0;
+}
+
+.money-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.money-field input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+@media (min-width: 900px) {
+  .app-main.money {
+    max-width: 640px;
+  }
+}
