@@ -187,7 +187,8 @@
   font-weight: 600;
 }
 
-.money-field input {
+.money-field input,
+.money-field select {
   min-width: 0;
   min-height: 44px;
   padding: 0 0.7rem;
@@ -203,4 +204,50 @@
   .app-main.money {
     max-width: 640px;
   }
+}
+
+/* Payday reminder on the home screen */
+.payday {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: var(--space-2);
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in srgb, #3fa77a 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, #3fa77a 12%, var(--surface));
+  box-shadow: var(--card-shadow);
+}
+
+.payday__icon {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.payday__body {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.payday h2 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.payday p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.payday__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.3rem;
+}
+
+.payday__actions .shifts__action {
+  min-height: 40px;
+  padding: 0 0.9rem;
 }

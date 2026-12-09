@@ -35,16 +35,18 @@ function ActualInput({ value, onChange }: { value: number | undefined; onChange:
 }
 
 /** This month's income, and how much is worth putting aside */
-export function MoneyPage({ doc, status, onChange, shifts, extras, settings }: {
+export function MoneyPage({ doc, status, onChange, shifts, extras, settings, initialMonth }: {
   doc: MoneyDoc
   status: CloudDocStatus
   onChange: (fn: (prev: MoneyDoc) => MoneyDoc) => void
   shifts: ShiftMap
   extras: ExtrasMap
   settings: ShiftSettings
+  /** Open on this month (the payday reminder opens the month that was just paid) */
+  initialMonth?: Date
 }) {
   const sweet = useSweet()
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [month, setMonth] = useState(() => initialMonth ?? new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const key = monthKey(month)
   const est = estimateIncome(month, shifts, extras, settings.pay, doc)
   const actual = doc.actual[key]
@@ -91,7 +93,7 @@ export function MoneyPage({ doc, status, onChange, shifts, extras, settings }: {
         <h2 className="wx-section__title"><Icon name="fileText" size={18} /> ภาษีที่อาจโดน</h2>
         {tax.year === 0 ? (
           <p className="money-tax__none">
-            ✅ ถ้าทุกเดือนได้ประมาณนี้ (ปีละ {bahtShort(tax.yearIncome)}) หักค่าใช้จ่ายและลดหย่อนแล้ว <b>ยังไม่ต้องเสียภาษี</b>
+            ✅ ปี {month.getFullYear() + 543} ได้ประมาณ {bahtShort(tax.yearIncome)} หักค่าใช้จ่ายและลดหย่อนแล้ว <b>ยังไม่ต้องเสียภาษี</b>
             {' '}แต่ถ้ามีเงินเดือนก็ยังต้องยื่นแบบ ภ.ง.ด.91 ช่วง ม.ค.–มี.ค. นะครับ
           </p>
         ) : (
@@ -112,7 +114,9 @@ export function MoneyPage({ doc, status, onChange, shifts, extras, settings }: {
                 : `ที่ทำงานไม่ได้หักไว้ — ควรกันไว้เดือนละ ${bahtShort(tax.month)} สำหรับจ่ายตอนยื่นภาษี ม.ค.–มี.ค. ปีหน้า`}
             </p>
             <p className="shifts__section-hint">
-              คิดจากเดือนนี้ × 12 = {bahtShort(tax.yearIncome)} · หักค่าใช้จ่าย 50% (สูงสุด 100,000) ลดหย่อนส่วนตัว 60,000
+              รายได้ทั้งปี {month.getFullYear() + 543} ประมาณ {bahtShort(tax.yearIncome)}
+              {' '}({tax.known >= 12 ? 'ครบ 12 เดือนจากตารางเวร/สลิป' : `${tax.known} เดือนจากตารางเวร/สลิป อีก ${12 - tax.known} เดือนประมาณจากค่าเฉลี่ย`}
+              {tax.slips > 0 && ` · ใช้ยอดสลิปจริง ${tax.slips} เดือน`}) · หักค่าใช้จ่าย 50% (สูงสุด 100,000) ลดหย่อนส่วนตัว 60,000
               {' '}ประกันสังคม{doc.allowances > 0 && ` และลดหย่อนอื่น ${doc.allowances.toLocaleString('th-TH')}`}
               {' '}เหลือเงินได้สุทธิ {bahtShort(tax.taxable)} · อัตราสูงสุดที่โดน {tax.rate}%
             </p>
@@ -173,6 +177,14 @@ export function MoneyPage({ doc, status, onChange, shifts, extras, settings }: {
           ยอดประมาณใช้เงินเดือนและค่าตอบแทนที่ตั้งไว้ในตารางเวร · ภาษีเป็นการประมาณคร่าว ๆ ตามอัตราขั้นบันได ยอดจริงขึ้นกับรายได้ทั้งปีและลดหย่อนที่ใช้
           {' '}· คำแนะนำเป็นหลักทั่วไป ไม่ใช่คำแนะนำการลงทุนหรือภาษี
         </p>
+        <label className="money-field">
+          <span>เงินเดือนเข้าวันที่ (แอปจะเตือนให้โอนเก็บในหน้าแรก)</span>
+          <select value={doc.payday} onChange={(e) => onChange((prev) => ({ ...prev, payday: Number(e.target.value) }))}>
+            <option value={0}>ไม่ต้องเตือน</option>
+            {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>วันที่ {d}</option>)}
+            <option value={31}>วันสุดท้ายของเดือน</option>
+          </select>
+        </label>
         <DocSyncStatus status={status} />
       </section>
     </main>

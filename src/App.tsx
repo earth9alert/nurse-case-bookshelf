@@ -32,6 +32,7 @@ import { Flashcards } from './components/Flashcards'
 import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
 import { WeatherCard } from './components/WeatherCard'
+import { PaydayCard } from './components/PaydayCard'
 import { useWeather } from './hooks/useWeather'
 import { MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney } from './utils/money'
 import { useShifts } from './hooks/useShifts'
@@ -166,6 +167,7 @@ function App() {
   const weather = useWeather()
   const { value: money, update: updateMoney, status: moneyStatus } =
     useCloudDoc(MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, true)
+  const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
   useEffect(() => {
     const open = () => setSweetOpen(true)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
@@ -679,6 +681,15 @@ function App() {
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
                   />
 
+                  <PaydayCard
+                    doc={money}
+                    shifts={shifts}
+                    extras={shiftExtras}
+                    settings={shiftSettings}
+                    onOpen={(m) => { setMoneyMonth(m); navigate('money') }}
+                    onDone={(key) => updateMoney((prev) => ({ ...prev, nudged: key }))}
+                  />
+
                   <WeatherCard weather={weather} shifts={shifts} onOpen={() => navigate('weather')} />
 
                   {licenseNotice && (
@@ -713,7 +724,7 @@ function App() {
                     <button type="button" onClick={() => navigate('workout')}>
                       <Icon name="run" size={20} /><span>วิ่งลู่</span>
                     </button>
-                    <button type="button" onClick={() => navigate('money')}>
+                    <button type="button" onClick={() => { setMoneyMonth(undefined); navigate('money') }}>
                       <Icon name="wallet" size={20} /><span>การเงิน</span>
                     </button>
                     <button type="button" onClick={() => navigate('year')}>
@@ -946,7 +957,7 @@ function App() {
           />
         )}
         {view === 'money' && (
-          <MoneyPage doc={money} status={moneyStatus} onChange={updateMoney} shifts={shifts} extras={shiftExtras} settings={shiftSettings} />
+          <MoneyPage key={moneyMonth ? moneyMonth.getTime() : 'now'} initialMonth={moneyMonth} doc={money} status={moneyStatus} onChange={updateMoney} shifts={shifts} extras={shiftExtras} settings={shiftSettings} />
         )}
         {view === 'license' && <LicenseTracker doc={license} status={licenseStatus} onChange={updateLicense} />}
         {view === 'workout' && (
