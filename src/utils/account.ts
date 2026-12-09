@@ -8,6 +8,7 @@ import { getSupabase } from '../hooks/useSupabase'
 import { LICENSE_STORAGE_KEY } from './license'
 import { WEIGHT_STORAGE_KEY, WORKOUT_STORAGE_KEY } from './workout'
 import { SWEET_STORAGE_KEY } from './sweet'
+import { WEATHER_CACHE_KEY, WEATHER_SETTINGS_KEY } from './weather'
 
 /** Which account this device's personal data belongs to */
 const ACCOUNT_KEY = 'nurse-bookshelf-account'
@@ -26,7 +27,10 @@ const KEEP_ON_SIGN_OUT = new Set([
   'nurse-bookshelf-reading-settings',
 ])
 
-const PERSONAL_KEYS = [LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY]
+/** One account's own data on this device (the weather place is close to where she lives or works) */
+const PERSONAL_KEYS = [
+  LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY, WEATHER_SETTINGS_KEY, WEATHER_CACHE_KEY,
+]
 
 /** Cache Storage name for case and instrument photos (see vite.config.ts) */
 export const PHOTO_CACHE = 'case-photos'

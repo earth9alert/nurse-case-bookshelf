@@ -240,6 +240,25 @@ const PATHS = {
       <path d="M6.5 11l3-3.2 4.2.4 2.3 3.3 3 .8M10.5 8.5 9 14l3.6 2.6-1.4 5M9 14l-1.6 3.4-3.9.6" />
     </>
   ),
+  mapPin: (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="6.5" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </>
+  ),
+  umbrella: (
+    <>
+      <path d="M3 12a9 9 0 0 1 18 0z" />
+      <path d="M12 12v6.5a2 2 0 0 1-4 0M12 3v0" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

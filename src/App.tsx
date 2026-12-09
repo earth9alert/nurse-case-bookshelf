@@ -31,6 +31,8 @@ import { loadStudyStreak } from './utils/studyStreak'
 import { Flashcards } from './components/Flashcards'
 import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
+import { WeatherCard } from './components/WeatherCard'
+import { useWeather } from './hooks/useWeather'
 import { useShifts } from './hooks/useShifts'
 import { useCloudDoc } from './hooks/useCloudDoc'
 import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
@@ -52,6 +54,7 @@ import './styles/refresh-v3.css'
 import './styles/features.css'
 import './styles/shifts.css'
 import './styles/tools.css'
+import './styles/weather.css'
 import './styles/touch.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
@@ -65,13 +68,14 @@ const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) =
 const InstrumentSets = lazy(() => import('./components/InstrumentSets').then((m) => ({ default: m.InstrumentSets })))
 const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m) => ({ default: m.LicenseTracker })))
 const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m) => ({ default: m.WorkoutPlanner })))
+const WeatherPage = lazy(() => import('./components/WeatherPage').then((m) => ({ default: m.WeatherPage })))
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license' | 'workout'
+  | 'instruments' | 'license' | 'workout' | 'weather'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -83,6 +87,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   instruments: 'เซ็ตเครื่องมือ',
   license: 'ใบประกอบ / CNEU',
   workout: 'วิ่งลู่',
+  weather: 'พยากรณ์อากาศ',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -154,6 +159,7 @@ function App() {
     useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc, true)
   const { value: sweet, update: updateSweet } = useCloudDoc(SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, true)
   const [sweetOpen, setSweetOpen] = useState(false)
+  const weather = useWeather()
   useEffect(() => {
     const open = () => setSweetOpen(true)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
@@ -512,6 +518,7 @@ function App() {
       case 'instruments': return `${instrumentSets.length} เซ็ต · รูป ชื่อ จำนวน`
       case 'license': return 'วันหมดอายุ · CNEU'
       case 'workout': return 'แผนซ้อมตามตารางเวร'
+      case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
     }
   })()
 
@@ -664,6 +671,8 @@ function App() {
                     onOpenCase={openCaseById}
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
                   />
+
+                  <WeatherCard weather={weather} shifts={shifts} onOpen={() => navigate('weather')} />
 
                   {licenseNotice && (
                     <button type="button" className={`license-alert is-${licenseNotice.tone}`} onClick={() => navigate('license')}>
@@ -937,6 +946,7 @@ function App() {
             onOpenSchedule={() => navigate('shifts')}
           />
         )}
+        {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}
