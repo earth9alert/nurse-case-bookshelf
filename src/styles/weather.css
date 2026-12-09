@@ -260,6 +260,58 @@
   line-height: 1.5;
 }
 
+/* How many forecast models see rain */
+.wx-models,
+.wx-models__chip {
+  --conf: #6b7a8f;
+}
+
+.wx-models.is-all,
+.wx-models__chip.is-all { --conf: #2b8fb3; }
+.wx-models.is-some,
+.wx-models__chip.is-some { --conf: #a07a1a; }
+.wx-models.is-none,
+.wx-models__chip.is-none { --conf: #3fa77a; }
+
+.wx-models__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border: 1px dashed color-mix(in srgb, var(--conf) 50%, transparent);
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--conf) 80%, var(--text));
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wx-models {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px dashed color-mix(in srgb, var(--conf) 45%, transparent);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.wx-models > span:last-child {
+  display: grid;
+}
+
+.wx-models strong {
+  color: color-mix(in srgb, var(--conf) 80%, var(--text));
+}
+
+.wx-models small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Forecast screen */
 .wx-section__title {
   display: flex;

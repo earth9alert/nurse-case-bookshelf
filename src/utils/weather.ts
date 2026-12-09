@@ -79,6 +79,9 @@ export interface Hour {
   day: boolean
   /** µg/m³ */
   pm25: number | null
+  /** Chance of rain (%) and rain (mm) by each of MODELS, for how far they agree */
+  mp?: (number | null)[]
+  mr?: (number | null)[]
 }
 
 export interface Day {
@@ -102,6 +105,13 @@ export interface Forecast {
   days: Day[]
 }
 
+/** Forecast models compared for rain (what apps like Windy let you switch between) */
+export const MODELS = [
+  { id: 'ecmwf_ifs025', name: 'ECMWF' },
+  { id: 'gfs_seamless', name: 'GFS' },
+  { id: 'icon_seamless', name: 'ICON' },
+]
+
 const HOURLY = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_gusts_10m,visibility,uv_index,is_day'
 const DAILY = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset'
 const CURRENT = 'temperature_2m,apparent_temperature,weather_code,is_day'
@@ -114,11 +124,20 @@ const arr = (o: unknown, k: string): unknown[] => {
 }
 
 /** Open-Meteo's answers → the compact shape the app keeps */
-export function parseForecast(fj: unknown, aj: unknown, at: number, lat: number, lon: number): Forecast {
+export function parseForecast(fj: unknown, aj: unknown, at: number, lat: number, lon: number, mj: unknown = null): Forecast {
   const h = (fj as Record<string, unknown>)?.hourly
   const d = (fj as Record<string, unknown>)?.daily
   const c = ((fj as Record<string, unknown>)?.current ?? {}) as Record<string, unknown>
   const aq = (aj as Record<string, unknown> | null)?.hourly
+  const mh = (mj as Record<string, unknown> | null)?.hourly
+  const modelAt = new Map<number, number>()
+  arr(mh, 'time').forEach((t, i) => {
+    if (typeof t === 'number') modelAt.set(t, i)
+  })
+  const byModel = (t: number, field: string) => {
+    const i = modelAt.get(t)
+    return i === undefined ? null : MODELS.map((m) => numOrNull(arr(mh, `${field}_${m.id}`)[i]))
+  }
   const pmAt = new Map<number, number>()
   arr(aq, 'time').forEach((t, i) => {
     const v = numOrNull(arr(aq, 'pm2_5')[i])
@@ -139,6 +158,7 @@ export function parseForecast(fj: unknown, aj: unknown, at: number, lat: number,
       uv: num(arr(h, 'uv_index')[i]),
       day: num(arr(h, 'is_day')[i], 1) === 1,
       pm25: pmAt.get(t) ?? null,
+      ...(modelAt.has(t) ? { mp: byModel(t, 'precipitation_probability')!, mr: byModel(t, 'precipitation')! } : {}),
     }]
   })
 
@@ -183,18 +203,24 @@ export async function fetchForecast(place: WeatherPlace, signal?: AbortSignal): 
   }
   const f = new URL('https://api.open-meteo.com/v1/forecast')
   f.search = new URLSearchParams({ ...common, forecast_days: '8', hourly: HOURLY, daily: DAILY, current: CURRENT }).toString()
+  const m = new URL('https://api.open-meteo.com/v1/forecast')
+  m.search = new URLSearchParams({
+    ...common, forecast_days: '8', hourly: 'precipitation,precipitation_probability', models: MODELS.map((x) => x.id).join(','),
+  }).toString()
   const a = new URL('https://air-quality-api.open-meteo.com/v1/air-quality')
   a.search = new URLSearchParams({ ...common, forecast_days: '5', hourly: 'pm2_5' }).toString()
 
-  const [fr, ar] = await Promise.all([
+  const [fr, ar, mr] = await Promise.all([
     fetch(f, { signal }),
-    // Dust is a bonus: the forecast still shows without it
+    // Dust and the model comparison are a bonus: the forecast still shows without them
     fetch(a, { signal }).catch(() => null),
+    fetch(m, { signal }).catch(() => null),
   ])
   if (!fr.ok) throw new Error(`forecast ${fr.status}`)
   const fj: unknown = await fr.json()
   const aj: unknown = ar?.ok ? await ar.json().catch(() => null) : null
-  return parseForecast(fj, aj, Date.now(), place.lat, place.lon)
+  const mj: unknown = mr?.ok ? await mr.json().catch(() => null) : null
+  return parseForecast(fj, aj, Date.now(), place.lat, place.lon, mj)
 }
 
 export function loadForecastCache(place: WeatherPlace | null): Forecast | null {
@@ -359,6 +385,36 @@ export interface RideOutlook {
   temp: number
   tips: Tip[]
   level: Level
+  /** What each model says for the ride (only models with data) */
+  models: ModelView[]
+  /** How many of them see rain */
+  wetModels: number
+}
+
+export interface ModelView {
+  name: string
+  pop: number | null
+  wet: boolean
+}
+
+/** "ทุกโมเดลว่าฝน", "1/3 โมเดลว่าฝน", "ไม่มีโมเดลไหนว่าฝน" */
+export function agreeLabel(o: Pick<RideOutlook, 'models' | 'wetModels'>): string | null {
+  const n = o.models.length
+  if (n < 2) return null
+  if (o.wetModels === n) return `ทุกโมเดลว่าฝน (${n}/${n})`
+  if (o.wetModels === 0) return `ไม่มีโมเดลไหนว่าฝน (0/${n})`
+  return `${o.wetModels}/${n} โมเดลว่าฝน`
+}
+
+function modelViews(hours: Hour[]): ModelView[] {
+  return MODELS.flatMap((m, i) => {
+    const pops = hours.map((h) => h.mp?.[i]).filter((v): v is number => typeof v === 'number')
+    const rains = hours.map((h) => h.mr?.[i]).filter((v): v is number => typeof v === 'number')
+    if (pops.length === 0 && rains.length === 0) return []
+    const pop = pops.length ? Math.max(...pops) : null
+    const wet = (pop !== null && pop >= 50) || rains.some((r) => r >= 0.3)
+    return [{ name: m.name, pop, wet }]
+  })
 }
 
 const LEVELS: Level[] = ['ok', 'info', 'warn', 'danger']
@@ -366,7 +422,7 @@ export const worstLevel = (list: Level[]) => list.reduce<Level>((w, l) => (LEVEL
 
 export function rideOutlook(ride: Ride, f: Forecast): RideOutlook {
   const hours = f.hours.filter((h) => h.t < ride.end && h.t + HOUR > ride.start)
-  if (hours.length === 0) return { ride, hours, code: -1, day: true, pop: 0, temp: 0, tips: [], level: 'ok' }
+  if (hours.length === 0) return { ride, hours, code: -1, day: true, pop: 0, temp: 0, tips: [], level: 'ok', models: [], wetModels: 0 }
 
   const worst = hours.reduce((w, h) => (severity(h.code) > severity(w.code) ? h : w), hours[0])
   const pop = Math.max(...hours.map((h) => h.pop))
@@ -379,6 +435,17 @@ export function rideOutlook(ride: Ride, f: Forecast): RideOutlook {
   const pms = hours.map((h) => h.pm25).filter((v): v is number => v !== null)
   const pm = pms.length ? Math.max(...pms) : null
   const earlier = f.hours.filter((h) => h.t >= ride.start - 3 * HOUR && h.t + HOUR <= ride.start)
+  const models = modelViews(hours)
+  const wetModels = models.filter((m) => m.wet).length
+  const compared = models.length >= 2
+  /** How sure the rain advice is, from how many models agree */
+  const sureness = !compared
+    ? ''
+    : wetModels === models.length
+      ? ' · ทุกโมเดลเห็นตรงกัน'
+      : wetModels === 0
+        ? ' · แต่โมเดลอื่นยังไม่เห็นฝน ดูฟ้าก่อนออก'
+        : ` · ${wetModels}/${models.length} โมเดลว่าฝน ยังไม่แน่นอน ดูฟ้าก่อนออก`
 
   const tips: Tip[] = []
   const add = (kind: TipKind, level: Level, short: string, text: string) => tips.push({ kind, level, short, text })
@@ -391,9 +458,11 @@ export function rideOutlook(ride: Ride, f: Forecast): RideOutlook {
   }
   const rainy = pop >= 60 || rain >= 0.5 || hours.some((h) => isWet(h.code) && h.pop >= 40)
   if (rainy) {
-    add('rain', 'warn', '🧥 เสื้อกันฝน', `ฝนน่าจะตก (โอกาส ${pop}%) — ใส่เสื้อกันฝน ใส่ถุงกันน้ำให้โทรศัพท์ด้วย`)
+    add('rain', 'warn', '🧥 เสื้อกันฝน', `ฝนน่าจะตก (โอกาส ${pop}%) — ใส่เสื้อกันฝน ใส่ถุงกันน้ำให้โทรศัพท์ด้วย${sureness}`)
   } else if (pop >= 30 || hours.some((h) => isWet(h.code))) {
-    add('maybe', 'info', '☂️ อาจมีฝน', `อาจมีฝน (โอกาส ${pop}%) — พกเสื้อกันฝนไว้ใต้เบาะ`)
+    add('maybe', 'info', '☂️ อาจมีฝน', `อาจมีฝน (โอกาส ${pop}%) — พกเสื้อกันฝนไว้ใต้เบาะ${sureness}`)
+  } else if (compared && wetModels >= 2) {
+    add('maybe', 'info', '☂️ อาจมีฝน', `${wetModels}/${models.length} โมเดลบอกว่าอาจมีฝนช่วงนี้ — พกเสื้อกันฝนไว้ใต้เบาะ`)
   }
   if (!rainy && earlier.some((h) => h.rain >= 0.5)) {
     add('wet', 'info', '💦 ถนนเปียก', 'ฝนตกก่อนช่วงนี้ ถนนอาจยังลื่น — ระวังฝาท่อ เส้นสีบนถนน และแอ่งน้ำ')
@@ -435,6 +504,8 @@ export function rideOutlook(ride: Ride, f: Forecast): RideOutlook {
     temp: Math.round(hours[0].temp),
     tips,
     level: worstLevel(tips.map((t) => t.level)),
+    models,
+    wetModels,
   }
 }
 

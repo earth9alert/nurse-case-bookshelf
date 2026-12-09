@@ -237,7 +237,8 @@ export function WeatherPage({ weather, shifts }: { weather: WeatherState; shifts
             <p className="shifts__section-hint">ไม่มีเวรใน 2 วันข้างหน้า · ใส่เวรในตารางเวร แล้วจะเห็นอากาศช่วงขี่รถตรงนี้</p>
           )}
           <p className="shifts__section-hint wx-section__note">
-            นับช่วงขี่รถ {settings.ride} นาทีก่อนเวรเริ่ม และหลังเลิกเวร · เวรต่อกันนับไป–กลับครั้งเดียว
+            นับช่วงขี่รถ {settings.ride} นาทีก่อนเวรเริ่ม และหลังเลิกเวร · เวรต่อกันนับไป–กลับครั้งเดียว ·
+            📊 เทียบ 3 โมเดลพยากรณ์ (ECMWF ยุโรป, GFS สหรัฐฯ, ICON เยอรมนี) ยิ่งเห็นตรงกันยิ่งเชื่อได้
           </p>
         </section>
       )}

@@ -4,7 +4,7 @@ import { useSweet } from '../utils/sweetContext'
 import { sweetRideLine } from '../utils/sweet'
 import type { ShiftMap } from '../utils/shifts'
 import {
-  ageLabel, clock, dayLabel, describe, mainTip, PM_HIGH, PM_VERY_HIGH, rainAhead, rideList, rideMessage, rideOutlook,
+  agreeLabel, ageLabel, clock, dayLabel, describe, mainTip, PM_HIGH, PM_VERY_HIGH, rainAhead, rideList, rideMessage, rideOutlook,
   upcomingRides, worstLevel, type RideOutlook, type TipKind,
 } from '../utils/weather'
 
@@ -15,6 +15,10 @@ export function RideRow({ o, now, full = false }: { o: RideOutlook; now: Date; f
   const { ride } = o
   const wx = o.hours.length ? describe(o.code, o.day) : null
   const going = ride.start <= now.getTime() && now.getTime() < ride.end
+  const agree = agreeLabel(o)
+  const conf = o.wetModels === o.models.length ? 'all' : o.wetModels === 0 ? 'none' : 'some'
+  /** On the card, the model count only where rain is a question */
+  const rainInPlay = o.models.length >= 2 && (o.wetModels > 0 || o.tips.some((t) => ['storm', 'heavy', 'rain', 'maybe'].includes(t.kind)))
   return (
     <li className={`wx-ride is-${o.level}`}>
       <span className="wx-ride__when">
@@ -36,6 +40,15 @@ export function RideRow({ o, now, full = false }: { o: RideOutlook; now: Date; f
       ) : (
         <span className="wx-ride__wx wx-ride__wx--none">ยังไม่มีพยากรณ์</span>
       )}
+      {full && agree && (
+        <p className={`wx-models is-${conf}`}>
+          <span aria-hidden="true">📊</span>
+          <span>
+            <strong>{agree}</strong>
+            <small>{o.models.map((m) => `${m.name} ${m.pop ?? '–'}%`).join(' · ')}</small>
+          </span>
+        </p>
+      )}
       {o.tips.length > 0 &&
         (full ? (
           <ul className="wx-ride__advice">
@@ -48,6 +61,11 @@ export function RideRow({ o, now, full = false }: { o: RideOutlook; now: Date; f
           </ul>
         ) : (
           <span className="wx-ride__tips">
+            {rainInPlay && (
+              <span className={`wx-models__chip is-${conf}`} title="โมเดลพยากรณ์ ECMWF, GFS, ICON">
+                📊 {o.wetModels}/{o.models.length} โมเดลว่าฝน
+              </span>
+            )}
             {o.tips.slice(0, 3).map((t) => (
               <span key={t.kind} className={`wx-chip is-${t.level}`}>{t.short}</span>
             ))}
