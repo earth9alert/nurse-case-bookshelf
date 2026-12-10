@@ -255,6 +255,12 @@ export interface PaySettings {
   baseHours: number
   /** Contracted hours set for one month ('2026-12' → 144): working days differ month to month */
   monthHours?: Record<string, number>
+  /**
+   * Rate changes by the month they start ('2027-01' → { baseSalary: 26500 }). Each month uses the
+   * latest change of each rate up to it, and the rates above before any change, so a raise never
+   * rewrites the months already paid.
+   */
+  changes?: Record<string, Partial<PayRates>>
   /** Per hour worked beyond baseHours in a month */
   otHourly: number
   afternoonBonus: number
@@ -264,11 +270,37 @@ export interface PaySettings {
   prRate: number
 }
 
-/** The pay rates edited as single numbers (everything but the per-month hours) */
-export type PayRate = Exclude<keyof PaySettings, 'monthHours'>
+/** The pay rates edited as single numbers */
+export type PayRate = Exclude<keyof PaySettings, 'monthHours' | 'changes'>
+export type PayRates = Pick<PaySettings, PayRate>
 
-/** A month's contracted hours: its own figure if set, otherwise the usual one */
-export const hoursFor = (pay: PaySettings, month: string) => pay.monthHours?.[month] ?? pay.baseHours
+const RATE_KEYS: PayRate[] = ['baseSalary', 'baseHours', 'otHourly', 'afternoonBonus', 'nightBonus', 'otCaseRate', 'prRate']
+const isMonthKey = (k: string) => /^\d{4}-\d{2}$/.test(k)
+
+/** The rates in force in a month ('2026-12'); `before` leaves out changes from that month itself */
+export function ratesFor(pay: PaySettings, month: string, before = false): PayRates {
+  const r = Object.fromEntries(RATE_KEYS.map((k) => [k, pay[k]])) as PayRates
+  for (const k of Object.keys(pay.changes ?? {}).sort()) {
+    if (k > month || (before && k === month)) break
+    Object.assign(r, pay.changes![k])
+  }
+  return r
+}
+
+/** Change one rate from `month` on; earlier months keep theirs. Setting it back to what it was removes the change. */
+export function setRateFrom(pay: PaySettings, month: string, key: PayRate, value: number): PaySettings {
+  const changes = { ...pay.changes }
+  const entry = { ...changes[month] }
+  if (ratesFor(pay, month, true)[key] === value) delete entry[key]
+  else entry[key] = value
+  if (Object.keys(entry).length) changes[month] = entry
+  else delete changes[month]
+  const { changes: _old, ...rest } = pay
+  return Object.keys(changes).length ? { ...rest, changes } : rest
+}
+
+/** A month's contracted hours: its own figure if set, otherwise the usual one in force then */
+export const hoursFor = (pay: PaySettings, month: string) => pay.monthHours?.[month] ?? ratesFor(pay, month).baseHours
 
 /** Most hours a month can have (31 days × 24) */
 export const MAX_MONTH_HOURS = 744
@@ -326,13 +358,28 @@ export function parseSettings(raw: unknown): ShiftSettings {
     const v = r.pay?.[k]
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) pay[k] = v
   }
+  // Every month is kept: these are her pay records
   const mh = r.pay?.monthHours
   if (mh && typeof mh === 'object') {
     const monthHours: Record<string, number> = {}
-    for (const [k, v] of Object.entries(mh as Record<string, unknown>).slice(-240)) {
-      if (/^\d{4}-\d{2}$/.test(k) && typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONTH_HOURS) monthHours[k] = v
+    for (const [k, v] of Object.entries(mh as Record<string, unknown>)) {
+      if (isMonthKey(k) && typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONTH_HOURS) monthHours[k] = v
     }
     if (Object.keys(monthHours).length) pay.monthHours = monthHours
+  }
+  const ch = r.pay?.changes
+  if (ch && typeof ch === 'object') {
+    const changes: Record<string, Partial<PayRates>> = {}
+    for (const [k, v] of Object.entries(ch as Record<string, unknown>)) {
+      if (!isMonthKey(k) || !v || typeof v !== 'object') continue
+      const entry: Partial<PayRates> = {}
+      for (const f of RATE_KEYS) {
+        const n = (v as Record<string, unknown>)[f]
+        if (typeof n === 'number' && Number.isFinite(n) && n >= 0) entry[f] = n
+      }
+      if (Object.keys(entry).length) changes[k] = entry
+    }
+    if (Object.keys(changes).length) pay.changes = changes
   }
   const teams = { ...DEFAULT_SETTINGS.teams }
   for (const id of TEAM_IDS) {
@@ -384,6 +431,8 @@ export interface MonthPay {
   pr: number
   /** The contracted hours used for this month */
   baseHours: number
+  /** The rates in force that month */
+  rates: PayRates
   base: number
   /** Hours beyond the contracted hours, and their pay */
   otHours: number
@@ -412,7 +461,9 @@ function atHour(key: string, hour: number): Date {
  */
 export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: ExtrasMap, pay: PaySettings, until?: Date): MonthPay {
   // Keys are one month's days, so the first one names the month
-  const baseHours = keys.length ? hoursFor(pay, keys[0].slice(0, 7)) : pay.baseHours
+  const month = keys.length ? keys[0].slice(0, 7) : ''
+  const rates = month ? ratesFor(pay, month) : ratesFor(pay, '0000-00')
+  const baseHours = month ? hoursFor(pay, month) : rates.baseHours
   const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0, off: 0 }
   let hours = 0
   let plannedHours = 0
@@ -437,16 +488,16 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   }
   const salaryHours = Math.min(baseHours, plannedHours)
   const base = !until
-    ? pay.baseSalary
-    : salaryHours > 0 ? Math.round(pay.baseSalary * Math.min(1, hours / salaryHours)) : 0
+    ? rates.baseSalary
+    : salaryHours > 0 ? Math.round(rates.baseSalary * Math.min(1, hours / salaryHours)) : 0
   const otHours = Math.max(0, hours - baseHours)
-  const otHoursPay = otHours * pay.otHourly
-  const afternoonPay = counts.afternoon * pay.afternoonBonus
-  const nightPay = counts.night * pay.nightBonus
-  const otCasePay = otCases * pay.otCaseRate
-  const prPay = pr * pay.prRate
+  const otHoursPay = otHours * rates.otHourly
+  const afternoonPay = counts.afternoon * rates.afternoonBonus
+  const nightPay = counts.night * rates.nightBonus
+  const otCasePay = otCases * rates.otCaseRate
+  const prPay = pr * rates.prRate
   return {
-    counts, hours, workDays, otCases, pr, baseHours,
+    counts, hours, workDays, otCases, pr, baseHours, rates,
     base,
     otHours, otHoursPay,
     hoursShort: Math.max(0, baseHours - hours),

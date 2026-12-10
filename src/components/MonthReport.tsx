@@ -51,13 +51,14 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
   )
 
   const rate = (n: number) => n.toLocaleString('th-TH')
+  const r = summary.rates
   const payRows = [
     { label: `เงินเดือน (${summary.baseHours} ชม.)`, amount: summary.base },
-    { label: `OT ชั่วโมงที่เกิน ${summary.otHours} ชม. × ${rate(pay.otHourly)}`, amount: summary.otHoursPay },
-    { label: `เพิ่มเวรบ่าย ${summary.counts.afternoon} เวร × ${rate(pay.afternoonBonus)}`, amount: summary.afternoonPay },
-    { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(pay.nightBonus)}`, amount: summary.nightPay },
-    { label: `OT case ${summary.otCases} เคส × ${rate(pay.otCaseRate)}`, amount: summary.otCasePay },
-    ...(pay.prRate > 0 ? [{ label: `PR รับคนไข้ ${summary.pr} วัน × ${rate(pay.prRate)}`, amount: summary.prPay }] : []),
+    { label: `OT ชั่วโมงที่เกิน ${summary.otHours} ชม. × ${rate(r.otHourly)}`, amount: summary.otHoursPay },
+    { label: `เพิ่มเวรบ่าย ${summary.counts.afternoon} เวร × ${rate(r.afternoonBonus)}`, amount: summary.afternoonPay },
+    { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(r.nightBonus)}`, amount: summary.nightPay },
+    { label: `OT case ${summary.otCases} เคส × ${rate(r.otCaseRate)}`, amount: summary.otCasePay },
+    ...(r.prRate > 0 ? [{ label: `PR รับคนไข้ ${summary.pr} วัน × ${rate(r.prRate)}`, amount: summary.prPay }] : []),
   ]
 
   const stamp = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`

@@ -1082,6 +1082,58 @@
   font-weight: 500;
 }
 
+.pay-form__intro {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pay-form__field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.pay-form__field .pay-form__note {
+  margin: 0;
+}
+
+.pay-history {
+  grid-column: 1 / -1;
+  font-size: 0.86rem;
+}
+
+.pay-history summary {
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pay-history ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-history li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.pay-history li span {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .pay-form__hours {
   display: grid;
   gap: 0.35rem;

@@ -6,8 +6,8 @@ import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection } from './ShiftMore'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
-  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS,
-  TEAM_IDS, teamLabel, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
+  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
+  shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -383,8 +383,9 @@ interface DaySheetProps {
 }
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
+  const pay = ratesFor(paySettings, dateKey.slice(0, 7))
   const firstRef = useRef<HTMLButtonElement>(null)
   const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
   const isOff = codes.includes('off')
@@ -646,7 +647,47 @@ const PAY_FIELDS: { key: PayRate; label: string; unit: string }[] = [
   { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
 ]
 
-/** Contracted hours: set for the month on display, with the usual figure for months left unset */
+const num = (n: number) => n.toLocaleString('th-TH')
+
+/** 'มกราคม 2570' from '2027-01' */
+const monthNameOf = (key: string) => {
+  const [y, m] = key.split('-').map(Number)
+  return monthLabel(new Date(y, m - 1, 1))
+}
+
+/** One rate as it stands in the month on display; a change starts there and carries on */
+function RateField({ field, month, monthName, pay, onChange }: {
+  field: (typeof PAY_FIELDS)[number]
+  month: string
+  monthName: string
+  pay: PaySettings
+  onChange: (pay: PaySettings) => void
+}) {
+  const value = ratesFor(pay, month)[field.key]
+  const was = ratesFor(pay, month, true)[field.key]
+  const changedHere = pay.changes?.[month]?.[field.key] !== undefined
+  return (
+    <div className="pay-form__field">
+      <label>
+        <span>{field.label}</span>
+        <span className="pay-form__input">
+          <NumberInput value={value} onChange={(v) => onChange(setRateFrom(pay, month, field.key, v))} ariaLabel={`${field.label} ตั้งแต่${monthName}`} />
+          <small>{field.unit}</small>
+        </span>
+      </label>
+      {changedHere && (
+        <p className="pay-form__note">
+          เปลี่ยนตั้งแต่{monthName} (เดิม {num(was)}) ·{' '}
+          <button type="button" className="pay-form__reset" onClick={() => onChange(setRateFrom(pay, month, field.key, was))}>
+            ใช้ค่าเดิม
+          </button>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Contracted hours: set for the month on display only, with the usual figure (from this month on) for months left unset */
 function MonthHoursField({ month, monthName, pay, onChange }: {
   month: string
   monthName: string
@@ -654,6 +695,7 @@ function MonthHoursField({ month, monthName, pay, onChange }: {
   onChange: (pay: PaySettings) => void
 }) {
   const own = pay.monthHours?.[month]
+  const usual = ratesFor(pay, month).baseHours
   const setOwn = (v: number | undefined) => {
     const next = { ...pay.monthHours }
     if (v === undefined) delete next[month]
@@ -664,9 +706,9 @@ function MonthHoursField({ month, monthName, pay, onChange }: {
   return (
     <div className="pay-form__hours">
       <label>
-        <span>ชั่วโมงตามเงินเดือน · {monthName}</span>
+        <span>ชั่วโมงตามเงินเดือน · เฉพาะ{monthName}</span>
         <span className="pay-form__input">
-          <NumberInput value={own ?? pay.baseHours} max={MAX_MONTH_HOURS} onChange={(v) => setOwn(v)} ariaLabel={`ชั่วโมงตามเงินเดือน ${monthName}`} />
+          <NumberInput value={own ?? usual} max={MAX_MONTH_HOURS} onChange={(v) => setOwn(v)} ariaLabel={`ชั่วโมงตามเงินเดือน ${monthName}`} />
           <small>ชม.</small>
         </span>
       </label>
@@ -677,19 +719,41 @@ function MonthHoursField({ month, monthName, pay, onChange }: {
           <>
             ตั้งเฉพาะ{monthName} ·{' '}
             <button type="button" className="pay-form__reset" onClick={() => setOwn(undefined)}>
-              ใช้ชั่วโมงปกติ ({pay.baseHours} ชม.)
+              ใช้ชั่วโมงปกติ ({num(usual)} ชม.)
             </button>
           </>
         )}
       </p>
-      <label>
-        <span>ชั่วโมงปกติ (เดือนที่ไม่ได้ตั้งเฉพาะ)</span>
-        <span className="pay-form__input">
-          <NumberInput value={pay.baseHours} max={MAX_MONTH_HOURS} onChange={(v) => onChange({ ...pay, baseHours: v })} ariaLabel="ชั่วโมงปกติต่อเดือน" />
-          <small>ชม./เดือน</small>
-        </span>
-      </label>
+      <RateField
+        field={{ key: 'baseHours', label: 'ชั่วโมงปกติ (เดือนที่ไม่ได้ตั้งเฉพาะ)', unit: 'ชม./เดือน' }}
+        month={month}
+        monthName={monthName}
+        pay={pay}
+        onChange={onChange}
+      />
     </div>
+  )
+}
+
+/** Every rate change so far, newest first: a record of raises and new rates */
+function RateHistory({ pay }: { pay: PaySettings }) {
+  const entries = Object.entries(pay.changes ?? {}).sort(([a], [b]) => b.localeCompare(a))
+  if (!entries.length) return null
+  const label = (k: PayRate) => (k === 'baseHours' ? 'ชั่วโมงปกติ' : PAY_FIELDS.find((f) => f.key === k)?.label ?? k)
+  return (
+    <details className="pay-history">
+      <summary>ประวัติการเปลี่ยนอัตรา ({entries.length} ครั้ง)</summary>
+      <ul>
+        {entries.map(([m, ch]) => (
+          <li key={m}>
+            <strong>ตั้งแต่{monthNameOf(m)}</strong>
+            <span>
+              {(Object.entries(ch) as [PayRate, number][]).map(([k, v]) => `${label(k)} ${num(v)}`).join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -706,11 +770,11 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
   const [editing, setEditing] = useState(false)
   const rows: { label: string; detail: string; got: number; amount: number; show: boolean }[] = [
     { label: 'เงินเดือน', detail: `${earned.hours} / ${Math.min(summary.baseHours, summary.hours) || summary.baseHours} ชม.`, got: earned.base, amount: summary.base, show: true },
-    { label: 'OT ชั่วโมงที่เกิน', detail: `${earned.otHours} / ${summary.otHours} ชม. × ${pay.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
-    { label: 'เพิ่มเวรบ่าย', detail: `${earned.counts.afternoon} / ${summary.counts.afternoon} เวร × ${pay.afternoonBonus}`, got: earned.afternoonPay, amount: summary.afternoonPay, show: true },
-    { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${pay.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
-    { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${pay.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
-    { label: 'PR รับคนไข้', detail: `${earned.pr} / ${summary.pr} วัน × ${pay.prRate}`, got: earned.prPay, amount: summary.prPay, show: pay.prRate > 0 },
+    { label: 'OT ชั่วโมงที่เกิน', detail: `${earned.otHours} / ${summary.otHours} ชม. × ${summary.rates.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
+    { label: 'เพิ่มเวรบ่าย', detail: `${earned.counts.afternoon} / ${summary.counts.afternoon} เวร × ${summary.rates.afternoonBonus}`, got: earned.afternoonPay, amount: summary.afternoonPay, show: true },
+    { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${summary.rates.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
+    { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${summary.rates.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
+    { label: 'PR รับคนไข้', detail: `${earned.pr} / ${summary.pr} วัน × ${summary.rates.prRate}`, got: earned.prPay, amount: summary.prPay, show: summary.rates.prRate > 0 },
   ]
   const percent = summary.total > 0 ? Math.min(100, Math.round((earned.total / summary.total) * 100)) : 0
   return (
@@ -758,17 +822,15 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
 
       {editing && (
         <div className="pay-form">
+          <p className="pay-form__intro">
+            อัตราของ{monthName} · แก้แล้วมีผลตั้งแต่เดือนนี้เป็นต้นไป เดือนก่อนหน้ายังใช้อัตราเดิม สถิติย้อนหลังไม่เปลี่ยน
+          </p>
           {PAY_FIELDS.map((f) => f.key === 'baseHours' ? (
             <MonthHoursField key={f.key} month={month} monthName={monthName} pay={pay} onChange={onChange} />
           ) : (
-            <label key={f.key}>
-              <span>{f.label}</span>
-              <span className="pay-form__input">
-                <NumberInput value={pay[f.key]} onChange={(v) => onChange({ ...pay, [f.key]: v })} />
-                <small>{f.unit}</small>
-              </span>
-            </label>
+            <RateField key={f.key} field={f} month={month} monthName={monthName} pay={pay} onChange={onChange} />
           ))}
+          <RateHistory pay={pay} />
         </div>
       )}
     </section>
