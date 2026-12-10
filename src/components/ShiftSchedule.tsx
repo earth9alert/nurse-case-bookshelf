@@ -6,8 +6,8 @@ import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection } from './ShiftMore'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
-  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel,
-  type DayExtras, type ExtrasMap, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
+  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS,
+  TEAM_IDS, teamLabel, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -48,6 +48,9 @@ const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 function monthLabel(d: Date) {
   return d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
 }
+
+/** '2026-12' */
+const monthKeyOf = (d: Date) => dayKey(d).slice(0, 7)
 
 function longDate(d: Date) {
   return d.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -298,7 +301,7 @@ export function ShiftSchedule({
         </dl>
       </section>
 
-      <PaySection monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
+      <PaySection month={monthKeyOf(month)} monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
       <button type="button" className="shifts__year-link" onClick={() => onOpenReport(month)}>
         <Icon name="fileText" size={20} />
@@ -633,7 +636,7 @@ function Stepper({ label, value, onChange, min = 0 }: { label: string; value: nu
   )
 }
 
-const PAY_FIELDS: { key: keyof PaySettings; label: string; unit: string }[] = [
+const PAY_FIELDS: { key: PayRate; label: string; unit: string }[] = [
   { key: 'baseSalary', label: 'เงินเดือน', unit: 'บาท' },
   { key: 'baseHours', label: 'ชั่วโมงตามเงินเดือน', unit: 'ชม./เดือน' },
   { key: 'otHourly', label: 'OT ชั่วโมงที่เกิน', unit: 'บาท/ชม.' },
@@ -643,7 +646,56 @@ const PAY_FIELDS: { key: keyof PaySettings; label: string; unit: string }[] = [
   { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
 ]
 
-function PaySection({ monthName, summary, earned, pay, onChange }: {
+/** Contracted hours: set for the month on display, with the usual figure for months left unset */
+function MonthHoursField({ month, monthName, pay, onChange }: {
+  month: string
+  monthName: string
+  pay: PaySettings
+  onChange: (pay: PaySettings) => void
+}) {
+  const own = pay.monthHours?.[month]
+  const setOwn = (v: number | undefined) => {
+    const next = { ...pay.monthHours }
+    if (v === undefined) delete next[month]
+    else next[month] = v
+    const { monthHours: _old, ...rest } = pay
+    onChange(Object.keys(next).length ? { ...rest, monthHours: next } : rest)
+  }
+  return (
+    <div className="pay-form__hours">
+      <label>
+        <span>ชั่วโมงตามเงินเดือน · {monthName}</span>
+        <span className="pay-form__input">
+          <NumberInput value={own ?? pay.baseHours} max={MAX_MONTH_HOURS} onChange={(v) => setOwn(v)} ariaLabel={`ชั่วโมงตามเงินเดือน ${monthName}`} />
+          <small>ชม.</small>
+        </span>
+      </label>
+      <p className="pay-form__note">
+        {own === undefined ? (
+          <>ใช้ชั่วโมงปกติอยู่ · แก้ช่องนี้เพื่อตั้งเฉพาะ{monthName}</>
+        ) : (
+          <>
+            ตั้งเฉพาะ{monthName} ·{' '}
+            <button type="button" className="pay-form__reset" onClick={() => setOwn(undefined)}>
+              ใช้ชั่วโมงปกติ ({pay.baseHours} ชม.)
+            </button>
+          </>
+        )}
+      </p>
+      <label>
+        <span>ชั่วโมงปกติ (เดือนที่ไม่ได้ตั้งเฉพาะ)</span>
+        <span className="pay-form__input">
+          <NumberInput value={pay.baseHours} max={MAX_MONTH_HOURS} onChange={(v) => onChange({ ...pay, baseHours: v })} ariaLabel="ชั่วโมงปกติต่อเดือน" />
+          <small>ชม./เดือน</small>
+        </span>
+      </label>
+    </div>
+  )
+}
+
+function PaySection({ month, monthName, summary, earned, pay, onChange }: {
+  /** '2026-12': the month on display, for its own contracted hours */
+  month: string
   monthName: string
   summary: ReturnType<typeof computeMonthPay>
   /** The same month, counting only what has been worked so far */
@@ -653,7 +705,7 @@ function PaySection({ monthName, summary, earned, pay, onChange }: {
 }) {
   const [editing, setEditing] = useState(false)
   const rows: { label: string; detail: string; got: number; amount: number; show: boolean }[] = [
-    { label: 'เงินเดือน', detail: `${earned.hours} / ${Math.min(pay.baseHours, summary.hours) || pay.baseHours} ชม.`, got: earned.base, amount: summary.base, show: true },
+    { label: 'เงินเดือน', detail: `${earned.hours} / ${Math.min(summary.baseHours, summary.hours) || summary.baseHours} ชม.`, got: earned.base, amount: summary.base, show: true },
     { label: 'OT ชั่วโมงที่เกิน', detail: `${earned.otHours} / ${summary.otHours} ชม. × ${pay.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
     { label: 'เพิ่มเวรบ่าย', detail: `${earned.counts.afternoon} / ${summary.counts.afternoon} เวร × ${pay.afternoonBonus}`, got: earned.afternoonPay, amount: summary.afternoonPay, show: true },
     { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${pay.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
@@ -691,7 +743,7 @@ function PaySection({ monthName, summary, earned, pay, onChange }: {
         </small>
       </div>
       <p className="shifts__section-hint">
-        ทำไปแล้ว {earned.hours} ชม. · ลงเวรทั้งเดือน {summary.hours} / {pay.baseHours} ชม.
+        ทำไปแล้ว {earned.hours} ชม. · ลงเวรทั้งเดือน {summary.hours} / {summary.baseHours} ชม.
         {summary.otHours > 0 ? ` · เกิน ${summary.otHours} ชม. คิดเป็น OT` : summary.hoursShort > 0 ? ` · อีก ${summary.hoursShort} ชม. จะครบ` : ' · ครบพอดี'}
       </p>
 
@@ -706,7 +758,9 @@ function PaySection({ monthName, summary, earned, pay, onChange }: {
 
       {editing && (
         <div className="pay-form">
-          {PAY_FIELDS.map((f) => (
+          {PAY_FIELDS.map((f) => f.key === 'baseHours' ? (
+            <MonthHoursField key={f.key} month={month} monthName={monthName} pay={pay} onChange={onChange} />
+          ) : (
             <label key={f.key}>
               <span>{f.label}</span>
               <span className="pay-form__input">

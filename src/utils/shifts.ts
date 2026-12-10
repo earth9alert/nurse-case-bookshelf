@@ -251,7 +251,10 @@ export const SETTINGS_STORAGE_KEY = SETTINGS_KEY
 export interface PaySettings {
   /** Monthly salary for the contracted hours */
   baseSalary: number
+  /** Contracted hours a month, for months without their own figure */
   baseHours: number
+  /** Contracted hours set for one month ('2026-12' → 144): working days differ month to month */
+  monthHours?: Record<string, number>
   /** Per hour worked beyond baseHours in a month */
   otHourly: number
   afternoonBonus: number
@@ -260,6 +263,15 @@ export interface PaySettings {
   /** Per PR day; 0 = not paid */
   prRate: number
 }
+
+/** The pay rates edited as single numbers (everything but the per-month hours) */
+export type PayRate = Exclude<keyof PaySettings, 'monthHours'>
+
+/** A month's contracted hours: its own figure if set, otherwise the usual one */
+export const hoursFor = (pay: PaySettings, month: string) => pay.monthHours?.[month] ?? pay.baseHours
+
+/** Most hours a month can have (31 days × 24) */
+export const MAX_MONTH_HOURS = 744
 
 export const DEFAULT_PAY: PaySettings = {
   baseSalary: 25500,
@@ -309,10 +321,18 @@ export function parseSettings(raw: unknown): ShiftSettings {
     leave?: Record<string, unknown>
     profile?: Record<string, unknown>
   }
-  const pay = { ...DEFAULT_PAY }
-  for (const k of Object.keys(DEFAULT_PAY) as (keyof PaySettings)[]) {
+  const pay: PaySettings = { ...DEFAULT_PAY }
+  for (const k of Object.keys(DEFAULT_PAY) as PayRate[]) {
     const v = r.pay?.[k]
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) pay[k] = v
+  }
+  const mh = r.pay?.monthHours
+  if (mh && typeof mh === 'object') {
+    const monthHours: Record<string, number> = {}
+    for (const [k, v] of Object.entries(mh as Record<string, unknown>).slice(-240)) {
+      if (/^\d{4}-\d{2}$/.test(k) && typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_MONTH_HOURS) monthHours[k] = v
+    }
+    if (Object.keys(monthHours).length) pay.monthHours = monthHours
   }
   const teams = { ...DEFAULT_SETTINGS.teams }
   for (const id of TEAM_IDS) {
@@ -362,6 +382,8 @@ export interface MonthPay {
   otCases: number
   /** Days on PR */
   pr: number
+  /** The contracted hours used for this month */
+  baseHours: number
   base: number
   /** Hours beyond the contracted hours, and their pay */
   otHours: number
@@ -389,6 +411,8 @@ function atHour(key: string, hour: number): Date {
  * so at the end of the month it matches the full-month figure.
  */
 export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: ExtrasMap, pay: PaySettings, until?: Date): MonthPay {
+  // Keys are one month's days, so the first one names the month
+  const baseHours = keys.length ? hoursFor(pay, keys[0].slice(0, 7)) : pay.baseHours
   const counts: Record<ShiftCode, number> = { morning: 0, afternoon: 0, night: 0, off: 0 }
   let hours = 0
   let plannedHours = 0
@@ -411,21 +435,21 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
     otCases += extras[k]?.ot ?? 0
     if (extras[k]?.team === 'pr') pr += 1
   }
-  const salaryHours = Math.min(pay.baseHours, plannedHours)
+  const salaryHours = Math.min(baseHours, plannedHours)
   const base = !until
     ? pay.baseSalary
     : salaryHours > 0 ? Math.round(pay.baseSalary * Math.min(1, hours / salaryHours)) : 0
-  const otHours = Math.max(0, hours - pay.baseHours)
+  const otHours = Math.max(0, hours - baseHours)
   const otHoursPay = otHours * pay.otHourly
   const afternoonPay = counts.afternoon * pay.afternoonBonus
   const nightPay = counts.night * pay.nightBonus
   const otCasePay = otCases * pay.otCaseRate
   const prPay = pr * pay.prRate
   return {
-    counts, hours, workDays, otCases, pr,
+    counts, hours, workDays, otCases, pr, baseHours,
     base,
     otHours, otHoursPay,
-    hoursShort: Math.max(0, pay.baseHours - hours),
+    hoursShort: Math.max(0, baseHours - hours),
     afternoonPay, nightPay, otCasePay, prPay,
     total: base + otHoursPay + afternoonPay + nightPay + otCasePay + prPay,
   }

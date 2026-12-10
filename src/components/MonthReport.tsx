@@ -52,7 +52,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
 
   const rate = (n: number) => n.toLocaleString('th-TH')
   const payRows = [
-    { label: `เงินเดือน (${pay.baseHours} ชม.)`, amount: summary.base },
+    { label: `เงินเดือน (${summary.baseHours} ชม.)`, amount: summary.base },
     { label: `OT ชั่วโมงที่เกิน ${summary.otHours} ชม. × ${rate(pay.otHourly)}`, amount: summary.otHoursPay },
     { label: `เพิ่มเวรบ่าย ${summary.counts.afternoon} เวร × ${rate(pay.afternoonBonus)}`, amount: summary.afternoonPay },
     { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(pay.nightBonus)}`, amount: summary.nightPay },
@@ -196,7 +196,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                 <h2>สรุป</h2>
                 <ul>
                   <li>เวรเช้า {summary.counts.morning} · บ่าย {summary.counts.afternoon} · ดึก {summary.counts.night} · OFF {summary.counts.off} วัน · ทำงาน {summary.workDays} วัน</li>
-                  <li>ชั่วโมงรวม {summary.hours} ชม. (เกณฑ์ {pay.baseHours} ชม.){summary.otHours ? ` · เกิน ${summary.otHours} ชม.` : ''}</li>
+                  <li>ชั่วโมงรวม {summary.hours} ชม. (เกณฑ์ {summary.baseHours} ชม.){summary.otHours ? ` · เกิน ${summary.otHours} ชม.` : ''}</li>
                   <li>OT case {summary.otCases} เคส{otTotalMinutes ? ` · รวมเวลาที่จดไว้ ${formatMinutes(otTotalMinutes)}` : ''}</li>
                   {LEAVE_TYPES.some((l) => leave[l.id].length) && (
                     <li>วันลา: {LEAVE_TYPES.filter((l) => leave[l.id].length).map((l) => `${l.label} ${leave[l.id].length} วัน`).join(' · ')}</li>
