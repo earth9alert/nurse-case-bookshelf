@@ -221,11 +221,19 @@
   width: 100%;
 }
 
+.anat-figure-port {
+  width: min(100%, 360px);
+  /* While zooming, the picture slides and scales inside this box */
+  overflow: hidden;
+}
+
 .anat-figure {
   display: block;
-  width: min(100%, 360px);
+  width: 100%;
   height: auto;
   max-height: min(64vh, 640px);
+  transform-origin: 0 0;
+  will-change: transform;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -241,8 +249,11 @@
   cursor: grabbing;
 }
 
-.anat-body--colon .anat-figure {
+.anat-body--colon .anat-figure-port {
   width: min(100%, 440px);
+}
+
+.anat-body--colon .anat-figure {
   max-height: min(56vh, 560px);
 }
 
@@ -367,6 +378,13 @@
   stroke: var(--surface);
   stroke-linejoin: round;
   pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+/* The label would grow with the picture while zooming: hide it until the picture settles */
+.anat-figure-port[data-moving] .anat-tag {
+  opacity: 0;
+  transition: none;
 }
 
 .anat-tag.is-picked {

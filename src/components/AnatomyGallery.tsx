@@ -62,11 +62,26 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
     setNaturalSize(null)
   }, [images])
 
+  /** Keep the zoomed image covering the frame: it cannot be dragged away off screen */
+  const limitPan = useCallback((p: PointerPosition, z: number): PointerPosition => {
+    const viewport = viewportRef.current
+    const layer = viewport?.firstElementChild as HTMLElement | null
+    if (!viewport || !layer || z <= 1) return { x: 0, y: 0 }
+    const maxX = Math.max(0, (layer.offsetWidth * z - viewport.clientWidth) / 2)
+    const maxY = Math.max(0, (layer.offsetHeight * z - viewport.clientHeight) / 2)
+    return { x: Math.min(maxX, Math.max(-maxX, p.x)), y: Math.min(maxY, Math.max(-maxY, p.y)) }
+  }, [])
+
+  /** Zoom to `next`, keeping the point `at` (from the frame's middle, in px) where it is */
+  const zoomTo = useCallback((next: number, at: PointerPosition = { x: 0, y: 0 }) => {
+    const z = Math.min(3, Math.max(1, next))
+    setZoom(z)
+    setPan(limitPan({ x: at.x - ((at.x - pan.x) * z) / zoom, y: at.y - ((at.y - pan.y) * z) / zoom }, z))
+  }, [limitPan, pan, zoom])
+
   const changeZoom = useCallback((amount: number) => {
-    const nextZoom = Math.min(3, Math.max(1, Number((zoom + amount).toFixed(2))))
-    setZoom(nextZoom)
-    if (nextZoom === 1) setPan({ x: 0, y: 0 })
-  }, [zoom])
+    zoomTo(Number((zoom + amount).toFixed(2)))
+  }, [zoom, zoomTo])
 
   const resetZoom = () => {
     setZoom(1)
@@ -112,7 +127,7 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
       const [first, second] = [...pointers.values()]
       if (!first || !second) return
       const distance = Math.hypot(second.x - first.x, second.y - first.y)
-      const nextZoom = Math.min(3, Math.max(1, Number((pinch.zoom * distance / pinch.distance).toFixed(2))))
+      const nextZoom = Math.min(3, Math.max(1, (pinch.zoom * distance) / pinch.distance))
       setZoom(nextZoom)
       if (nextZoom === 1) {
         setPan({ x: 0, y: 0 })
@@ -124,19 +139,19 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
       const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
       const centerX = viewport.left + viewport.width / 2
       const centerY = viewport.top + viewport.height / 2
-      setPan({
+      setPan(limitPan({
         x: midpoint.x - centerX - ((pinch.midpoint.x - centerX - pinch.pan.x) / pinch.zoom) * nextZoom,
         y: midpoint.y - centerY - ((pinch.midpoint.y - centerY - pinch.pan.y) / pinch.zoom) * nextZoom,
-      })
+      }, nextZoom))
       return
     }
 
     const start = pointerStart.current
     if (!start || start.pointerId !== e.pointerId) return
-    setPan((current) => ({
+    setPan((current) => limitPan({
       x: current.x + e.clientX - start.x,
       y: current.y + e.clientY - start.y,
-    }))
+    }, zoom))
     pointerStart.current = { ...start, x: e.clientX, y: e.clientY }
   }
 
@@ -170,10 +185,17 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
     setDragging(false)
   }
 
+  // The wheel (and trackpad pinch) zooms by how far it turned, around the pointer
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault()
-    changeZoom(e.deltaY < 0 ? 0.15 : -0.15)
-  }, [changeZoom])
+    const viewport = viewportRef.current?.getBoundingClientRect()
+    if (!viewport) return
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)
+    zoomTo(zoom * Math.exp(-Math.max(-240, Math.min(240, px)) * 0.0022), {
+      x: e.clientX - viewport.left - viewport.width / 2,
+      y: e.clientY - viewport.top - viewport.height / 2,
+    })
+  }, [zoom, zoomTo])
 
   useEffect(() => {
     if (!lightbox) return
@@ -291,9 +313,10 @@ export function AnatomyGallery({ images, title }: AnatomyGalleryProps) {
                 style={{
                   width: fittedSize?.width ?? '100%',
                   height: fittedSize?.height ?? '100%',
-                  left: `calc(50% + ${pan.x}px)`,
-                  top: `calc(50% + ${pan.y}px)`,
-                  transform: `translate(-50%, -50%) scale(${zoom})`,
+                  // Moved only by transform, so the GPU does it without laying the page out again
+                  left: '50%',
+                  top: '50%',
+                  transform: `translate(${pan.x}px, ${pan.y}px) translate(-50%, -50%) scale(${zoom})`,
                 }}
               >
                                 <CloudImg

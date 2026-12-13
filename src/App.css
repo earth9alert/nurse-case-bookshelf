@@ -916,7 +916,13 @@
   position: absolute;
   z-index: 1;
   transform-origin: center;
-  transition: transform 0.15s ease-out;
+  will-change: transform;
+  /* Eases the button and wheel zooms; fingers move it directly (no lag behind a pinch) */
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.anatomy-lightbox__viewport.is-dragging .anatomy-lightbox__image-layer {
+  transition: none;
 }
 
 .anatomy-lightbox__image {
