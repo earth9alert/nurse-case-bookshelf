@@ -467,3 +467,499 @@
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   color: var(--accent-dark);
 }
+
+/* ── Bowel drawn as tubes ── */
+.anat-tube-edge,
+.anat-tube {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.anat-tube-edge {
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 55%, #4a1f17);
+}
+
+.anat-tube {
+  stroke: var(--part, var(--sys));
+}
+
+.anat-part.is-selected .anat-tube {
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--sys));
+}
+
+.anat-part.is-selected .anat-tube-edge {
+  stroke: var(--accent-dark);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 80%, transparent));
+}
+
+@media (hover: hover) {
+  .anat-part:hover .anat-tube-edge {
+    stroke: var(--accent);
+  }
+}
+
+.anat-layer--colon .anat-line {
+  stroke-width: 2.2;
+}
+
+.anat-figure--zoom {
+  width: min(100%, 420px);
+  max-height: 56vh;
+}
+
+/* Faint liver and spleen behind the bowel */
+.colon-backdrop path {
+  fill: color-mix(in srgb, #8f3b2e 12%, transparent);
+  stroke: color-mix(in srgb, #8f3b2e 25%, transparent);
+  stroke-width: 0.4;
+  stroke-dasharray: 1.4 1;
+}
+
+.colon-backdrop text,
+.colon-navel text {
+  fill: var(--text-muted);
+  font-size: 3.6px;
+  font-weight: 700;
+}
+
+.colon-navel circle {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 0.6;
+}
+
+.colon-overlay {
+  pointer-events: none;
+}
+
+/* The scope */
+.colon-scope__under,
+.colon-scope__line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.colon-scope__under {
+  stroke: #fff;
+  stroke-width: 3.4;
+  opacity: 0.85;
+}
+
+.colon-scope__line {
+  stroke: #2a3140;
+  stroke-width: 1.8;
+}
+
+.colon-scope__tip {
+  fill: #2a3140;
+  stroke: #ffd166;
+  stroke-width: 0.9;
+}
+
+/* Where to press */
+.colon-press__dot {
+  fill: color-mix(in srgb, var(--accent) 85%, #fff);
+  stroke: #fff;
+  stroke-width: 0.8;
+}
+
+.colon-press__pulse {
+  fill: color-mix(in srgb, var(--accent) 35%, transparent);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: colon-pulse 1.6s ease-out infinite;
+}
+
+.colon-press text {
+  fill: #fff;
+  font-size: 5.4px;
+  font-weight: 800;
+}
+
+.colon-press__arrow {
+  stroke: var(--accent-dark);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.colon-arrow-head {
+  fill: var(--accent-dark);
+}
+
+@keyframes colon-pulse {
+  from { transform: scale(0.7); opacity: 0.9; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .colon-press__pulse {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* Scope slider */
+.colon-slider {
+  display: grid;
+  gap: 0.2rem;
+  width: min(100%, 420px);
+}
+
+.colon-slider label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.86rem;
+}
+
+.colon-slider label span {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.colon-slider input {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+
+.colon-slider__scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+/* Facts of a segment, with the view through the scope */
+.colon-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.colon-facts dl {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.colon-facts dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.colon-facts dd {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.scope-view {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.scope-view svg {
+  width: 104px;
+  height: 104px;
+}
+
+.scope-view figcaption {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+@media (max-width: 420px) {
+  .colon-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sv-rim {
+  fill: none;
+  stroke: #1d1f24;
+  stroke-width: 4;
+}
+
+.sv-lumen {
+  fill: #250a09;
+}
+
+.sv-fold {
+  fill: none;
+  stroke: rgb(255 228 216 / 0.7);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.sv-fold-shadow {
+  fill: none;
+  stroke: rgb(90 20 18 / 0.45);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+
+.sv-valve {
+  fill: none;
+  stroke: rgb(255 214 200 / 0.85);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 1.5px rgb(80 18 16 / 0.55));
+}
+
+.sv-vessel {
+  fill: none;
+  stroke: rgb(140 46 80 / 0.55);
+  stroke-width: 1.1;
+}
+
+.sv-shadow {
+  fill: rgb(100 118 182 / 0.5);
+  filter: blur(4px);
+}
+
+.sv-shadow--liver {
+  fill: rgb(104 80 150 / 0.55);
+}
+
+.sv-y,
+.sv-y-shadow {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.sv-y {
+  stroke: rgb(255 210 196 / 0.9);
+  stroke-width: 6;
+}
+
+.sv-y-shadow {
+  stroke: rgb(120 40 34 / 0.45);
+  stroke-width: 9;
+}
+
+.sv-orifice {
+  fill: #3a1210;
+}
+
+.sv-ring {
+  fill: none;
+  stroke: rgb(255 210 196 / 0.85);
+  stroke-width: 4.5;
+}
+
+.sv-lip {
+  fill: #efc08f;
+  stroke: rgb(150 84 50 / 0.6);
+  stroke-width: 1.2;
+}
+
+.sv-slit {
+  fill: none;
+  stroke: #3a1210;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.sv-villi {
+  fill: rgb(255 232 220 / 0.6);
+}
+
+.sv-hemorrhoid {
+  fill: rgb(140 70 120 / 0.55);
+}
+
+.sv-shaft {
+  fill: #2b2f36;
+}
+
+.sv-shaft-shine {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Looping scenarios */
+.colon-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.colon-steps dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.colon-steps dd {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.colon-steps__nurse {
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.colon-steps__nurse dt {
+  color: var(--accent-dark);
+}
+
+.colon-steps ol {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.colon-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.colon-steps__num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.colon-steps__num.is-plain {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+
+.colon-scenarios {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.colon-scenarios h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.colon-scenarios h3 svg {
+  color: var(--accent);
+}
+
+.colon-scenarios > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.colon-tips {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.colon-tips details {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.colon-tips summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.colon-tips ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.55;
+}
+
+.colon-tips details p {
+  margin: 0.5rem 0 0;
+  line-height: 1.55;
+}
+
+.colon-tips table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.colon-tips th,
+.colon-tips td {
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.colon-tips th {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.colon-tips__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* My note */
+.anat-mynote {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.anat-mynote label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.anat-mynote textarea {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.anat-mynote textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}

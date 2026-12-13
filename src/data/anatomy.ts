@@ -8,15 +8,19 @@
  * `mirror: 'flip'` draws only the mirrored copy.
  */
 
+import { COLON_PARTS, type ScopeViewKind } from './colon'
+
 export type BodyView = 'front' | 'back'
 
-export type SystemId = 'skeleton' | 'muscle' | 'organ' | 'vessel' | 'region' | 'incision'
+export type SystemId = 'skeleton' | 'muscle' | 'organ' | 'colon' | 'vessel' | 'region' | 'incision'
 
 export interface BodyShape {
   d: string
   mirror?: 'both' | 'flip'
   /** Drawn as a line (vessels, incisions) instead of a filled area */
   line?: boolean
+  /** Drawn as a tube of this width (the bowel) */
+  tube?: number
 }
 
 export interface BodyPart {
@@ -32,6 +36,16 @@ export interface BodyPart {
   back?: BodyShape[]
   /** Overrides the system colour (organs, veins) */
   color?: string
+  /** More labelled facts, e.g. what it looks like through the scope */
+  facts?: { label: string; text: string }[]
+  /** Colonoscopy: distance from the anal verge with a straight scope */
+  cm?: [number, number]
+  /** Colonoscopy: the line the scope follows through this segment */
+  scopePath?: string
+  /** Colonoscopy: which sketch of the view through the scope to show */
+  scopeView?: ScopeViewKind
+  /** Drawing order within its system (higher is on top); the list keeps the data order */
+  z?: number
 }
 
 export interface BodySystem {
@@ -40,12 +54,18 @@ export interface BodySystem {
   color: string
   /** What the system screen shows, under the tabs */
   hint: string
+  /** Zoomed part of the 200 × 450 body to show (default: the whole body) */
+  viewBox?: string
 }
 
 export const BODY_SYSTEMS: BodySystem[] = [
   { id: 'skeleton', label: 'กระดูก', color: '#e2d3b0', hint: 'ผู้ใหญ่มีกระดูก 206 ชิ้น · ภาพนี้แสดงกระดูกหลัก แตะเพื่อดูชื่อ' },
   { id: 'muscle', label: 'กล้ามเนื้อ', color: '#d9736f', hint: 'กล้ามเนื้อหลักชั้นตื้น · ด้านหลังมีกล้ามเนื้ออีกชุด' },
   { id: 'organ', label: 'อวัยวะภายใน', color: '#e7a08f', hint: 'อวัยวะในทรวงอกและช่องท้อง · ไตดูชัดจากด้านหลัง' },
+  {
+    id: 'colon', label: 'ส่องลำไส้ใหญ่', color: '#d98b73', viewBox: '48 144 104 132',
+    hint: 'ลำไส้ใหญ่จากปากทวารถึง cecum · ลากแถบจำลองสอดกล้อง · ดูวิธีช่วยหมอเมื่อกล้องขด',
+  },
   { id: 'vessel', label: 'หลอดเลือด', color: '#d23a3a', hint: 'แดง = หลอดเลือดแดง · น้ำเงิน = หลอดเลือดดำ · จุดคลำชีพจร' },
   { id: 'region', label: 'ช่องท้อง 9 ส่วน', color: '#8fb8de', hint: 'แบ่งด้วยเส้น midclavicular 2 เส้น และเส้น subcostal / intertubercular' },
   { id: 'incision', label: 'แผลผ่าตัด', color: '#5b3f8c', hint: 'ตำแหน่งแผลผ่าตัดที่พบบ่อยในห้องผ่าตัด' },
@@ -571,11 +591,13 @@ export const BODY_PARTS: BodyPart[] = [
   },
 ]
 
+BODY_PARTS.push(...COLON_PARTS)
+
 export const PART_BY_ID = new Map(BODY_PARTS.map((p) => [p.id, p]))
 
 /** The structures of a system drawn in a view, in drawing order */
 export const partsIn = (system: SystemId, view: BodyView) =>
-  BODY_PARTS.filter((p) => p.system === system && p[view]?.length)
+  BODY_PARTS.filter((p) => p.system === system && p[view]?.length).sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
 
 export const hasView = (system: SystemId, view: BodyView) =>
   BODY_PARTS.some((p) => p.system === system && p[view]?.length)
