@@ -33,8 +33,18 @@ function flag(key: string, on?: boolean): boolean {
  * One small document kept on this device and in Supabase (table user_docs, one row per key).
  * The whole document is saved at once; an edit not uploaded yet wins over the cloud copy.
  * Shared documents are seen by every signed-in member; personal ones only by the account's owner.
+ * With `merge`, the cloud copy and this device's copy are merged instead of one replacing the
+ * other, on download and right before each upload (for lists added to from more than one device).
+ * `merge` must keep deletions itself (e.g. a list of deleted ids), or merging brings them back.
+ * `parse` and `merge` must be stable (module-level) functions.
  */
-export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: unknown) => T, personal = false) {
+export function useCloudDoc<T>(
+  docKey: string,
+  storageKey: string,
+  parse: (raw: unknown) => T,
+  personal = false,
+  merge?: (local: T, remote: T) => T,
+) {
   const cloud = isSupabaseEnabled()
   const ownerId = useCallback(() => (personal ? getCurrentUserId() : getAnonymousUserId()), [personal])
   const pendingKey = `${storageKey}-pending`
@@ -44,6 +54,13 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
   const timer = useRef<number | undefined>(undefined)
   const busy = useRef(false)
   const missing = useRef(false)
+
+  /** Take a merged copy as the current value (on screen and on this device) */
+  const adopt = useCallback((next: T) => {
+    valueRef.current = next
+    writeLocal(storageKey, next)
+    setValue(next)
+  }, [storageKey])
 
   const push = useCallback(async () => {
     window.clearTimeout(timer.current)
@@ -59,24 +76,31 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
     }
     busy.current = true
     setStatus('syncing')
-    const snap = valueRef.current
-    const result = await uploadUserDoc(owner, docKey, snap)
-    busy.current = false
-    if (!result.ok) {
-      if (result.missingTable) {
+    const failed = (missingTable: boolean) => {
+      busy.current = false
+      if (missingTable) {
         missing.current = true
         setStatus('missing-table')
       } else {
         setStatus('error')
         timer.current = window.setTimeout(() => void push(), RETRY_MS)
       }
-      return
     }
+    if (merge) {
+      // Another device may have added to it since this one last looked: keep both
+      const remote = await downloadUserDoc(owner, docKey)
+      if (!remote.ok) return failed(remote.missingTable)
+      if (remote.data) adopt(merge(valueRef.current, parse(remote.data.data)))
+    }
+    const snap = valueRef.current
+    const result = await uploadUserDoc(owner, docKey, snap)
+    if (!result.ok) return failed(result.missingTable)
+    busy.current = false
     if (valueRef.current === snap) {
       flag(pendingKey, false)
       setStatus('synced')
     } else void push()
-  }, [cloud, docKey, ownerId, pendingKey])
+  }, [adopt, cloud, docKey, merge, ownerId, parse, pendingKey])
 
   const pull = useCallback(async () => {
     if (!cloud || busy.current) return
@@ -100,12 +124,19 @@ export function useCloudDoc<T>(docKey: string, storageKey: string, parse: (raw: 
       void push()
       return
     }
-    const next = parse(result.data.data)
-    valueRef.current = next
-    writeLocal(storageKey, next)
-    setValue(next)
+    const remote = parse(result.data.data)
+    if (merge) {
+      // Keep anything only this device has (e.g. kept from before it synced), then send it up
+      const merged = merge(valueRef.current, remote)
+      adopt(merged)
+      if (JSON.stringify(merged) !== JSON.stringify(remote)) {
+        flag(pendingKey, true)
+        void push()
+        return
+      }
+    } else adopt(remote)
     setStatus('synced')
-  }, [cloud, docKey, ownerId, parse, pendingKey, push, storageKey])
+  }, [adopt, cloud, docKey, merge, ownerId, parse, pendingKey, push])
 
   useEffect(() => {
     if (!cloud) return

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icon'
+import { DocSyncStatus } from './DocSyncStatus'
+import type { CloudDocStatus } from '../hooks/useCloudDoc'
 import { bbpsResult, clock } from '../data/scope'
 import {
   STATS_PERIODS, monthCounts, percent, periodRange, statsOf, statsText,
@@ -8,7 +10,11 @@ import {
 import { copyText } from '../utils/copyText'
 
 /** Her colonoscopy numbers: cases, jars and the team's quality figures, per month or year */
-export function ScopeStatsCard({ log, onDelete }: { log: ScopeLogEntry[]; onDelete: (id: string) => void }) {
+export function ScopeStatsCard({ log, status, onDelete }: {
+  log: ScopeLogEntry[]
+  status: CloudDocStatus
+  onDelete: (id: string) => void
+}) {
   const [period, setPeriod] = useState<StatsPeriod>('month')
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -166,8 +172,12 @@ export function ScopeStatsCard({ log, onDelete }: { log: ScopeLogEntry[]; onDele
           )}
         </>
       )}
+      <DocSyncStatus status={status} />
       <p className="shifts__section-hint">
-        นับเฉพาะเคสที่กดบันทึก · เก็บในเครื่องนี้เท่านั้น · ตัวเลขคุณภาพเป็นภาพรวมของทีม ไม่ใช่ตัวชี้วัดทางการ (เกณฑ์ 6 นาทีใช้กับเคสคัดกรองที่ไม่ได้ตัดติ่งเนื้อ)
+        นับเฉพาะเคสที่กดบันทึก ·{' '}
+        {status === 'local' ? 'เก็บในเครื่องนี้' : 'ซิงก์ในบัญชีของคุณ เห็นเฉพาะคุณ ใช้ได้ทุกเครื่องที่เข้าระบบ'} · มีแค่เวลา
+        คะแนน และจำนวนขวด ไม่มีข้อมูลผู้ป่วย · ตัวเลขคุณภาพเป็นภาพรวมของทีม ไม่ใช่ตัวชี้วัดทางการ (เกณฑ์ 6
+        นาทีใช้กับเคสคัดกรองที่ไม่ได้ตัดติ่งเนื้อ)
       </p>
     </section>
   )

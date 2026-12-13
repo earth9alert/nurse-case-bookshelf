@@ -1,7 +1,8 @@
 /**
  * Her own record of the colonoscopies she assisted, for counting cases (workload, CNEU) and a
- * rough view of the team's quality numbers. Counts and times only, nothing about the patient,
- * and kept on this device only.
+ * rough view of the team's quality numbers. Counts and times only, nothing about the patient.
+ * Synced as her own document (only her account can read it); the case in progress stays on the
+ * device.
  */
 import {
   WITHDRAWAL_GOAL_MS, bbpsResult, clock, insertionMs, pausedMsOf, withdrawalMs,
@@ -10,10 +11,13 @@ import {
 
 /** The case in progress */
 export const SCOPE_STORAGE_KEY = 'nurse-bookshelf-scope'
-/** Finished cases */
+/** Finished cases: on this device, and her personal cloud document */
 export const SCOPE_LOG_KEY = 'nurse-bookshelf-scope-log'
+export const SCOPE_LOG_DOC_KEY = 'scope-log'
 /** Plenty for years of lists; the oldest go first */
 const MAX_ENTRIES = 3000
+/** Remembered deletions, so another device's copy does not bring them back */
+const MAX_DELETED = 3000
 
 export interface ScopeLogEntry {
   id: string
@@ -55,38 +59,60 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const score = (v: unknown): BbpsScore | null => (v === 0 || v === 1 || v === 2 || v === 3 ? v : null)
 const count = (v: unknown) => Math.min(99, Math.floor(num(v) ?? 0))
 
-export function loadLog(): ScopeLogEntry[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SCOPE_LOG_KEY) ?? '[]') as unknown
-    if (!Array.isArray(raw)) return []
-    return raw
-      .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string' && num((e as { at?: unknown }).at) != null)
-      .map((e) => {
-        const b = Array.isArray(e.bbps) ? e.bbps : []
-        return {
-          id: e.id as string,
-          at: e.at as number,
-          insertionMs: num(e.insertionMs),
-          withdrawalMs: num(e.withdrawalMs),
-          pausedMs: num(e.pausedMs) ?? 0,
-          cecum: e.cecum === true,
-          bbps: [score(b[0]), score(b[1]), score(b[2])] as Bbps,
-          polypJars: count(e.polypJars),
-          biopsyJars: count(e.biopsyJars),
-          methods: (Array.isArray(e.methods) ? e.methods : []).filter((m): m is PolypMethod => (POLYP_METHODS as readonly unknown[]).includes(m)),
-        }
-      })
-      .sort((a, b) => a.at - b.at)
-  } catch {
-    return []
+function parseEntry(e: unknown): ScopeLogEntry | null {
+  if (!e || typeof e !== 'object') return null
+  const r = e as Record<string, unknown>
+  const at = num(r.at)
+  if (typeof r.id !== 'string' || !r.id || at == null) return null
+  const b = Array.isArray(r.bbps) ? r.bbps : []
+  return {
+    id: r.id.slice(0, 40),
+    at,
+    insertionMs: num(r.insertionMs),
+    withdrawalMs: num(r.withdrawalMs),
+    pausedMs: num(r.pausedMs) ?? 0,
+    cecum: r.cecum === true,
+    bbps: [score(b[0]), score(b[1]), score(b[2])],
+    polypJars: count(r.polypJars),
+    biopsyJars: count(r.biopsyJars),
+    methods: (Array.isArray(r.methods) ? r.methods : [])
+      .filter((m): m is PolypMethod => (POLYP_METHODS as readonly unknown[]).includes(m))
+      .slice(0, 99),
   }
 }
 
-export function saveLog(log: ScopeLogEntry[]): void {
-  try {
-    localStorage.setItem(SCOPE_LOG_KEY, JSON.stringify(log.slice(-MAX_ENTRIES)))
-  } catch { /* storage full: keeps what was there */ }
+/** The finished cases, oldest first, and the ids deleted (kept so a deletion syncs too) */
+export interface ScopeLogDoc {
+  entries: ScopeLogEntry[]
+  deleted: string[]
 }
+
+function tidy(entries: ScopeLogEntry[], deleted: string[]): ScopeLogDoc {
+  const gone = new Set(deleted)
+  const byId = new Map<string, ScopeLogEntry>()
+  for (const e of entries) if (!gone.has(e.id)) byId.set(e.id, e)
+  return {
+    entries: [...byId.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).slice(-MAX_ENTRIES),
+    deleted: [...gone].slice(-MAX_DELETED),
+  }
+}
+
+/** From storage or the cloud (the first version on the device kept a bare list) */
+export function parseScopeLog(raw: unknown): ScopeLogDoc {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { entries?: unknown; deleted?: unknown }
+  const list = Array.isArray(raw) ? raw : Array.isArray(r.entries) ? r.entries : []
+  const deleted = Array.isArray(r.deleted) ? r.deleted.filter((x): x is string => typeof x === 'string') : []
+  return tidy(list.map(parseEntry).filter((e): e is ScopeLogEntry => e !== null), deleted)
+}
+
+/** Both devices' cases, without the ones either deleted */
+export function mergeScopeLog(local: ScopeLogDoc, remote: ScopeLogDoc): ScopeLogDoc {
+  return tidy([...remote.entries, ...local.entries], [...remote.deleted, ...local.deleted])
+}
+
+export const addEntry = (doc: ScopeLogDoc, e: ScopeLogEntry): ScopeLogDoc => tidy([...doc.entries, e], doc.deleted)
+
+export const removeEntry = (doc: ScopeLogDoc, id: string): ScopeLogDoc => tidy(doc.entries, [...doc.deleted, id])
 
 /* ── Periods ── */
 

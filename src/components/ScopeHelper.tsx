@@ -9,7 +9,11 @@ import {
   type Aldrete, type AldreteScore, type Bbps, type BbpsScore, type Jar, type JarKind, type PolypMethod, type ScopeTimes,
   type SiteId,
 } from '../data/scope'
-import { SCOPE_STORAGE_KEY, entryFrom, loadLog, saveLog, type ScopeLogEntry } from '../data/scopeLog'
+import {
+  SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, SCOPE_STORAGE_KEY, addEntry, entryFrom, mergeScopeLog, parseScopeLog, removeEntry,
+  type ScopeLogEntry,
+} from '../data/scopeLog'
+import { useCloudDoc } from '../hooks/useCloudDoc'
 import { ScopeStatsCard } from './ScopeStatsCard'
 import { copyText } from '../utils/copyText'
 import { samplePath, type Point } from '../utils/pathGeom'
@@ -148,7 +152,10 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === '1')
   const [copied, setCopied] = useState<'jars' | 'all' | 'fail' | null>(null)
   const [confirm, setConfirm] = useState<'timer' | 'all' | null>(null)
-  const [log, setLog] = useState<ScopeLogEntry[]>(loadLog)
+  // Finished cases: her own cloud document (merged, so two devices can both add)
+  const { value: logDoc, update: updateLog, status: logStatus } =
+    useCloudDoc(SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, true, mergeScopeLog)
+  const log = logDoc.entries
   /** The case just saved, to take back if that was a mistake */
   const [saved, setSaved] = useState<{ entry: ScopeLogEntry; prev: ScopeState; nth: number } | null>(null)
   const audio = useRef<AudioContext | null>(null)
@@ -270,27 +277,22 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
       return { ...s, aldrete: a }
     })
 
-  const writeLog = (next: ScopeLogEntry[]) => {
-    setLog(next)
-    saveLog(next)
-  }
   // Save this case to the statistics and start the next one
   const saveCase = () => {
     const entry = entryFrom(uid(), times, bbps, jars, Date.now())
-    const next = [...log, entry].sort((x, y) => x.at - y.at)
     const month = new Date(entry.at)
-    const nth = next.filter((e) => {
+    const nth = [...log, entry].filter((e) => {
       const d = new Date(e.at)
       return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth()
     }).length
-    writeLog(next)
+    updateLog((doc) => addEntry(doc, entry))
     setSaved({ entry, prev: state, nth })
     setState(fresh())
     setConfirm(null)
   }
   const undoSave = () => {
     if (!saved) return
-    writeLog(log.filter((e) => e.id !== saved.entry.id))
+    updateLog((doc) => removeEntry(doc, saved.entry.id))
     setState(saved.prev)
     setSaved(null)
   }
@@ -673,7 +675,7 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
           </button>
         </div>
         {copied === 'fail' && <p className="scope-verdict is-bad" role="status">คัดลอกไม่ได้ในเบราว์เซอร์นี้ — กดค้างที่ข้อความเพื่อเลือกแทน</p>}
-        <p className="shifts__section-hint">เก็บในเครื่องนี้เท่านั้น ไม่ซิงก์ขึ้น cloud · เป็นตัวช่วยจด ไม่แทนบันทึกของหน่วยงาน</p>
+        <p className="shifts__section-hint">เคสที่กำลังทำอยู่เก็บในเครื่องนี้เท่านั้น · เป็นตัวช่วยจด ไม่แทนบันทึกของหน่วยงาน</p>
         {hasAnything && (
           <button
             type="button"
@@ -688,7 +690,7 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
       </section>
 
       {/* ── Her own numbers ── */}
-      <ScopeStatsCard log={log} onDelete={(id) => writeLog(log.filter((e) => e.id !== id))} />
+      <ScopeStatsCard log={log} status={logStatus} onDelete={(id) => updateLog((doc) => removeEntry(doc, id))} />
     </main>
   )
 }
