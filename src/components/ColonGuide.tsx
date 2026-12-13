@@ -293,7 +293,6 @@ export function ScenarioCard({ scenario, note, onNote }: { scenario: LoopScenari
   return (
     <>
       <header>
-        <span className="anat-info__badge">ช่วยหมอเมื่อกล้องขด</span>
         <h2>{scenario.title}</h2>
       </header>
       <dl className="colon-steps">

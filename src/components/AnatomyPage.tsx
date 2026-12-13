@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from './Icon'
+import { AnatomyFigure } from './AnatomyFigure'
 import {
   ColonBackdrop, ColonFacts, ColonOverlay, ColonTips, MyNote, ScenarioCard, ScenarioPicker, ScopeSlider,
 } from './ColonGuide'
@@ -9,14 +10,15 @@ import {
   ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, withNote,
 } from '../utils/anatomyNotes'
 import {
-  BODY_OUTLINE, BODY_PARTS, BODY_SYSTEMS, LANDMARKS, PART_BY_ID, SYSTEM_BY_ID, hasView, partsIn,
-  type BodyPart, type BodyShape, type BodyView, type SystemId,
+  BODY_PARTS, BODY_SYSTEMS, PART_BY_ID, SYSTEM_BY_ID, hasView, partsIn,
+  type BodyPart, type BodyView, type SystemId,
 } from '../data/anatomy'
 import { LOOP_SCENARIOS, SCENARIO_BY_ID, segmentAt, type LoopScenario } from '../data/colon'
 
-const MIRROR = 'matrix(-1 0 0 1 200 0)'
 const FULL_BODY = '0 0 200 450'
 const SYSTEM_KEY = 'nurse-bookshelf-anatomy-system'
+/** Below this width the details open as a sheet from the bottom */
+const PHONE = '(max-width: 759px)'
 
 /** Systems drawn over faint ribs and pelvis, so you can tell where you are */
 const NEEDS_LANDMARKS: SystemId[] = ['organ', 'colon', 'vessel', 'region', 'incision']
@@ -29,30 +31,8 @@ function loadSystem(): SystemId {
   return 'organ'
 }
 
-function Shapes({ shapes }: { shapes: BodyShape[] }) {
-  return (
-    <>
-      {shapes.flatMap((s, i) => {
-        const copies = s.mirror === 'both' ? [undefined, MIRROR] : s.mirror === 'flip' ? [MIRROR] : [undefined]
-        return copies.map((transform, j) => (
-          <g key={`${i}-${j}`} transform={transform}>
-            {(s.line || s.tube) && <path d={s.d} className="anat-hit" />}
-            {s.tube ? (
-              <>
-                <path d={s.d} className="anat-tube-edge" style={{ strokeWidth: s.tube + 1.4 }} />
-                <path d={s.d} className="anat-tube" style={{ strokeWidth: s.tube }} />
-              </>
-            ) : (
-              <path d={s.d} className={s.line ? 'anat-line' : 'anat-fill'} />
-            )}
-          </g>
-        ))
-      })}
-    </>
-  )
-}
-
 const firstView = (p: BodyPart): BodyView => (p.front?.length ? 'front' : 'back')
+const isPhone = () => window.matchMedia(PHONE).matches
 
 function cardsForSystem(system: SystemId): Flashcard[] {
   const sys = SYSTEM_BY_ID.get(system)!
@@ -95,7 +75,11 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
   const [scenarioId, setScenarioId] = useState<string | null>(null)
   const [depth, setDepth] = useState(0)
   const [query, setQuery] = useState('')
-  const infoRef = useRef<HTMLElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLElement>(null)
+  const tabRefs = useRef(new Map<SystemId, HTMLButtonElement>())
+  const swipe = useRef<{ y: number; id: number } | null>(null)
   const { value: notesDoc, update: updateNotes } =
     useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
 
@@ -107,8 +91,13 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
   const systemParts = useMemo(() => BODY_PARTS.filter((p) => p.system === system), [system])
   const selected = selectedId ? PART_BY_ID.get(selectedId) ?? null : null
   const scenario = isColon && scenarioId ? SCENARIO_BY_ID.get(scenarioId) ?? null : null
+  const open = Boolean(selected || scenario)
   const index = selected ? systemParts.indexOf(selected) : -1
-  const lit = scenario ? new Set(scenario.highlight) : new Set(selectedId ? [selectedId] : [])
+  const lit = useMemo(
+    () => (scenario ? new Set(scenario.highlight) : new Set(selectedId ? [selectedId] : [])),
+    [scenario, selectedId],
+  )
+  const deck = useMemo(() => cardsForSystem(system), [system])
 
   const results = useMemo<SearchHit[]>(() => {
     const q = query.trim().toLowerCase()
@@ -129,9 +118,29 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
     ].slice(0, 12)
   }, [query])
 
+  /** Bring the active tab into view (the row scrolls sideways on phones) */
+  const showTab = (id: SystemId) =>
+    requestAnimationFrame(() => tabRefs.current.get(id)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }))
+
+  useEffect(() => {
+    tabRefs.current.get(loadSystem())?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [])
+
   const setSystem = (id: SystemId) => {
     setSystemState(id)
+    showTab(id)
     try { localStorage.setItem(SYSTEM_KEY, id) } catch { /* ignore */ }
+  }
+
+  /**
+   * On a phone the details cover the lower part of the screen, so bring the picture up
+   * under the header (also when picking from the list further down)
+   */
+  const showFigure = () => {
+    if (!isPhone() || !stageRef.current) return
+    const header = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0
+    const gap = stageRef.current.getBoundingClientRect().top - header - 6
+    if (Math.abs(gap) > 12) window.scrollBy({ top: gap, behavior: 'smooth' })
   }
 
   const pickSystem = (id: SystemId) => {
@@ -144,16 +153,20 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
   const select = (p: BodyPart) => {
     if (p.system !== system) setSystem(p.system)
     if (!p[view]?.length) setView(firstView(p))
+    showFigure()
     setSelectedId(p.id)
     setScenarioId(null)
+    sheetRef.current?.scrollTo({ top: 0 })
   }
 
   const pickScenario = (s: LoopScenario | null) => {
     if (system !== 'colon') setSystem('colon')
     setView('front')
+    if (s) showFigure()
     setScenarioId(s?.id ?? null)
     setSelectedId(null)
     setDepth(0)
+    sheetRef.current?.scrollTo({ top: 0 })
   }
 
   const slide = (cm: number) => {
@@ -162,201 +175,232 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
     setSelectedId(cm > 0 ? segmentAt(cm).id : null)
   }
 
+  const close = () => {
+    setSelectedId(null)
+    setScenarioId(null)
+    setExpanded(false)
+  }
+
   const step = (by: number) => {
+    if (scenario) {
+      const i = LOOP_SCENARIOS.indexOf(scenario)
+      pickScenario(LOOP_SCENARIOS[(i + by + LOOP_SCENARIOS.length) % LOOP_SCENARIOS.length])
+      return
+    }
     const next = systemParts[(index + by + systemParts.length) % systemParts.length]
     if (next) select(next)
   }
 
-  const onPartKey = (e: KeyboardEvent, p: BodyPart) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      select(p)
+  // ← / → step through, Escape closes the details (before the app's own Escape goes back)
+  const stepRef = useRef(step)
+  const closeRef = useRef(close)
+  useEffect(() => {
+    stepRef.current = step
+    closeRef.current = close
+  })
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const el = document.activeElement
+      if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      if (e.key === 'Escape') {
+        // Only close the details: the app's own Escape would leave the page
+        e.stopImmediatePropagation()
+        closeRef.current()
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        stepRef.current(e.key === 'ArrowRight' ? 1 : -1)
+      }
     }
-  }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open])
 
-  const clearSelection = () => {
-    setSelectedId(null)
-    setScenarioId(null)
+  // Swipe the sheet's handle: up opens it fully, down makes it small or closes it
+  const onSwipeStart = (e: ReactPointerEvent) => {
+    swipe.current = { y: e.clientY, id: e.pointerId }
+  }
+  const onSwipeEnd = (e: ReactPointerEvent) => {
+    const s = swipe.current
+    swipe.current = null
+    if (!s || s.id !== e.pointerId) return
+    const dy = e.clientY - s.y
+    if (Math.abs(dy) < 8) setExpanded((v) => !v)
+    else if (dy < -30) setExpanded(true)
+    else if (dy > 40) {
+      if (expanded) setExpanded(false)
+      else close()
+    }
   }
 
   const noteFor = (key: string) => notesDoc.notes[key] ?? ''
   const setNote = (key: string, text: string) => updateNotes((prev) => withNote(prev, key, text))
 
-  const left = view === 'front' ? 'ขวา' : 'ซ้าย'
-  const right = view === 'front' ? 'ซ้าย' : 'ขวา'
-  const showInfo = () => infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const sides: [string, string] = view === 'front' ? ['ขวา', 'ซ้าย'] : ['ซ้าย', 'ขวา']
+  const position = scenario
+    ? `${LOOP_SCENARIOS.indexOf(scenario) + 1}/${LOOP_SCENARIOS.length}`
+    : `${index + 1}/${systemParts.length}`
 
   return (
-    <main className="app-main anat" id="main">
-      <label className="anat-search">
-        <Icon name="search" size={18} />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="ค้นหา เช่น ตับ, femur, sigmoid, กดท้อง"
-          aria-label="ค้นหาอวัยวะ"
-        />
-      </label>
-      {query.trim() && (
-        <div className="anat-results" role="list">
-          {results.length === 0 && <p className="anat-results__none">ไม่พบ “{query.trim()}”</p>}
-          {results.map((hit) =>
-            hit.kind === 'part' ? (
-              <button key={hit.part.id} type="button" role="listitem" onClick={() => { select(hit.part); setQuery('') }}>
-                <strong>{hit.part.th}</strong>
-                <span>{hit.part.en} · {SYSTEM_BY_ID.get(hit.part.system)!.label}</span>
-              </button>
-            ) : (
-              <button key={hit.scenario.id} type="button" role="listitem" onClick={() => { pickScenario(hit.scenario); setQuery('') }}>
-                <strong>{hit.scenario.title}</strong>
-                <span>ช่วยหมอเมื่อกล้องขด · ส่องลำไส้ใหญ่</span>
-              </button>
-            ),
+    <main className={`app-main anat${open ? ' has-sheet' : ''}${expanded ? ' is-expanded' : ''}`} id="main">
+      <div className="anat-top">
+        <label className="anat-search">
+          <Icon name="search" size={18} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="ค้นหา เช่น ตับ, femur, sigmoid, กดท้อง"
+            aria-label="ค้นหาอวัยวะ"
+          />
+          {query && (
+            <button type="button" className="anat-search__clear" onClick={() => setQuery('')} aria-label="ล้างคำค้น">
+              <Icon name="x" size={16} />
+            </button>
           )}
-        </div>
-      )}
+        </label>
+        {query.trim() && (
+          <div className="anat-results" role="list">
+            {results.length === 0 && <p className="anat-results__none">ไม่พบ “{query.trim()}”</p>}
+            {results.map((hit) =>
+              hit.kind === 'part' ? (
+                <button key={hit.part.id} type="button" role="listitem" onClick={() => { select(hit.part); setQuery('') }}>
+                  <span className="anat-results__dot" style={{ background: hit.part.color ?? SYSTEM_BY_ID.get(hit.part.system)!.color }} />
+                  <strong>{hit.part.th}</strong>
+                  <span>{hit.part.en} · {SYSTEM_BY_ID.get(hit.part.system)!.label}</span>
+                </button>
+              ) : (
+                <button key={hit.scenario.id} type="button" role="listitem" onClick={() => { pickScenario(hit.scenario); setQuery('') }}>
+                  <span className="anat-results__dot" style={{ background: SYSTEM_BY_ID.get('colon')!.color }} />
+                  <strong>{hit.scenario.title}</strong>
+                  <span>ช่วยหมอเมื่อกล้องขด · ส่องลำไส้ใหญ่</span>
+                </button>
+              ),
+            )}
+          </div>
+        )}
 
-      <div className="anat-systems" role="tablist" aria-label="ระบบ">
-        {BODY_SYSTEMS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={s.id === system}
-            className={s.id === system ? 'is-active' : ''}
-            style={{ '--sys': s.color } as CSSProperties}
-            onClick={() => pickSystem(s.id)}
-          >
-            <span className="anat-systems__dot" aria-hidden="true" />
-            {s.label}
-          </button>
-        ))}
+        <div className="anat-systems" role="tablist" aria-label="ระบบ">
+          {BODY_SYSTEMS.map((s) => (
+            <button
+              key={s.id}
+              ref={(el) => { if (el) tabRefs.current.set(s.id, el); else tabRefs.current.delete(s.id) }}
+              type="button"
+              role="tab"
+              aria-selected={s.id === system}
+              className={s.id === system ? 'is-active' : ''}
+              style={{ '--sys': s.color } as CSSProperties}
+              onClick={() => pickSystem(s.id)}
+            >
+              <span className="anat-systems__dot" aria-hidden="true" />
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="anat-hint">{sys.hint}</p>
 
       <div className={`anat-body${isColon ? ' anat-body--colon' : ''}`}>
-        <div className="anat-stage">
-          {canFront && canBack && (
-            <div className="anat-views" role="group" aria-label="มุมมอง">
-              <button type="button" className={view === 'front' ? 'is-active' : ''} onClick={() => setView('front')}>
-                ด้านหน้า
-              </button>
-              <button type="button" className={view === 'back' ? 'is-active' : ''} onClick={() => setView('back')}>
-                ด้านหลัง
-              </button>
-            </div>
-          )}
-
-          <div className="anat-figure-wrap">
-            <span className="anat-side anat-side--left">{left}</span>
-            <svg
-              className={`anat-figure${lit.size ? ' has-selection' : ''}${isColon ? ' anat-figure--zoom' : ''}`}
-              viewBox={sys.viewBox ?? FULL_BODY}
-              role="img"
-              aria-label={`ร่างกาย${view === 'front' ? 'ด้านหน้า' : 'ด้านหลัง'} · ${sys.label}`}
-              style={{ '--sys': sys.color } as CSSProperties}
-              onClick={(e) => { if (e.target === e.currentTarget) clearSelection() }}
-            >
-              <defs>
-                <clipPath id="anat-body-clip">
-                  <path d={BODY_OUTLINE} />
-                </clipPath>
-              </defs>
-              <path d={BODY_OUTLINE} className="anat-outline" onClick={clearSelection} />
-              {NEEDS_LANDMARKS.includes(system) && (
-                <g className="anat-landmarks" aria-hidden="true">
-                  <Shapes shapes={LANDMARKS} />
-                </g>
-              )}
-              {isColon && <ColonBackdrop />}
-              <g className={`anat-layer anat-layer--${system}`} clipPath={system === 'region' ? 'url(#anat-body-clip)' : undefined}>
-                {shown.map((p) => (
-                  <g
-                    key={p.id}
-                    className={`anat-part${lit.has(p.id) ? ' is-selected' : ''}`}
-                    style={p.color ? ({ '--part': p.color } as CSSProperties) : undefined}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${p.th} (${p.en})`}
-                    aria-pressed={p.id === selectedId}
-                    onClick={() => select(p)}
-                    onKeyDown={(e) => onPartKey(e, p)}
-                  >
-                    <title>{p.th}</title>
-                    <Shapes shapes={p[view]!} />
-                  </g>
-                ))}
-              </g>
-              {system === 'region' && view === 'front' && (
-                <g className="anat-region-lines" aria-hidden="true">
-                  <path d="M82 154 V264 M118 154 V264 M56 186 H144 M56 222 H144" />
-                </g>
-              )}
-              {isColon && <ColonOverlay depth={depth} scenario={scenario} />}
-            </svg>
-            <span className="anat-side anat-side--right">{right}</span>
-          </div>
-
+        <div className="anat-stage" ref={stageRef}>
+          <p className="anat-hint">{sys.hint}</p>
+          <AnatomyFigure
+            key={`${system}-${view}`}
+            base={sys.viewBox ?? FULL_BODY}
+            view={view}
+            parts={shown}
+            lit={lit}
+            selected={selected?.[view]?.length ? selected : null}
+            color={sys.color}
+            systemClass={`anat-layer--${system}`}
+            landmarks={NEEDS_LANDMARKS.includes(system)}
+            clipParts={system === 'region'}
+            regionLines={system === 'region' && view === 'front'}
+            sides={sides}
+            label={`ร่างกาย${view === 'front' ? 'ด้านหน้า' : 'ด้านหลัง'} · ${sys.label}`}
+            onSelect={(p) => select(p)}
+            onClear={close}
+            backdrop={isColon ? <ColonBackdrop /> : undefined}
+            overlay={isColon ? <ColonOverlay depth={depth} scenario={scenario} /> : undefined}
+            hint={isColon ? undefined : 'แตะส่วนต่าง ๆ เพื่อดูชื่อ · กด + หรือแตะสองครั้งเพื่อซูม'}
+            topLeft={canFront && canBack ? (
+              <div className="anat-views" role="group" aria-label="มุมมอง">
+                <button type="button" className={view === 'front' ? 'is-active' : ''} aria-pressed={view === 'front'} onClick={() => setView('front')}>
+                  หน้า
+                </button>
+                <button type="button" className={view === 'back' ? 'is-active' : ''} aria-pressed={view === 'back'} onClick={() => setView('back')}>
+                  หลัง
+                </button>
+              </div>
+            ) : undefined}
+          />
           {isColon && <ScopeSlider depth={scenario ? scenario.depth ?? 0 : depth} onChange={slide} />}
-
-          {scenario ? (
-            <button type="button" className="anat-caption" onClick={showInfo}>
-              <strong>{scenario.title}</strong>
-              <span>กดตรงวงกลมตามเลข · ลูกศรคือทิศที่ดัน</span>
-              <small>อ่านวิธีช่วย ↓</small>
-            </button>
-          ) : selected ? (
-            <button type="button" className="anat-caption" onClick={showInfo}>
-              <strong>{selected.th}</strong>
-              <span lang="en">{selected.en}</span>
-              <small>อ่านต่อ ↓</small>
-            </button>
-          ) : (
-            <p className="anat-orient">
-              {isColon ? 'ภาพหน้าท้องผู้ป่วยนอนหงาย · ' : ''}ซ้าย/ขวา คือข้างของผู้ป่วย
-              {isColon ? '' : ` · ${view === 'front' ? 'มองจากด้านหน้า' : 'มองจากด้านหลัง'}`}
-            </p>
-          )}
+          <p className="anat-orient">
+            {isColon ? 'ภาพหน้าท้องผู้ป่วยนอนหงาย · ' : ''}ซ้าย/ขวา คือข้างของผู้ป่วย
+          </p>
         </div>
 
         <div className="anat-panel">
-          {scenario ? (
-            <article ref={infoRef} className="anat-info anat-info--scenario" style={{ '--sys': sys.color } as CSSProperties}>
-              <ScenarioCard
-                scenario={scenario}
-                note={noteFor(`scenario:${scenario.id}`)}
-                onNote={(t) => setNote(`scenario:${scenario.id}`, t)}
-              />
-            </article>
-          ) : selected ? (
-            <article ref={infoRef} className="anat-info" style={{ '--sys': selected.color ?? sys.color } as CSSProperties}>
-              <header>
-                <span className="anat-info__badge">{SYSTEM_BY_ID.get(selected.system)!.label} · {index + 1}/{systemParts.length}</span>
-                <h2>{selected.th}</h2>
-                <p className="anat-info__en" lang="en">{selected.en}</p>
-              </header>
-              <p>{selected.info}</p>
-              {(selected.cm || selected.facts?.length || selected.scopeView) && <ColonFacts part={selected} />}
-              {selected.note && (
-                <p className="anat-info__note">
-                  <strong>ในงานพยาบาล</strong>
-                  {selected.note}
-                </p>
-              )}
-              <MyNote
-                value={noteFor(selected.id)}
-                onChange={(t) => setNote(selected.id, t)}
-                placeholder="จดสิ่งที่อยากจำเกี่ยวกับส่วนนี้"
-              />
-              <div className="anat-info__nav">
-                <button type="button" onClick={() => step(-1)} aria-label="ก่อนหน้า">
-                  <Icon name="arrowLeft" size={18} /> ก่อนหน้า
+          {open ? (
+            <article
+              ref={sheetRef}
+              className={`anat-info anat-sheet${scenario ? ' anat-info--scenario' : ''}`}
+              style={{ '--sys': selected?.color ?? sys.color } as CSSProperties}
+              aria-label={scenario ? scenario.title : selected!.th}
+            >
+              <div className="anat-sheet__bar">
+                <button
+                  type="button"
+                  className="anat-sheet__handle"
+                  onPointerDown={onSwipeStart}
+                  onPointerUp={onSwipeEnd}
+                  onPointerCancel={() => { swipe.current = null }}
+                  aria-label={expanded ? 'ย่อ' : 'ขยายเต็มจอ'}
+                  aria-expanded={expanded}
+                >
+                  <span />
                 </button>
-                <button type="button" onClick={() => step(1)} aria-label="ถัดไป">
-                  ถัดไป <Icon name="arrowRight" size={18} />
-                </button>
+                <div className="anat-sheet__tools">
+                  <span className="anat-info__badge">
+                    {scenario ? 'ช่วยหมอเมื่อกล้องขด' : SYSTEM_BY_ID.get(selected!.system)!.label} · {position}
+                  </span>
+                  <button type="button" onClick={() => step(-1)} aria-label="ก่อนหน้า" title="ก่อนหน้า (←)">
+                    <Icon name="arrowLeft" size={18} />
+                  </button>
+                  <button type="button" onClick={() => step(1)} aria-label="ถัดไป" title="ถัดไป (→)">
+                    <Icon name="arrowRight" size={18} />
+                  </button>
+                  <button type="button" onClick={close} aria-label="ปิด" title="ปิด (Esc)">
+                    <Icon name="x" size={18} />
+                  </button>
+                </div>
               </div>
+
+              {scenario ? (
+                <ScenarioCard
+                  scenario={scenario}
+                  note={noteFor(`scenario:${scenario.id}`)}
+                  onNote={(t) => setNote(`scenario:${scenario.id}`, t)}
+                />
+              ) : selected && (
+                <>
+                  <header>
+                    <h2>{selected.th}</h2>
+                    <p className="anat-info__en" lang="en">{selected.en}</p>
+                  </header>
+                  <p>{selected.info}</p>
+                  {(selected.cm || selected.facts?.length || selected.scopeView) && <ColonFacts part={selected} />}
+                  {selected.note && (
+                    <p className="anat-info__note">
+                      <strong>ในงานพยาบาล</strong>
+                      {selected.note}
+                    </p>
+                  )}
+                  <MyNote
+                    value={noteFor(selected.id)}
+                    onChange={(t) => setNote(selected.id, t)}
+                    placeholder="จดสิ่งที่อยากจำเกี่ยวกับส่วนนี้"
+                  />
+                </>
+              )}
             </article>
           ) : (
             <div className="anat-info anat-info--empty">
@@ -369,30 +413,31 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
             </div>
           )}
 
-          <div className="anat-list" role="list" aria-label={`รายชื่อ${sys.label}`}>
-            {systemParts.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="listitem"
-                className={p.id === selectedId ? 'is-active' : ''}
-                onClick={() => select(p)}
-              >
-                {p.th}
-                {!p[view]?.length && <small>{view === 'front' ? 'ด้านหลัง' : 'ด้านหน้า'}</small>}
-              </button>
-            ))}
-          </div>
+          <section className="anat-section" aria-labelledby="anat-list-title">
+            <h3 id="anat-list-title">{sys.label} · {systemParts.length} ส่วน</h3>
+            <div className="anat-list" role="list">
+              {systemParts.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="listitem"
+                  className={p.id === selectedId ? 'is-active' : ''}
+                  style={{ '--chip': p.color ?? sys.color } as CSSProperties}
+                  onClick={() => select(p)}
+                >
+                  <span className="anat-list__dot" aria-hidden="true" />
+                  {p.th}
+                  {!p[view]?.length && <small>{view === 'front' ? 'ด้านหลัง' : 'ด้านหน้า'}</small>}
+                </button>
+              ))}
+            </div>
+          </section>
 
           {isColon && <ScenarioPicker activeId={scenarioId} onPick={pickScenario} />}
           {isColon && <ColonTips />}
 
-          <button
-            type="button"
-            className="anat-study"
-            onClick={() => onStudy(`กายวิภาค · ${sys.label}`, cardsForSystem(system))}
-          >
-            <Icon name="cards" size={18} /> ทวนแฟลชการ์ด {sys.label} ({cardsForSystem(system).length} ใบ)
+          <button type="button" className="anat-study" onClick={() => onStudy(`กายวิภาค · ${sys.label}`, deck)}>
+            <Icon name="cards" size={18} /> ทวนแฟลชการ์ด {sys.label} ({deck.length} ใบ)
           </button>
         </div>
       </div>

@@ -9,6 +9,7 @@
  */
 
 import { COLON_PARTS, type ScopeViewKind } from './colon'
+import { pathBounds, unionBoxes, type Box } from '../utils/pathGeom'
 
 export type BodyView = 'front' | 'back'
 
@@ -601,3 +602,18 @@ export const partsIn = (system: SystemId, view: BodyView) =>
 
 export const hasView = (system: SystemId, view: BodyView) =>
   BODY_PARTS.some((p) => p.system === system && p[view]?.length)
+
+/** Where a structure sits in the picture (both sides for mirrored shapes) */
+export function partBox(shapes: BodyShape[] | undefined): Box | null {
+  if (!shapes?.length) return null
+  return unionBoxes(
+    shapes.flatMap((s) => {
+      const b = pathBounds(s.d)
+      if (!b) return []
+      const pad = s.tube ? s.tube / 2 : s.line ? 1.5 : 0
+      const own = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 }
+      const mirrored = { ...own, x: 200 - own.x - own.w }
+      return s.mirror === 'both' ? [own, mirrored] : s.mirror === 'flip' ? [mirrored] : [own]
+    }),
+  )
+}
