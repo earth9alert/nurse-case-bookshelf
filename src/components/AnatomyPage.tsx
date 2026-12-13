@@ -14,6 +14,7 @@ import {
   type BodyPart, type BodyView, type SystemId,
 } from '../data/anatomy'
 import { LOOP_SCENARIOS, SCENARIO_BY_ID, segmentAt, type LoopScenario } from '../data/colon'
+import { VESSEL_BACKDROP } from '../data/bodyArt'
 
 const FULL_BODY = '0 0 200 450'
 const SYSTEM_KEY = 'nurse-bookshelf-anatomy-system'
@@ -318,7 +319,9 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
             label={`ร่างกาย${view === 'front' ? 'ด้านหน้า' : 'ด้านหลัง'} · ${sys.label}`}
             onSelect={(p) => select(p)}
             onClear={close}
-            backdrop={isColon ? <ColonBackdrop /> : undefined}
+            backdrop={isColon ? <ColonBackdrop />
+              : system === 'vessel' && view === 'front' ? <path d={VESSEL_BACKDROP} className="anat-ghost" aria-hidden="true" />
+              : undefined}
             overlay={isColon ? <ColonOverlay depth={depth} scenario={scenario} /> : undefined}
             hint={isColon ? undefined : 'แตะส่วนต่าง ๆ เพื่อดูชื่อ · กด + หรือแตะสองครั้งเพื่อซูม'}
             topLeft={canFront && canBack ? (

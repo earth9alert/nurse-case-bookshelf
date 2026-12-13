@@ -60,7 +60,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ภาพในกล้อง', text: 'ช่องแคบ คดเคี้ยว เลี้ยวหลายรอบ รอยพับวงกลมถี่ พบถุงผนังลำไส้ (diverticula) และติ่งเนื้อได้บ่อย' },
     ],
     note: 'ผ่านส่วนนี้ผู้ป่วยมักปวดที่สุด ถ้ากล้องขด หมอจะขอให้ช่วยกดท้องน้อยซ้ายหรือเหนือหัวหน่าว — ดู "ช่วยหมอเมื่อกล้องขด"',
-    front: [{ d: SIGMOID, tube: TUBE }],
+    front: [{ d: SIGMOID, tube: TUBE, bands: true }],
   },
   {
     id: 'descending', system: 'colon', th: 'ลำไส้ใหญ่ส่วนขาลง', en: 'Descending colon',
@@ -70,7 +70,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ภาพในกล้อง', text: 'ท่อตรงยาว ช่องกลม รอยพับวงกลมเรียงสม่ำเสมอ' },
       { label: 'ท่าที่ช่วยให้ลมโป่ง', text: 'ตะแคงขวา (ลำไส้ด้านซ้ายอยู่ด้านบน)' },
     ],
-    front: [{ d: DESCENDING, tube: TUBE }],
+    front: [{ d: DESCENDING, tube: TUBE, bands: true }],
   },
   {
     id: 'splenic-flexure', system: 'colon', th: 'มุมลำไส้ใหญ่ใกล้ม้าม', en: 'Splenic flexure',
@@ -81,7 +81,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ท่าที่ช่วยให้ลมโป่ง', text: 'ตะแคงขวา — มุมนี้อยู่ด้านบน ลมลอยไปโป่ง มุมจะเปิด' },
     ],
     note: 'ผ่านยาก เพราะแรงดันกล้องมักไปดัน sigmoid ให้กลับมาขด — ช่วยกดท้องน้อยซ้ายค้างไว้ระหว่างหมอดันผ่านมุม',
-    front: [{ d: SPLENIC, tube: TUBE }],
+    front: [{ d: SPLENIC, tube: TUBE, bands: true }],
   },
   {
     id: 'transverse', system: 'colon', th: 'ลำไส้ใหญ่ส่วนขวาง', en: 'Transverse colon',
@@ -92,7 +92,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ท่าที่ช่วยให้ลมโป่ง', text: 'นอนหงาย (ส่วนขวางอยู่ด้านบน)' },
     ],
     note: 'ถ้าลำไส้หย่อน กล้องจะดันลงเป็นห่วง (gamma loop) — ช่วยกดใต้สะดือ ดันขึ้นไปทางลิ้นปี่',
-    front: [{ d: TRANSVERSE, tube: TUBE }],
+    front: [{ d: TRANSVERSE, tube: TUBE, bands: true }],
   },
   {
     id: 'hepatic-flexure', system: 'colon', th: 'มุมลำไส้ใหญ่ใกล้ตับ', en: 'Hepatic flexure',
@@ -103,7 +103,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ท่าที่ช่วยให้ลมโป่ง', text: 'ตะแคงซ้าย (มุมนี้อยู่ด้านบน) หรือนอนหงาย' },
     ],
     note: 'หมอมักดูดลมออกแล้วถอยกล้องให้ตรง กล้องจะไหลเข้า ascending เอง (paradoxical advance) — ไม่ต้องตกใจที่หมอถอยแต่ภาพเดินหน้า',
-    front: [{ d: HEPATIC, tube: TUBE }],
+    front: [{ d: HEPATIC, tube: TUBE, bands: true }],
   },
   {
     id: 'ascending', system: 'colon', th: 'ลำไส้ใหญ่ส่วนขาขึ้น', en: 'Ascending colon',
@@ -114,7 +114,7 @@ export const COLON_PARTS: BodyPart[] = [
       { label: 'ท่าที่ช่วยให้ลมโป่ง', text: 'ตะแคงซ้าย (ลำไส้ด้านขวาอยู่ด้านบน)' },
     ],
     note: 'รอยโรคแบนราบ (sessile serrated lesion) มักซ่อนหลังรอยพับของลำไส้ด้านขวา ตอนถอยกล้องหมออาจดูส่วนนี้ซ้ำหรือกลับกล้องดู',
-    front: [{ d: ASCENDING, tube: TUBE }],
+    front: [{ d: ASCENDING, tube: TUBE, bands: true }],
   },
   {
     id: 'cecum', system: 'colon', th: 'ซีกัม (ลำไส้ใหญ่ส่วนต้น)', en: 'Cecum',

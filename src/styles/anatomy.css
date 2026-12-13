@@ -374,16 +374,51 @@
 }
 
 /* Shapes */
-.anat-outline {
-  fill: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  stroke: color-mix(in srgb, var(--text) 22%, transparent);
-  stroke-width: 1;
+.anat-figure {
+  --skin: #fcefe8;
+  --skin-edge: #f1d8ca;
+  --skin-line: #d9b4a2;
+  --skin-shade: rgb(176 110 86 / 0.34);
 }
 
-.anat-landmarks path {
-  fill: color-mix(in srgb, var(--text) 7%, transparent);
-  stroke: none;
+[data-theme='dark'] .anat-figure {
+  --skin: #364354;
+  --skin-edge: #2b3645;
+  --skin-line: #55677b;
+  --skin-shade: rgb(0 0 0 / 0.5);
+}
+
+.anat-skin-mid { stop-color: var(--skin); }
+.anat-skin-edge { stop-color: var(--skin-edge); }
+.anat-skin-shade { flood-color: var(--skin-shade); }
+
+.anat-outline {
+  fill: url(#anat-skin);
+  stroke: var(--skin-line);
+  stroke-width: 0.8;
+  filter: url(#anat-round);
+}
+
+.anat-landmarks {
   pointer-events: none;
+}
+
+.anat-landmarks .anat-fill {
+  fill: color-mix(in srgb, var(--text) 6%, transparent);
+  stroke: none;
+}
+
+.anat-landmarks .anat-tube,
+.anat-landmarks .anat-tube.is-soft {
+  stroke: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.anat-landmarks .anat-tube-edge,
+.anat-landmarks .anat-sheen,
+.anat-landmarks .anat-shine,
+.anat-landmarks .anat-detail,
+.anat-landmarks .anat-hit {
+  display: none;
 }
 
 .anat-part {
@@ -392,11 +427,54 @@
   transition: opacity 0.2s ease;
 }
 
+/* No press-in on parts: shrinking under the finger made taps near an edge miss */
+.anat-figure .anat-part[role='button']:active {
+  scale: none;
+}
+
 .anat-fill {
   fill: var(--part, var(--sys));
-  stroke: color-mix(in srgb, var(--part, var(--sys)) 60%, #000);
-  stroke-width: 0.6;
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 58%, #2a1410);
+  stroke-width: 0.5;
   stroke-linejoin: round;
+}
+
+/* Holes, cartilage and ridges in a shade of the structure's colour */
+.anat-fill.is-shade {
+  fill: color-mix(in srgb, var(--part, var(--sys)) 28%, #3b2a20);
+  stroke: none;
+}
+
+.anat-fill.is-soft {
+  fill: color-mix(in srgb, var(--part, var(--sys)) 35%, #fff);
+}
+
+.anat-fill.is-deep {
+  fill: color-mix(in srgb, var(--part, var(--sys)) 80%, #000);
+}
+
+/* Light falling on each shape */
+.anat-sheen {
+  fill: url(#anat-sheen);
+  stroke: none;
+  pointer-events: none;
+}
+
+.anat-fill.is-shade + .anat-sheen,
+.anat-layer--region .anat-sheen,
+.anat-layer--incision .anat-sheen {
+  display: none;
+}
+
+/* Muscle fibres, fissures, sutures */
+.anat-detail {
+  fill: none;
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 50%, #2a1410);
+  stroke-width: 0.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .anat-layer--region .anat-fill {
@@ -743,14 +821,49 @@
 
 .anat-tube-edge {
   stroke: color-mix(in srgb, var(--part, var(--sys)) 55%, #4a1f17);
+  stroke-width: calc(var(--w) * 1px + 1.1px);
 }
 
 .anat-tube {
   stroke: var(--part, var(--sys));
+  stroke-width: calc(var(--w) * 1px);
+}
+
+.anat-tube.is-soft {
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 30%, #eef3f6);
+}
+
+.anat-tube-edge.is-soft {
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 40%, #8796a2);
+}
+
+.anat-tube.is-deep {
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 80%, #000);
+}
+
+/* Folds across a tube (the colon's haustra) */
+.anat-tube-bands {
+  fill: none;
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 55%, #3a1a10);
+  stroke-opacity: 0.26;
+  stroke-width: calc(var(--w) * 1px - 1.4px);
+  stroke-dasharray: 0.45 3.6;
+  pointer-events: none;
+}
+
+.anat-shine {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.3;
+  stroke-width: calc(var(--w) * 0.2px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transform: translate(-0.25px, -0.25px);
 }
 
 .anat-part.is-selected .anat-tube {
-  stroke: color-mix(in srgb, var(--accent) 55%, var(--sys));
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--part, var(--sys)));
 }
 
 .anat-part.is-selected .anat-tube-edge {
@@ -766,6 +879,15 @@
 
 .anat-layer--colon .anat-line {
   stroke-width: 2.2;
+}
+
+/* Faint heart behind the vessels */
+.anat-ghost {
+  fill: color-mix(in srgb, var(--text) 6%, transparent);
+  stroke: color-mix(in srgb, var(--text) 14%, transparent);
+  stroke-width: 0.4;
+  stroke-dasharray: 1.4 1;
+  pointer-events: none;
 }
 
 /* Faint liver and spleen behind the bowel */

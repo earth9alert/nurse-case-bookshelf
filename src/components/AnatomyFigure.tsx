@@ -20,21 +20,68 @@ function Shapes({ shapes }: { shapes: BodyShape[] }) {
     <>
       {shapes.flatMap((s, i) => {
         const copies = s.mirror === 'both' ? [undefined, MIRROR] : s.mirror === 'flip' ? [MIRROR] : [undefined]
+        const tone = s.tone ? ` is-${s.tone}` : ''
         return copies.map((transform, j) => (
           <g key={`${i}-${j}`} transform={transform}>
             {(s.line || s.tube) && <path d={s.d} className="anat-hit" />}
             {s.tube ? (
-              <>
-                <path d={s.d} className="anat-tube-edge" style={{ strokeWidth: s.tube + 1.4 }} />
-                <path d={s.d} className="anat-tube" style={{ strokeWidth: s.tube }} />
-              </>
+              <g style={{ '--w': s.tube } as CSSProperties}>
+                <path d={s.d} className={`anat-tube-edge${tone}`} />
+                <path d={s.d} className={`anat-tube${tone}`} />
+                {s.bands && <path d={s.d} className="anat-tube-bands" />}
+                <path d={s.d} className="anat-shine" />
+              </g>
+            ) : s.line ? (
+              <path d={s.d} className="anat-line" />
             ) : (
-              <path d={s.d} className={s.line ? 'anat-line' : 'anat-fill'} />
+              <>
+                <path d={s.d} className={`anat-fill${tone}`} />
+                <path d={s.d} className="anat-sheen" />
+              </>
             )}
+            {s.detail && <path d={s.detail} className="anat-detail" />}
           </g>
         ))
       })}
     </>
+  )
+}
+
+/** Light, skin and shadow shared by every shape */
+function Defs() {
+  return (
+    <defs>
+      <clipPath id="anat-body-clip">
+        <path d={BODY_OUTLINE} />
+      </clipPath>
+      {/* Light from the upper left: a soft highlight and a darker far edge on every filled shape */}
+      <radialGradient id="anat-sheen" cx="0.34" cy="0.26" r="0.85">
+        <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
+        <stop offset="0.42" stopColor="#fff" stopOpacity="0" />
+        <stop offset="0.72" stopColor="#000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000" stopOpacity="0.24" />
+      </radialGradient>
+      <linearGradient id="anat-skin" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" className="anat-skin-edge" />
+        <stop offset="0.5" className="anat-skin-mid" />
+        <stop offset="1" className="anat-skin-edge" />
+      </linearGradient>
+      <radialGradient id="anat-ground">
+        <stop offset="0" stopColor="#000" stopOpacity="0.16" />
+        <stop offset="1" stopColor="#000" stopOpacity="0" />
+      </radialGradient>
+      {/* Shade just inside the outline so the body looks round */}
+      <filter id="anat-round" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="blur" />
+        <feComposite in="SourceAlpha" in2="blur" operator="arithmetic" k2="1" k3="-1" result="edge" />
+        <feFlood className="anat-skin-shade" result="tint" />
+        <feComposite in="tint" in2="edge" operator="in" result="shade" />
+        <feMerge>
+          <feMergeNode in="SourceGraphic" />
+          <feMergeNode in="shade" />
+        </feMerge>
+      </filter>
+    </defs>
   )
 }
 
@@ -280,15 +327,12 @@ export function AnatomyFigure({
         }}
         onClick={(e) => { if (e.target === e.currentTarget) onClear() }}
       >
-        <defs>
-          <clipPath id="anat-body-clip">
-            <path d={BODY_OUTLINE} />
-          </clipPath>
-        </defs>
+        <Defs />
+        <ellipse cx="100" cy="442" rx="38" ry="3.6" fill="url(#anat-ground)" aria-hidden="true" />
         <path d={BODY_OUTLINE} className="anat-outline" onClick={onClear} />
         {landmarks && (
           <g className="anat-landmarks" aria-hidden="true">
-            <Shapes shapes={LANDMARKS} />
+            <Shapes shapes={LANDMARKS[view]} />
           </g>
         )}
         {backdrop}
