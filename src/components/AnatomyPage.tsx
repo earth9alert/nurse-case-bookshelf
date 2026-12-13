@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from './Icon'
+import { ToolArt } from './ToolArt'
+import { toolStyle } from '../data/tools'
 import { AnatomyFigure } from './AnatomyFigure'
 import {
   ColonBackdrop, ColonFacts, ColonOverlay, ColonTips, MyNote, ScenarioCard, ScenarioPicker, ScopeSlider,
@@ -66,11 +68,19 @@ type SearchHit = { kind: 'part'; part: BodyPart } | { kind: 'scenario'; scenario
 
 interface AnatomyPageProps {
   onStudy: (title: string, cards: Flashcard[]) => void
+  /** Open on this system (and remember it), e.g. the colon guide from the scope helper */
+  initialSystem?: SystemId
+  /** The colonoscopy helper: timer, Boston score, specimen jars */
+  onOpenScope?: () => void
 }
 
 /** A tappable schematic body: pick a system, tap a structure, read what it is and why it matters */
-export function AnatomyPage({ onStudy }: AnatomyPageProps) {
-  const [system, setSystemState] = useState<SystemId>(loadSystem)
+export function AnatomyPage({ onStudy, initialSystem, onOpenScope }: AnatomyPageProps) {
+  const [system, setSystemState] = useState<SystemId>(() => {
+    if (!initialSystem) return loadSystem()
+    try { localStorage.setItem(SYSTEM_KEY, initialSystem) } catch { /* ignore */ }
+    return initialSystem
+  })
   const [view, setView] = useState<BodyView>(() => (hasView(loadSystem(), 'front') ? 'front' : 'back'))
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [scenarioId, setScenarioId] = useState<string | null>(null)
@@ -438,6 +448,16 @@ export function AnatomyPage({ onStudy }: AnatomyPageProps) {
 
           {isColon && <ScenarioPicker activeId={scenarioId} onPick={pickScenario} />}
           {isColon && <ColonTips />}
+          {isColon && onOpenScope && (
+            <button type="button" className="anat-scope-link" style={toolStyle('scope')} onClick={onOpenScope}>
+              <ToolArt tool="scope" size={38} />
+              <span>
+                <strong>ตัวช่วยระหว่างส่อง</strong>
+                <small>จับเวลาถอนกล้อง · คะแนน Boston · ขวดชิ้นเนื้อ</small>
+              </span>
+              <Icon name="chevronRight" size={18} />
+            </button>
+          )}
 
           <button type="button" className="anat-study" onClick={() => onStudy(`กายวิภาค · ${sys.label}`, deck)}>
             <Icon name="cards" size={18} /> ทวนแฟลชการ์ด {sys.label} ({deck.length} ใบ)

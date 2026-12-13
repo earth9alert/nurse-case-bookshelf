@@ -1,0 +1,775 @@
+/* ── Colonoscopy helper: timer, Boston score, specimen jars ── */
+
+.scope {
+  --scope-bowel: #e9a090;
+  --scope-faint: color-mix(in srgb, var(--text) 20%, var(--surface));
+  --scope-tool-ink: color-mix(in srgb, var(--tool) 82%, var(--text));
+}
+
+.app-main.scope {
+  display: grid;
+  gap: var(--space-2, 1rem);
+}
+
+.scope .shifts__card {
+  margin: 0;
+}
+
+[data-theme='dark'] .scope {
+  --scope-bowel: #cf8676;
+  --scope-tool-ink: color-mix(in srgb, var(--tool) 70%, #fff);
+}
+
+.scope-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.scope-card__head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.scope-pill {
+  flex: none;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tool) 13%, var(--surface));
+  color: var(--scope-tool-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scope-pill.is-good,
+.scope-verdict.is-good {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.scope-pill.is-bad,
+.scope-verdict.is-bad {
+  background: color-mix(in srgb, #d64545 13%, var(--surface));
+  color: #c23b3b;
+}
+
+[data-theme='dark'] .scope-pill.is-bad,
+[data-theme='dark'] .scope-verdict.is-bad {
+  color: #ff8f8f;
+}
+
+/* The teal tool colour for this page's main buttons */
+.scope .shifts__action:not(.shifts__action--ghost) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tool) 86%, #fff), var(--tool));
+  box-shadow: 0 8px 16px -10px var(--tool);
+}
+
+.scope .shifts__action--ghost {
+  border-color: color-mix(in srgb, var(--tool) 70%, transparent);
+  color: var(--scope-tool-ink);
+}
+
+.scope .shifts__action--ghost.is-on {
+  background: color-mix(in srgb, var(--tool) 12%, var(--surface));
+}
+
+/* ── Timer ── */
+.scope-timer__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  margin: 0.5rem 0 0.9rem;
+}
+
+.scope-ring {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+
+.scope-ring::before {
+  content: '';
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--tool) 4%, var(--surface)), color-mix(in srgb, var(--tool) 13%, var(--surface)));
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.07), 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+.scope-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.scope-ring__track,
+.scope-ring__bar,
+.scope-ring__spin {
+  fill: none;
+  stroke-width: 9;
+}
+
+.scope-ring__track {
+  stroke: color-mix(in srgb, var(--tool) 12%, var(--surface-2, var(--surface)));
+}
+
+.scope-ring__bar,
+.scope-ring__spin {
+  stroke: var(--tool);
+  stroke-linecap: round;
+}
+
+.scope-ring__bar {
+  transition: stroke-dasharray 0.5s linear, stroke 0.3s;
+}
+
+.scope-ring__spin {
+  transform-origin: 60px 60px;
+  animation: scope-spin 1.8s linear infinite;
+}
+
+@keyframes scope-spin {
+  to { transform: rotate(360deg); }
+}
+
+.is-reached .scope-ring__bar {
+  stroke: var(--success);
+}
+
+.is-paused .scope-ring__bar {
+  stroke: var(--text-muted);
+}
+
+.scope-ring__text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.scope-ring__text strong {
+  font-size: 2.15rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.scope-ring__text span {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.is-reached .scope-ring__text span {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.is-paused .scope-ring__text strong {
+  opacity: 0.55;
+}
+
+.scope-times {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.scope-times div {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.scope-times dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.scope-times dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-timer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+.scope-go {
+  flex: 1 1 13rem;
+  min-height: 54px !important;
+  font-size: 1.02rem;
+}
+
+.scope-timer__actions .shifts__action--ghost {
+  flex: 1 1 9rem;
+  min-height: 54px;
+}
+
+.scope-link {
+  min-height: 40px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.scope-link.is-confirm {
+  background: #c4536f;
+  color: #fff;
+  text-decoration: none;
+}
+
+.scope-sound {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.scope-sound input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--tool);
+}
+
+/* ── The small colon ── */
+.scope-map {
+  display: block;
+  overflow: visible;
+}
+
+.scope-map path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scope-map__edge {
+  stroke: color-mix(in srgb, var(--seg, var(--scope-bowel)) 62%, #3b1f1a);
+}
+
+.scope-map__core {
+  stroke: var(--seg, var(--scope-bowel));
+}
+
+.scope-map__shine {
+  stroke: #fff;
+  stroke-opacity: 0.4;
+  translate: -0.6px -0.6px;
+}
+
+.scope-map .scope-map__blob {
+  fill: var(--seg);
+  stroke: color-mix(in srgb, var(--seg) 62%, #3b1f1a);
+  stroke-width: 0.8;
+}
+
+.scope-map__seg.is-faint .scope-map__edge,
+.scope-map__seg.is-faint .scope-map__shine {
+  stroke: transparent;
+}
+
+.scope-map__hit {
+  stroke: transparent;
+  stroke-width: 15;
+  pointer-events: stroke;
+}
+
+.scope-map__seg.is-tappable {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .scope-map__seg.is-tappable:hover .scope-map__core,
+  .scope-map__seg.is-tappable:hover .scope-map__blob {
+    filter: brightness(1.08) saturate(1.15);
+  }
+}
+
+.scope-pin circle {
+  stroke: #fff;
+  stroke-width: 1.1;
+  filter: drop-shadow(0 1px 1.2px rgb(0 0 0 / 0.35));
+}
+
+.scope-pin.is-polyp circle { fill: #d9566b; }
+.scope-pin.is-biopsy circle { fill: #6b5bd6; }
+
+.scope-pin text {
+  fill: #fff;
+  font-size: 6.4px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.scope-map--tiny {
+  width: 44px;
+  height: 64px;
+  flex: none;
+}
+
+.scope-map--big {
+  width: 100%;
+  max-width: 190px;
+  height: auto;
+  justify-self: center;
+}
+
+/* ── Boston ── */
+.scope-bbps__rows {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-bbps__rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tool) 4%, var(--surface-2, var(--surface)));
+}
+
+.scope-bbps__main {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.scope-bbps__label strong {
+  font-size: 0.96rem;
+}
+
+.scope-bbps__label span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.scope-scores {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.scope-scores button {
+  min-height: 42px;
+  border: 1.5px solid color-mix(in srgb, var(--score) 35%, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  color: color-mix(in srgb, var(--score) 80%, var(--text));
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+
+.scope-scores button.is-on {
+  border-color: var(--score);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--score) 82%, #fff), var(--score));
+  box-shadow: 0 6px 12px -8px var(--score);
+  color: #fff;
+}
+
+.scope-bbps__desc {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.scope-verdict {
+  margin: 0 0 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  font-weight: 700;
+}
+
+.scope-legend summary {
+  color: var(--scope-tool-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scope-legend ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.scope-legend li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.scope-legend b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.scope-legend p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* ── Specimen jars ── */
+.scope-jars__pick {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.3rem 0 0.8rem;
+}
+
+.scope-sites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.scope-sites button {
+  display: grid;
+  align-content: center;
+  min-height: 46px;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--tool) 22%, var(--line));
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tool) 6%, var(--surface)), var(--surface));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scope-sites button span {
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-sites button small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-jar-list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 0.7rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-jar {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid #d9566b;
+  border-radius: 14px;
+  background: var(--surface);
+  animation: scope-in 0.25s ease-out;
+}
+
+.scope-jar.is-biopsy {
+  border-left-color: #6b5bd6;
+}
+
+@keyframes scope-in {
+  from { opacity: 0; translate: 0 6px; }
+}
+
+.scope-jar__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.scope-jar__num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #e7768a, #d9566b);
+  box-shadow: 0 4px 8px -4px #d9566b;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.scope-jar.is-biopsy .scope-jar__num {
+  background: linear-gradient(180deg, #8678e3, #6b5bd6);
+  box-shadow: 0 4px 8px -4px #6b5bd6;
+}
+
+.scope-jar__site {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.scope-jar__site span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.scope-jar__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.scope-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+}
+
+.scope-seg button,
+.scope-chips button {
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scope-seg button.is-on {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+  color: var(--text);
+}
+
+.scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.scope-chips button {
+  min-height: 34px;
+  padding: 0 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.scope-chips button.is-on {
+  border-color: var(--tool);
+  background: color-mix(in srgb, var(--tool) 14%, var(--surface));
+  color: var(--scope-tool-ink);
+}
+
+.scope-pieces {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.scope-pieces button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scope-pieces button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scope-pieces b {
+  min-width: 1.2em;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.scope-jar__nums label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.scope-jar__nums input {
+  width: 3.6rem;
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+}
+
+.scope-jar__line {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border-radius: 9px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.scope-copy {
+  width: 100%;
+}
+
+/* ── Summary ── */
+.scope-summary__text {
+  margin: 0.3rem 0 0.7rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.scope-summary__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.scope-summary__actions .shifts__action {
+  flex: 1 1 11rem;
+}
+
+.scope-summary .count__reset {
+  margin-top: 0.3rem;
+}
+
+/* ── From the colon guide on the anatomy page ── */
+.anat-scope-link {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--tool) 30%, var(--line));
+  border-radius: 16px;
+  background:
+    radial-gradient(90% 120% at 10% 0%, color-mix(in srgb, var(--tool) 14%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anat-scope-link span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.anat-scope-link small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.anat-scope-link > svg:last-child {
+  color: var(--tool);
+}
+
+/* Narrow phones: the ring above the times */
+@media (max-width: 359px) {
+  .scope-timer__body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+@media (min-width: 900px) {
+  .app-main.scope {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .scope-jars {
+    grid-row: span 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope-ring__spin {
+    animation: none;
+  }
+
+  .scope-jar {
+    animation: none;
+  }
+}

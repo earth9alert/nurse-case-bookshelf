@@ -169,6 +169,26 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
         </g>
       </>
     ),
+    scope: (
+      <>
+        <path d="M12.5 22 C12.5 35 19 42.5 28.5 42.5 C37.5 42.5 42.5 36 42.5 29 C42.5 21.5 36.5 17.5 30.5 18.5 C24.5 19.5 22 25.5 24.8 30.6" fill="none" stroke="#3a4553" strokeWidth="3.8" strokeLinecap="round" />
+        <path d="M12.5 22 C12.5 35 19 42.5 28.5 42.5 C37.5 42.5 42.5 36 42.5 29 C42.5 21.5 36.5 17.5 30.5 18.5 C24.5 19.5 22 25.5 24.8 30.6" fill="none" stroke="#6e7d8f" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M13.4 24 C14 35 20 41.4 28.5 41.4 C36.6 41.4 41.2 35.6 41.3 29" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="0.7" strokeLinecap="round" />
+        <circle cx="25.6" cy="32.2" r="5.6" fill="#9ef3e8" opacity="0.4" />
+        <circle cx="25.4" cy="31.6" r="2.3" fill="#e9fffb" stroke="#2c3440" strokeWidth="0.8" />
+        <g stroke="#3fd0c2" strokeWidth="1.1" strokeLinecap="round" opacity="0.9">
+          <path d="M22.6 35.6 l-1.6 1.8" /><path d="M26.2 36.4 l0.2 2.4" /><path d="M29.2 34.4 l1.9 1.4" />
+        </g>
+        {lit('M8.5 5 h8 a3 3 0 0 1 3 3 v11.5 a3.5 3.5 0 0 1 -3.5 3.5 h-7 a3.5 3.5 0 0 1 -3.5 -3.5 v-11.5 a3 3 0 0 1 3 -3Z', '#4b5563', '#2c3440')}
+        {lit('M18.5 6.6 a6.6 6.6 0 1 1 0 13.2 a6.6 6.6 0 1 1 0 -13.2Z', '#17938f', '#0f6f6b')}
+        {lit('M18.5 9.4 a3.8 3.8 0 1 1 0 7.6 a3.8 3.8 0 1 1 0 -7.6Z', '#3cc2b6', '#0f6f6b')}
+        <g stroke="#0f6f6b" strokeWidth="0.7" strokeLinecap="round">
+          <path d="M18.5 7.2 v2 M24.4 13.2 h-2 M18.5 19.2 v-2 M12.6 13.2 h2" />
+        </g>
+        <circle cx="9.2" cy="9.4" r="1.3" fill="#e0525b" />
+        <circle cx="9.2" cy="13.4" r="1.3" fill="#4d7fd8" />
+      </>
+    ),
     report: (
       <>
         {lit('M12 5 h18 l8 8 v28 a3 3 0 0 1 -3 3 h-23 a3 3 0 0 1 -3 -3 v-33 a3 3 0 0 1 3 -3Z', '#ffffff', '#ded8cf')}

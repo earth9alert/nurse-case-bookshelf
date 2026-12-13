@@ -68,22 +68,17 @@
   line-height: 1.25;
 }
 
-/* Phones: eight tools as two even rows of four */
+/* Phones: nine tools as three even rows of three */
 @media (max-width: 600px) {
   .tool-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.45rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .tool-row button {
     min-height: 92px;
-    padding-inline: 0.2rem;
-    font-size: 0.8rem;
-  }
-
-  /* "เซ็ตเครื่องมือ" would break mid-word in a quarter-width tile */
-  .tool-row__wide {
-    display: none;
+    padding-inline: 0.3rem;
+    font-size: 0.84rem;
   }
 }
 

@@ -60,9 +60,11 @@ import './styles/weather.css'
 import './styles/money.css'
 import './styles/anatomy.css'
 import './styles/art.css'
+import './styles/scope.css'
 import './styles/touch.css'
 import { ToolArt } from './components/ToolArt'
 import { toolStyle, type ToolId } from './data/tools'
+import type { SystemId } from './data/anatomy'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -78,13 +80,14 @@ const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m)
 const MoneyPage = lazy(() => import('./components/MoneyPage').then((m) => ({ default: m.MoneyPage })))
 const WeatherPage = lazy(() => import('./components/WeatherPage').then((m) => ({ default: m.WeatherPage })))
 const AnatomyPage = lazy(() => import('./components/AnatomyPage').then((m) => ({ default: m.AnatomyPage })))
+const ScopeHelper = lazy(() => import('./components/ScopeHelper').then((m) => ({ default: m.ScopeHelper })))
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy'
+  | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -99,13 +102,14 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   weather: 'พยากรณ์อากาศ',
   money: 'เงินเดือนนี้',
   anatomy: 'กายวิภาค',
+  scope: 'ช่วยส่องกล้อง',
 }
 
 /** The picture and colour each tool screen wears */
 const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
-  money: 'money', anatomy: 'anatomy',
+  money: 'money', anatomy: 'anatomy', scope: 'scope',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -181,6 +185,8 @@ function App() {
   const { value: money, update: updateMoney, status: moneyStatus } =
     useCloudDoc(MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, true)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
+  /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
+  const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
   useEffect(() => {
     const open = () => setSweetOpen(true)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
@@ -542,6 +548,7 @@ function App() {
       case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
       case 'money': return 'ได้เท่าไหร่ ควรเก็บเท่าไหร่'
       case 'anatomy': return 'แตะร่างกายเพื่อดูชื่อและหน้าที่'
+      case 'scope': return 'จับเวลาถอนกล้อง · Boston · ขวดชิ้นเนื้อ'
     }
   })()
 
@@ -731,8 +738,8 @@ function App() {
                     <button type="button" style={toolStyle('count')} onClick={() => openCount()}>
                       <span className="tool-row__art"><ToolArt tool="count" size={46} /></span><span>นับของ</span>
                     </button>
-                    <button type="button" style={toolStyle('instruments')} onClick={() => openInstruments()} aria-label="เซ็ตเครื่องมือ">
-                      <span className="tool-row__art"><ToolArt tool="instruments" size={46} /></span><span><span className="tool-row__wide">เซ็ต</span>เครื่องมือ</span>
+                    <button type="button" style={toolStyle('instruments')} onClick={() => openInstruments()}>
+                      <span className="tool-row__art"><ToolArt tool="instruments" size={46} /></span><span>เซ็ตเครื่องมือ</span>
                     </button>
                     <button type="button" style={toolStyle('surgeons')} onClick={() => navigate('surgeons')}>
                       <span className="tool-row__art"><ToolArt tool="surgeons" size={46} /></span><span>โน้ตหมอ</span>
@@ -740,8 +747,11 @@ function App() {
                     <button type="button" style={toolStyle('license')} onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
                       <span className="tool-row__art"><ToolArt tool="license" size={46} /></span><span>ใบประกอบ</span>
                     </button>
-                    <button type="button" style={toolStyle('anatomy')} onClick={() => navigate('anatomy')}>
+                    <button type="button" style={toolStyle('anatomy')} onClick={() => { setAnatomyStart(undefined); navigate('anatomy') }}>
                       <span className="tool-row__art"><ToolArt tool="anatomy" size={46} /></span><span>กายวิภาค</span>
+                    </button>
+                    <button type="button" style={toolStyle('scope')} onClick={() => navigate('scope')} aria-label="ช่วยส่องกล้อง">
+                      <span className="tool-row__art"><ToolArt tool="scope" size={46} /></span><span>ส่องกล้อง</span>
                     </button>
                     <button type="button" style={toolStyle('workout')} onClick={() => navigate('workout')}>
                       <span className="tool-row__art"><ToolArt tool="workout" size={46} /></span><span>วิ่งลู่</span>
@@ -994,8 +1004,13 @@ function App() {
         )}
         {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
         {view === 'anatomy' && (
-          <AnatomyPage onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })} />
+          <AnatomyPage
+            initialSystem={anatomyStart}
+            onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
+            onOpenScope={() => navigate('scope')}
+          />
         )}
+        {view === 'scope' && <ScopeHelper onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}
