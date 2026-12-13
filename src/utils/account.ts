@@ -11,6 +11,7 @@ import { ANATOMY_NOTES_STORAGE_KEY } from './anatomyNotes'
 import { WEIGHT_STORAGE_KEY, WORKOUT_STORAGE_KEY } from './workout'
 import { SWEET_STORAGE_KEY } from './sweet'
 import { WEATHER_CACHE_KEY, WEATHER_SETTINGS_KEY } from './weather'
+import { SCOPE_LOG_KEY, SCOPE_STORAGE_KEY } from '../data/scopeLog'
 
 /** Which account this device's personal data belongs to */
 const ACCOUNT_KEY = 'nurse-bookshelf-account'
@@ -32,7 +33,7 @@ const KEEP_ON_SIGN_OUT = new Set([
 /** One account's own data on this device (the weather place is close to where she lives or works) */
 const PERSONAL_KEYS = [
   LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY, WEATHER_SETTINGS_KEY, WEATHER_CACHE_KEY,
-  MONEY_STORAGE_KEY, ANATOMY_NOTES_STORAGE_KEY,
+  MONEY_STORAGE_KEY, ANATOMY_NOTES_STORAGE_KEY, SCOPE_STORAGE_KEY, SCOPE_LOG_KEY,
 ]
 
 /** Cache Storage name for case and instrument photos (see vite.config.ts) */

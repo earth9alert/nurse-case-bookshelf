@@ -709,6 +709,310 @@
   margin-top: 0.3rem;
 }
 
+/* ── Before sending back: Aldrete ── */
+.scope-aldrete__rows {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.2rem 0 0.7rem;
+}
+
+.scope-aldrete__row {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scope-aldrete__row legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.scope-aldrete__row legend span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.scope-aldrete__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.scope-aldrete__choice {
+  --score: #2f9e6e;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.15rem;
+  min-height: 58px;
+  padding: 0.4rem 0.5rem;
+  border: 1.5px solid color-mix(in srgb, var(--score) 30%, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.scope-aldrete__choice.is-1 {
+  --score: #ec8a2c;
+}
+
+.scope-aldrete__choice.is-0 {
+  --score: #d64545;
+}
+
+.scope-aldrete__choice b {
+  color: var(--score);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.scope-aldrete__choice.is-on {
+  border-color: var(--score);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--score) 82%, #fff), var(--score));
+  box-shadow: 0 6px 12px -8px var(--score);
+  color: #fff;
+}
+
+.scope-aldrete__choice.is-on b {
+  color: #fff;
+}
+
+.scope-advice__body h3 {
+  margin: 0.7rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+.scope-advice__body ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.scope-advice__body li {
+  display: list-item;
+}
+
+.scope-advice__body ul.is-urgent li::marker {
+  color: #d64545;
+}
+
+.scope-advice__body p {
+  margin: 0.6rem 0 0;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.scope-advice__body .scope-advice__call {
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #d64545 12%, var(--surface));
+  font-weight: 700;
+}
+
+/* ── Save to the statistics ── */
+.scope .shifts__action.scope-save {
+  flex-basis: 100%;
+}
+
+.scope-saved {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.7rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.8rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #2f9e6e 14%, var(--surface));
+  color: var(--text);
+  font-weight: 700;
+}
+
+.scope-saved > svg {
+  flex: none;
+  color: #2f9e6e;
+}
+
+.scope-saved span {
+  flex: 1;
+}
+
+/* ── Statistics ── */
+.scope-stats__periods {
+  display: flex;
+  margin: 0.2rem 0 0.8rem;
+}
+
+.scope-stats__periods button {
+  flex: 1;
+  padding: 0 0.4rem;
+}
+
+.scope-stats__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.scope-stats__tiles div {
+  display: grid;
+  justify-items: center;
+  padding: 0.6rem 0.3rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(90% 120% at 20% 0%, color-mix(in srgb, var(--tool) 16%, transparent), transparent 70%),
+    var(--surface-2, var(--surface));
+}
+
+.scope-stats__tiles b {
+  color: var(--scope-tool-ink);
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.scope-stats__tiles span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.scope-stats__months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.2rem;
+  height: 96px;
+  margin-bottom: 0.9rem;
+}
+
+.scope-stats__months > div {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  height: 100%;
+}
+
+.scope-stats__month-n {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.scope-stats__month-bar {
+  align-self: end;
+  width: 70%;
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: color-mix(in srgb, var(--tool) 45%, var(--line));
+}
+
+.scope-stats__months .is-current .scope-stats__month-bar {
+  background: var(--tool);
+}
+
+.scope-stats__month-label {
+  margin-top: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+
+.scope-stats__rows {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-stats__row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.scope-stats__row-head b {
+  color: var(--scope-tool-ink);
+}
+
+.scope-stats__bar {
+  display: block;
+  height: 8px;
+  margin: 0.25rem 0 0.2rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-2, var(--line));
+}
+
+.scope-stats__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tool) 70%, #fff), var(--tool));
+}
+
+.scope-stats__rows small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.scope-stats__methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.7rem;
+}
+
+.scope-stats__methods span {
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  background: var(--surface-2, var(--surface));
+  font-size: 0.8rem;
+}
+
+.scope-stats__list ul {
+  gap: 0;
+}
+
+.scope-stats__list li {
+  align-items: center;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.scope-stats__list li:last-child {
+  border-bottom: 0;
+}
+
+.scope-stats__when {
+  flex: none;
+  width: 6.6rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.scope-stats__what {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.84rem;
+}
+
+.scope-stats__list .scope-link {
+  flex: none;
+  min-height: 34px;
+}
+
 /* ── From the colon guide on the anatomy page ── */
 .anat-scope-link {
   display: flex;

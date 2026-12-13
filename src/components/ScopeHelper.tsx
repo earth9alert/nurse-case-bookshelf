@@ -3,15 +3,19 @@ import { Icon } from './Icon'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { COLON_PARTS } from '../data/colon'
 import {
-  BBPS_LEVELS, BBPS_NOTE, BBPS_SEGMENTS, JAR_KINDS, NO_TIMES, POLYP_METHODS, SCOPE_SITES, SITE_BY_ID,
-  WITHDRAWAL_GOAL_MS, bbpsResult, clock, insertionMs, jarLine, pausedMsOf, phaseOf, summaryText, withdrawalMs,
-  type Bbps, type BbpsScore, type Jar, type JarKind, type PolypMethod, type ScopeTimes, type SiteId,
+  ALDRETE_ITEMS, ALDRETE_READY, BBPS_LEVELS, BBPS_NOTE, BBPS_SEGMENTS, GO_HOME_ADVICE, JAR_KINDS, NO_ALDRETE, NO_TIMES,
+  POLYP_METHODS, SCOPE_SITES, SITE_BY_ID, WITHDRAWAL_GOAL_MS, aldreteResult, bbpsResult, clock, insertionMs, jarLine,
+  pausedMsOf, phaseOf, summaryText, withdrawalMs,
+  type Aldrete, type AldreteScore, type Bbps, type BbpsScore, type Jar, type JarKind, type PolypMethod, type ScopeTimes,
+  type SiteId,
 } from '../data/scope'
+import { SCOPE_STORAGE_KEY, entryFrom, loadLog, saveLog, type ScopeLogEntry } from '../data/scopeLog'
+import { ScopeStatsCard } from './ScopeStatsCard'
+import { copyText } from '../utils/copyText'
 import { samplePath, type Point } from '../utils/pathGeom'
 
 /** Colonoscopy helper: withdrawal timer, Boston score and specimen jars. On this device only. */
 
-const STORAGE_KEY = 'nurse-bookshelf-scope'
 const SOUND_KEY = 'nurse-bookshelf-scope-sound'
 
 interface ScopeState {
@@ -20,21 +24,25 @@ interface ScopeState {
   jars: Jar[]
   /** New jars start as the kind used last */
   lastKind: JarKind
+  /** Before sending the patient back */
+  aldrete: Aldrete
 }
 
-const fresh = (): ScopeState => ({ times: NO_TIMES, bbps: [null, null, null], jars: [], lastKind: 'polyp' })
+const fresh = (): ScopeState => ({ times: NO_TIMES, bbps: [null, null, null], jars: [], lastKind: 'polyp', aldrete: NO_ALDRETE })
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const score = (v: unknown): BbpsScore | null => (v === 0 || v === 1 || v === 2 || v === 3 ? v : null)
+const aScore = (v: unknown): AldreteScore | null => (v === 0 || v === 1 || v === 2 ? v : null)
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
 
 function loadState(): ScopeState {
   try {
-    const r = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<ScopeState> | null
+    const r = JSON.parse(localStorage.getItem(SCOPE_STORAGE_KEY) ?? 'null') as Partial<ScopeState> | null
     if (!r) return fresh()
     const t = (r.times ?? {}) as Partial<ScopeTimes>
     const b = Array.isArray(r.bbps) ? r.bbps : []
+    const a = Array.isArray(r.aldrete) ? r.aldrete : []
     return {
       times: { inAt: num(t.inAt), cecumAt: num(t.cecumAt), outAt: num(t.outAt), pausedMs: num(t.pausedMs) ?? 0, pauseAt: num(t.pauseAt) },
       bbps: [score(b[0]), score(b[1]), score(b[2])],
@@ -50,6 +58,7 @@ function loadState(): ScopeState {
           cm: text(j.cm, 4),
         })),
       lastKind: r.lastKind === 'biopsy' ? 'biopsy' : 'polyp',
+      aldrete: [aScore(a[0]), aScore(a[1]), aScore(a[2]), aScore(a[3]), aScore(a[4])],
     }
   } catch {
     return fresh()
@@ -58,24 +67,6 @@ function loadState(): ScopeState {
 
 /* ── The colon, small: specimen pins and Boston colours ── */
 
-/** Clipboard API first; the old select-and-copy where that is blocked (some in-app browsers) */
-async function copyText(body: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(body)
-    return true
-  } catch {
-    const ta = document.createElement('textarea')
-    ta.value = body
-    ta.setAttribute('readonly', '')
-    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-    document.body.append(ta)
-    ta.select()
-    let ok = false
-    try { ok = document.execCommand('copy') } catch { /* ignore */ }
-    ta.remove()
-    return ok
-  }
-}
 
 const PART = new Map(COLON_PARTS.map((p) => [p.id, p]))
 const MAP_SITES = SCOPE_SITES.map((s) => {
@@ -157,15 +148,18 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === '1')
   const [copied, setCopied] = useState<'jars' | 'all' | 'fail' | null>(null)
   const [confirm, setConfirm] = useState<'timer' | 'all' | null>(null)
+  const [log, setLog] = useState<ScopeLogEntry[]>(loadLog)
+  /** The case just saved, to take back if that was a mistake */
+  const [saved, setSaved] = useState<{ entry: ScopeLogEntry; prev: ScopeState; nth: number } | null>(null)
   const audio = useRef<AudioContext | null>(null)
   const wake = useWakeLock()
 
-  const { times, bbps, jars } = state
+  const { times, bbps, jars, aldrete } = state
   const phase = phaseOf(times)
   const running = phase === 'in' || phase === 'out'
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* ignore */ }
+    try { localStorage.setItem(SCOPE_STORAGE_KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 
   useEffect(() => {
@@ -269,8 +263,46 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
     }))
   const removeJar = (id: string) => setState((s) => ({ ...s, jars: s.jars.filter((j) => j.id !== id) }))
 
+  const setAldrete = (i: number, v: AldreteScore) =>
+    setState((s) => {
+      const a = [...s.aldrete] as Aldrete
+      a[i] = a[i] === v ? null : v
+      return { ...s, aldrete: a }
+    })
+
+  const writeLog = (next: ScopeLogEntry[]) => {
+    setLog(next)
+    saveLog(next)
+  }
+  // Save this case to the statistics and start the next one
+  const saveCase = () => {
+    const entry = entryFrom(uid(), times, bbps, jars, Date.now())
+    const next = [...log, entry].sort((x, y) => x.at - y.at)
+    const month = new Date(entry.at)
+    const nth = next.filter((e) => {
+      const d = new Date(e.at)
+      return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth()
+    }).length
+    writeLog(next)
+    setSaved({ entry, prev: state, nth })
+    setState(fresh())
+    setConfirm(null)
+  }
+  const undoSave = () => {
+    if (!saved) return
+    writeLog(log.filter((e) => e.id !== saved.entry.id))
+    setState(saved.prev)
+    setSaved(null)
+  }
+  // The "saved" note goes away after a while (and as soon as a new case starts)
+  useEffect(() => {
+    if (!saved) return
+    const t = window.setTimeout(() => setSaved(null), 12_000)
+    return () => window.clearTimeout(t)
+  }, [saved])
+
   const copy = async (what: 'jars' | 'all') => {
-    const body = what === 'jars' ? jars.map((j, i) => jarLine(j, i + 1)).join('\n') : summaryText(times, bbps, jars, Date.now())
+    const body = what === 'jars' ? jars.map((j, i) => jarLine(j, i + 1)).join('\n') : summaryText(times, bbps, jars, Date.now(), aldrete)
     setCopied((await copyText(body)) ? what : 'fail')
     window.setTimeout(() => setCopied(null), 2200)
   }
@@ -287,7 +319,10 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
   const b = bbpsResult(bbps)
   const ring = wd == null ? 0 : Math.min(1, wd / WITHDRAWAL_GOAL_MS)
   const big = phase === 'in' ? ins : wd
-  const hasAnything = phase !== 'idle' || jars.length > 0 || b != null
+  const al = aldreteResult(aldrete)
+  const hasAnything = phase !== 'idle' || jars.length > 0 || b != null || al != null
+  // Something worth counting: the scope went in, or a score or jar was recorded
+  const canSave = times.inAt != null || jars.length > 0 || b != null
 
   return (
     <main className="app-main shifts scope" id="main">
@@ -546,19 +581,90 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
         )}
       </section>
 
+      {/* ── Before sending the patient back ── */}
+      <section className="shifts__card scope-aldrete" aria-labelledby="scope-aldrete-title">
+        <div className="scope-card__head">
+          <h2 id="scope-aldrete-title">ก่อนส่งกลับ</h2>
+          {al && <span className={`scope-pill${al.done ? (al.ready ? ' is-good' : ' is-bad') : ''}`}>Aldrete {al.total} / 10</span>}
+        </div>
+        <p className="shifts__section-hint">Modified Aldrete · ข้อละ 0–2 · ส่วนใหญ่ใช้ {ALDRETE_READY} ขึ้นไปเป็นเกณฑ์ออกจากห้องพักฟื้น</p>
+        <div className="scope-aldrete__rows">
+          {ALDRETE_ITEMS.map((item, i) => (
+            <fieldset key={item.id} className="scope-aldrete__row">
+              <legend>
+                <strong>{item.th}</strong> <span lang="en">{item.en}</span>
+              </legend>
+              <div className="scope-aldrete__choices">
+                {item.levels.map((label, k) => {
+                  const v = (2 - k) as AldreteScore
+                  const on = aldrete[i] === v
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      className={`scope-aldrete__choice is-${v}${on ? ' is-on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => setAldrete(i, v)}
+                    >
+                      <b>{v}</b>
+                      <span>{label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        {al && (
+          <p className={`scope-verdict${al.done ? (al.ready ? ' is-good' : ' is-bad') : ''}`} role="status">
+            {!al.done
+              ? `ให้คะแนนอีก ${aldrete.filter((x) => x === null).length} ข้อ`
+              : al.ready
+                ? `รวม ${al.total} · ถึงเกณฑ์ส่งกลับ`
+                : `รวม ${al.total} · ยังไม่ถึง ${ALDRETE_READY} สังเกตอาการต่อ`}
+          </p>
+        )}
+        <details className="scope-legend scope-advice">
+          <summary>คำแนะนำก่อนกลับบ้าน · เปิดให้ผู้ป่วยอ่าน</summary>
+          <div className="scope-advice__body">
+            <h3>หลังได้ยานอนหลับ</h3>
+            <ul>
+              {GO_HOME_ADVICE.sedation.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+            <h3>รีบมาโรงพยาบาลถ้ามีอาการเหล่านี้</h3>
+            <ul className="is-urgent">
+              {GO_HOME_ADVICE.urgent.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+            <p>{GO_HOME_ADVICE.polyp}</p>
+            <p className="scope-advice__call">{GO_HOME_ADVICE.call}</p>
+          </div>
+        </details>
+      </section>
+
       {/* ── Summary ── */}
       <section className="shifts__card scope-summary" aria-labelledby="scope-summary-title">
         <div className="scope-card__head">
           <h2 id="scope-summary-title">สรุปเคสนี้</h2>
         </div>
         {hasAnything ? (
-          <pre className="scope-summary__text">{summaryText(times, bbps, jars, now)}</pre>
+          <pre className="scope-summary__text">{summaryText(times, bbps, jars, now, aldrete)}</pre>
+        ) : saved ? (
+          <div className="scope-saved" role="status">
+            <Icon name="check" size={18} />
+            <span>บันทึกลงสถิติแล้ว · เคสที่ {saved.nth} ของเดือนนี้</span>
+            <button type="button" className="scope-link" onClick={undoSave}>ยกเลิก</button>
+          </div>
         ) : (
           <p className="shifts__section-hint">เริ่มจับเวลา ให้คะแนน หรือเพิ่มขวด แล้วสรุปจะขึ้นที่นี่ไว้คัดลอกไปจด</p>
         )}
         <div className="scope-summary__actions">
+          {canSave && (
+            <button type="button" className="shifts__action scope-save" onClick={saveCase}>
+              <Icon name="chart" size={18} /> บันทึกลงสถิติ · เริ่มเคสใหม่
+            </button>
+          )}
           {hasAnything && (
-            <button type="button" className="shifts__action" onClick={() => void copy('all')}>
+            <button type="button" className="shifts__action shifts__action--ghost" onClick={() => void copy('all')}>
               <Icon name={copied === 'all' ? 'check' : 'copy'} size={18} /> {copied === 'all' ? 'คัดลอกแล้ว' : 'คัดลอกสรุป'}
             </button>
           )}
@@ -575,10 +681,14 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
             onClick={() => twoTap('all', () => setState(fresh()))}
             onBlur={() => setConfirm(null)}
           >
-            <Icon name="rotate" size={16} /> {confirm === 'all' ? 'แตะอีกครั้งเพื่อล้างทั้งหมด แล้วเริ่มเคสใหม่' : 'เริ่มเคสใหม่'}
+            <Icon name="rotate" size={16} />{' '}
+            {confirm === 'all' ? 'แตะอีกครั้งเพื่อล้างทั้งหมด แล้วเริ่มเคสใหม่' : canSave ? 'ล้างเคสนี้โดยไม่บันทึก' : 'เริ่มเคสใหม่'}
           </button>
         )}
       </section>
+
+      {/* ── Her own numbers ── */}
+      <ScopeStatsCard log={log} onDelete={(id) => writeLog(log.filter((e) => e.id !== id))} />
     </main>
   )
 }

@@ -129,7 +129,7 @@ export function jarLine(j: Jar, n: number): string {
   return `${n}. ${site.en} — ${bits.join(', ')}`
 }
 
-export function summaryText(times: ScopeTimes, bbps: Bbps, jars: Jar[], now: number): string {
+export function summaryText(times: ScopeTimes, bbps: Bbps, jars: Jar[], now: number, aldrete: Aldrete = NO_ALDRETE): string {
   const lines = [`ส่องลำไส้ใหญ่ ${new Date(times.inAt ?? times.cecumAt ?? now).toLocaleDateString('th-TH')}`]
   const ins = insertionMs(times, now)
   if (ins != null && times.cecumAt != null) lines.push(`ถึง cecum: ${clock(ins)} นาที`)
@@ -147,5 +147,50 @@ export function summaryText(times: ScopeTimes, bbps: Bbps, jars: Jar[], now: num
     lines.push(`ขวดชิ้นเนื้อ ${jars.length} ขวด`)
     jars.forEach((j, i) => lines.push(jarLine(j, i + 1)))
   }
+  const a = aldreteResult(aldrete)
+  if (a) lines.push(`Aldrete: ${a.total}/10${a.done ? '' : ' (ยังให้คะแนนไม่ครบ)'}`)
   return lines.join('\n')
+}
+
+/* ── Before sending the patient back: modified Aldrete score ── */
+
+export type AldreteScore = 0 | 1 | 2
+export type Aldrete = [AldreteScore | null, AldreteScore | null, AldreteScore | null, AldreteScore | null, AldreteScore | null]
+export const NO_ALDRETE: Aldrete = [null, null, null, null, null]
+
+/** Each item scores 2, 1 or 0 (listed in that order) */
+export const ALDRETE_ITEMS: { id: string; th: string; en: string; levels: [string, string, string] }[] = [
+  { id: 'activity', th: 'การเคลื่อนไหว', en: 'Activity', levels: ['ขยับแขนขาได้ 4 ข้างตามสั่ง', 'ขยับได้ 2 ข้าง', 'ขยับไม่ได้'] },
+  { id: 'respiration', th: 'การหายใจ', en: 'Respiration', levels: ['หายใจลึกและไอได้เต็มที่', 'หายใจตื้นหรือหายใจลำบาก', 'ไม่หายใจ'] },
+  { id: 'circulation', th: 'ความดันโลหิต', en: 'Circulation', levels: ['ต่างจากก่อนให้ยาไม่เกิน 20%', 'ต่าง 20–49%', 'ต่าง 50% ขึ้นไป'] },
+  { id: 'consciousness', th: 'ความรู้สึกตัว', en: 'Consciousness', levels: ['ตื่นดี', 'เรียกแล้วตื่น', 'ไม่ตอบสนอง'] },
+  { id: 'spo2', th: 'ออกซิเจนในเลือด', en: 'SpO₂', levels: ['เกิน 92% ขณะหายใจอากาศปกติ', 'ต้องให้ออกซิเจนจึงได้เกิน 90%', 'ต่ำกว่า 90% แม้ให้ออกซิเจน'] },
+]
+
+/** Usual threshold for leaving recovery */
+export const ALDRETE_READY = 9
+
+export function aldreteResult(a: Aldrete): { total: number; done: boolean; ready: boolean } | null {
+  if (a.every((s) => s === null)) return null
+  const done = a.every((s) => s !== null)
+  const total = a.reduce<number>((t, s) => t + (s ?? 0), 0)
+  return { total, done, ready: done && total >= ALDRETE_READY }
+}
+
+/** Shown to the patient before going home (general advice; the unit's own leaflet comes first) */
+export const GO_HOME_ADVICE = {
+  sedation: [
+    'วันนี้ห้ามขับรถหรือขี่มอเตอร์ไซค์ ควรมีคนพากลับบ้าน',
+    'งดทำงานกับเครื่องจักร งานที่ต้องตัดสินใจ หรือเซ็นเอกสารสำคัญจนถึงพรุ่งนี้',
+    'ท้องอืด ผายลมบ่อยหลังส่อง เป็นเรื่องปกติจากลมที่เป่าเข้าไป เดินไปมาจะดีขึ้น',
+  ],
+  urgent: [
+    'ปวดท้องมาก หรือปวดมากขึ้นเรื่อย ๆ ท้องแข็ง',
+    'ถ่ายเป็นเลือดมากกว่าเล็กน้อย หรือมีลิ่มเลือด',
+    'มีไข้ หนาวสั่น',
+    'คลื่นไส้ อาเจียนมาก',
+    'หน้ามืด ใจสั่น จะเป็นลม',
+  ],
+  polyp: 'ถ้าตัดติ่งเนื้อ เลือดอาจออกช้าได้ถึงราว 2 สัปดาห์หลังส่อง',
+  call: 'มีอาการข้างบนให้รีบมาโรงพยาบาล หรือโทร 1669',
 }
