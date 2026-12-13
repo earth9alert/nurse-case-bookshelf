@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { ToolArt } from './ToolArt'
 import { CloudImg } from './CloudImg'
 import { DocSyncStatus } from './DocSyncStatus'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
@@ -168,6 +169,7 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
 
       {sets.length === 0 && (
         <section className="shifts__panel surgeons__empty">
+          <span className="tool-empty__art" aria-hidden="true"><ToolArt tool="instruments" size={64} /></span>
           <h2>เก็บเซ็ตเครื่องมือไว้ดูและท่องจำ</h2>
           <p className="shifts__section-hint">
             ใส่ว่าแต่ละเซ็ตมีเครื่องมืออะไร กี่ชิ้น ถ่ายรูปแต่ละชิ้น แล้วใช้ทายชื่อจากรูปเหมือนแฟลชการ์ด ·

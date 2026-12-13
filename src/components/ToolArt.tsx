@@ -1,0 +1,213 @@
+import { useId, type ReactNode } from 'react'
+import type { ToolId } from '../data/tools'
+
+/** Little shaded pictures for each tool, drawn like the anatomy body: soft light from the upper left */
+export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const sheen = `url(#${uid}s)`
+  const gold = `url(#${uid}g)`
+  const steel = `url(#${uid}m)`
+  /** A shape with light falling on it */
+  const lit = (d: string, fill: string, stroke?: string) => (
+    <>
+      <path d={d} fill={fill} stroke={stroke} strokeWidth={stroke ? 0.7 : undefined} strokeLinejoin="round" />
+      <path d={d} fill={sheen} />
+    </>
+  )
+
+  const art: Record<ToolId, ReactNode> = {
+    count: (
+      <>
+        {lit('M13 7 h20 a3 3 0 0 1 3 3 v29 a3 3 0 0 1 -3 3 h-20 a3 3 0 0 1 -3 -3 v-29 a3 3 0 0 1 3 -3Z', '#c08457', '#93603a')}
+        <path d="M14 11 h18 a1.4 1.4 0 0 1 1.4 1.4 v24.4 a1.4 1.4 0 0 1 -1.4 1.4 h-18 a1.4 1.4 0 0 1 -1.4 -1.4 v-24.4 a1.4 1.4 0 0 1 1.4 -1.4Z" fill="#fff" />
+        {lit('M18.5 5 h9 a1.6 1.6 0 0 1 1.6 1.6 v4.6 h-12.2 v-4.6 a1.6 1.6 0 0 1 1.6 -1.6Z', steel, '#7d8894')}
+        <g fill="none" stroke="#2f9e6e" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15.6 17.2 l1.7 1.7 l3 -3.4" />
+          <path d="M15.6 23.6 l1.7 1.7 l3 -3.4" />
+        </g>
+        <g fill="#d3dbe3">
+          <rect x="22" y="16.4" width="9" height="1.8" rx="0.9" />
+          <rect x="22" y="22.8" width="7" height="1.8" rx="0.9" />
+          <rect x="16" y="29.2" width="10" height="1.8" rx="0.9" />
+        </g>
+        <g transform="rotate(-12 34 34)">
+          {lit('M27.5 27.5 h13 a1.5 1.5 0 0 1 1.5 1.5 v10 a1.5 1.5 0 0 1 -1.5 1.5 h-13 a1.5 1.5 0 0 1 -1.5 -1.5 v-10 a1.5 1.5 0 0 1 1.5 -1.5Z', '#f7f9fc', '#cdd5df')}
+          <path d="M28.5 31.5 h12 M28.5 35.5 h12 M31.5 28.5 v11 M35.5 28.5 v11" stroke="#e1e6ee" strokeWidth="0.6" />
+          <path d="M27.4 38.6 L41 29" stroke="#3b82c4" strokeWidth="1.2" strokeLinecap="round" />
+        </g>
+      </>
+    ),
+    instruments: (
+      <>
+        <g fill="none" stroke={steel} strokeLinecap="round">
+          <path d="M23 25.5 L16.8 34" strokeWidth="2.6" />
+          <path d="M25 25.5 L31.2 34" strokeWidth="2.6" />
+          <circle cx="15.2" cy="37.6" r="4.2" strokeWidth="2.4" />
+          <circle cx="32.8" cy="37.6" r="4.2" strokeWidth="2.4" />
+        </g>
+        <g stroke="#7d8894" strokeWidth="0.5" strokeLinejoin="round">
+          <path d="M24.8 26 L14.6 6.6 Q14.4 5.4 15.6 5.9 L26.6 23.6Z" fill={steel} />
+          <path d="M23.2 26 L33.4 6.6 Q33.6 5.4 32.4 5.9 L21.4 23.6Z" fill={steel} />
+        </g>
+        <path d="M15.6 7.2 L24.6 24.2" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.7" />
+        <circle cx="24" cy="25" r="1.7" fill="#5d6873" />
+        <circle cx="23.5" cy="24.5" r="0.6" fill="#fff" opacity="0.8" />
+      </>
+    ),
+    surgeons: (
+      <>
+        {lit('M7 47 C7 37.5 14 33 24 33 C34 33 41 37.5 41 47Z', '#3aa17e')}
+        <path d="M19.5 33.4 L24 39.6 L28.5 33.4" fill="#2c8566" />
+        <path d="M20.6 33 L24 37.6 L27.4 33Z" fill="#efc2a2" />
+        <rect x="20.4" y="27.5" width="7.2" height="6" rx="2" fill="#efc2a2" />
+        {lit('M24 9.6 C29.8 9.6 34.2 14 34.2 20.2 C34.2 26.4 29.8 31.2 24 31.2 C18.2 31.2 13.8 26.4 13.8 20.2 C13.8 14 18.2 9.6 24 9.6Z', '#f6d3b8')}
+        {lit('M13.4 19.4 C13.2 10.8 18.4 6.6 24 6.6 C29.6 6.6 34.8 10.8 34.6 19.4 C31.2 16.8 27.6 15.9 24 15.9 C20.4 15.9 16.8 16.8 13.4 19.4Z', '#4f9fd6')}
+        <g fill="#fff" opacity="0.55">
+          <circle cx="19" cy="11.6" r="0.8" /><circle cx="24" cy="9.8" r="0.8" /><circle cx="29" cy="11.6" r="0.8" />
+          <circle cx="21.4" cy="14" r="0.8" /><circle cx="26.6" cy="14" r="0.8" />
+        </g>
+        <path d="M14.6 22.6 L12.6 20.4 M33.4 22.6 L35.4 20.4" stroke="#b9d3e6" strokeWidth="0.8" strokeLinecap="round" />
+        {lit('M15 22 C18 21.2 30 21.2 33 22 C32.8 27.6 29.2 31 24 31 C18.8 31 15.2 27.6 15 22Z', '#eaf4fb', '#b9d3e6')}
+        <path d="M17 24.6 C21 25.4 27 25.4 31 24.6 M18 27.4 C21.6 28.2 26.4 28.2 30 27.4" fill="none" stroke="#c9dceb" strokeWidth="0.6" />
+        <ellipse cx="20.2" cy="18.6" rx="1.2" ry="1.4" fill="#3b2a24" />
+        <ellipse cx="27.8" cy="18.6" rx="1.2" ry="1.4" fill="#3b2a24" />
+        <circle cx="20.6" cy="18.1" r="0.4" fill="#fff" />
+        <circle cx="28.2" cy="18.1" r="0.4" fill="#fff" />
+      </>
+    ),
+    license: (
+      <>
+        {lit('M8 11 h32 a3 3 0 0 1 3 3 v20 a3 3 0 0 1 -3 3 h-32 a3 3 0 0 1 -3 -3 v-20 a3 3 0 0 1 3 -3Z', '#ffffff', '#d9dcf0')}
+        <path d="M5 14 a3 3 0 0 1 3 -3 h32 a3 3 0 0 1 3 3 v4 h-38Z" fill="#6b5bd6" />
+        <rect x="9" y="21.5" width="9.4" height="11" rx="1.6" fill="#ebe8fc" />
+        <circle cx="13.7" cy="25.4" r="2.3" fill="#9d92e6" />
+        <path d="M10 32.5 C10 29 17.4 29 17.4 32.5Z" fill="#9d92e6" />
+        <g fill="#cfc9f2">
+          <rect x="21" y="22.5" width="15" height="1.9" rx="0.95" />
+          <rect x="21" y="26.4" width="11" height="1.9" rx="0.95" />
+          <rect x="21" y="30.3" width="7" height="1.9" rx="0.95" />
+        </g>
+        <path d="M33.2 36 L30.6 45.6 L33.4 44 L35.4 46.4 L37 37Z" fill="#e0525b" />
+        <path d="M38.8 36 L41.4 45.6 L38.6 44 L36.6 46.4 L35 37Z" fill="#4d7fd8" />
+        {lit('M36 27.6 a6.4 6.4 0 1 1 0 12.8 a6.4 6.4 0 1 1 0 -12.8Z', gold, '#c98a0e')}
+        <path d="M36 30.4 l1.15 2.35 l2.6 0.38 l-1.88 1.83 l0.44 2.58 l-2.31 -1.22 l-2.31 1.22 l0.44 -2.58 l-1.88 -1.83 l2.6 -0.38Z" fill="#fff6d6" />
+      </>
+    ),
+    anatomy: (
+      <>
+        {lit('M13.6 47 L14.8 26.6 C15.2 21.2 18.8 18.6 24 18.6 C29.2 18.6 32.8 21.2 33.2 26.6 L34.4 47Z', '#f6d6c6', '#dcb3a0')}
+        <rect x="21" y="14" width="6" height="6" rx="2" fill="#f2cbb8" />
+        {lit('M24 2.8 C27.4 2.8 30 5.6 30 9.4 C30 13.2 27.4 16 24 16 C20.6 16 18 13.2 18 9.4 C18 5.6 20.6 2.8 24 2.8Z', '#f6d6c6', '#dcb3a0')}
+        {lit('M22.6 25 C20.8 23 17.6 23.6 17 27.4 C16.6 30.6 16.8 34.4 17.4 37 C19.4 36.2 21.6 35.4 23 34.8 C23.4 31 23.2 27.6 22.6 25Z', '#f0a6b4')}
+        {lit('M25.4 25 C27.2 23 30.4 23.6 31 27.4 C31.4 30.6 31.2 34.4 30.6 37 C28.6 36.2 26.4 35.4 25 34.8 C24.6 31 24.8 27.6 25.4 25Z', '#f0a6b4')}
+        {lit('M23.6 29.4 C23.2 27.6 24.6 26.8 26 27.2 C27.8 27.8 29 29.6 28.6 31.6 C28.2 33.6 26.6 35.2 25 36 C23.8 34.4 23.2 32.6 23.4 31Z', '#d2453f')}
+      </>
+    ),
+    workout: (
+      <>
+        <g stroke="#f0883e" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+          <path d="M2 23 h5" /><path d="M1 28 h6" /><path d="M3 33 h4" />
+        </g>
+        {lit('M8 36.4 C8 33.8 9.6 32.6 11.4 32.6 L41 32.6 C43.6 32.6 45.2 34.4 44.8 36.8 C44.4 38.6 42.8 39.4 41 39.4 L10.6 39.4 C9 39.4 8 38.2 8 36.4Z', '#ffffff', '#d6dbe1')}
+        <path d="M9.4 37.4 L44 37.4" stroke="#e3e7ec" strokeWidth="0.8" />
+        {lit('M9.6 33 C9.6 26.6 11.4 20.6 14.4 18.4 L20.6 17.2 C22 21.2 25.4 23.6 29.4 24.2 C35.4 25 41 27.2 42.6 33Z', '#f0883e', '#c9661f')}
+        <path d="M15 30 C21 28.8 28 29 35.6 30.8" fill="none" stroke="#fff" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
+        <g stroke="#fff" strokeWidth="1.2" strokeLinecap="round">
+          <path d="M20.4 21.4 L23.8 19.2" /><path d="M22.8 23.4 L26.2 21.2" /><path d="M25.8 24.8 L29 22.6" />
+        </g>
+        <path d="M10.2 25 L14 24" stroke="#c9661f" strokeWidth="1.4" strokeLinecap="round" />
+      </>
+    ),
+    money: (
+      <>
+        {lit('M22.5 5.6 a5.8 5.8 0 1 1 0 11.6 a5.8 5.8 0 1 1 0 -11.6Z', gold, '#c98a0e')}
+        <circle cx="22.5" cy="11.4" r="3.8" fill="none" stroke="#c98a0e" strokeWidth="0.7" opacity="0.7" />
+        <rect x="16" y="35.4" width="4.6" height="7.4" rx="1.8" fill="#ec8aa2" />
+        <rect x="27.4" y="35.4" width="4.6" height="7.4" rx="1.8" fill="#ec8aa2" />
+        <path d="M9.8 28.6 C6.6 28 6.4 24.6 8.6 24.4 C10.6 24.2 10.4 27 8.2 27.4" fill="none" stroke="#ec8aa2" strokeWidth="1.4" strokeLinecap="round" />
+        {lit('M23.5 19.6 C31.8 19.6 38.4 24.4 38.4 30.4 C38.4 36.4 31.8 41 23.5 41 C15.2 41 9 36.4 9 30.4 C9 24.4 15.2 19.6 23.5 19.6Z', '#f6a8bb', '#e07f99')}
+        <path d="M28 21.2 L31.4 16.6 L33 22.8Z" fill="#ec8aa2" />
+        {lit('M38.4 27 C40.6 27 41.8 28.8 41.8 31 C41.8 33.2 40.6 35 38.4 35 C37 35 36.4 33.2 36.4 31 C36.4 28.8 37 27 38.4 27Z', '#ec8aa2', '#d87390')}
+        <circle cx="39.6" cy="30" r="0.7" fill="#b45a74" />
+        <circle cx="39.6" cy="32.2" r="0.7" fill="#b45a74" />
+        <circle cx="32.4" cy="26.6" r="1.2" fill="#5a3340" />
+        <rect x="18.6" y="21.8" width="8" height="1.6" rx="0.8" fill="#c96a83" />
+      </>
+    ),
+    year: (
+      <>
+        {lit('M10 9 h28 a3.5 3.5 0 0 1 3.5 3.5 v27 a3.5 3.5 0 0 1 -3.5 3.5 h-28 a3.5 3.5 0 0 1 -3.5 -3.5 v-27 a3.5 3.5 0 0 1 3.5 -3.5Z', '#ffffff', '#e1dcef')}
+        <path d="M6.5 12.5 a3.5 3.5 0 0 1 3.5 -3.5 h28 a3.5 3.5 0 0 1 3.5 3.5 v5.5 h-35Z" fill="#9b59b6" />
+        <rect x="14" y="5.4" width="3.2" height="7" rx="1.6" fill="#6b7785" />
+        <rect x="30.8" y="5.4" width="3.2" height="7" rx="1.6" fill="#6b7785" />
+        <rect x="12" y="31" width="4.6" height="8" rx="1.2" fill="#dccbea" />
+        <rect x="18.6" y="26.6" width="4.6" height="12.4" rx="1.2" fill="#bf9cdc" />
+        <rect x="25.2" y="22" width="4.6" height="17" rx="1.2" fill="#9b59b6" />
+        <rect x="31.8" y="28.4" width="4.6" height="10.6" rx="1.2" fill="#caaee0" />
+        <path d="M42 2.5 l1.1 3 l3 1.1 l-3 1.1 l-1.1 3 l-1.1 -3 l-3 -1.1 l3 -1.1Z" fill="#f6c445" />
+      </>
+    ),
+    shifts: (
+      <>
+        {lit('M10 9 h28 a3.5 3.5 0 0 1 3.5 3.5 v27 a3.5 3.5 0 0 1 -3.5 3.5 h-28 a3.5 3.5 0 0 1 -3.5 -3.5 v-27 a3.5 3.5 0 0 1 3.5 -3.5Z', '#ffffff', '#efd9df')}
+        <path d="M6.5 12.5 a3.5 3.5 0 0 1 3.5 -3.5 h28 a3.5 3.5 0 0 1 3.5 3.5 v5.5 h-35Z" fill="#d76d87" />
+        <rect x="14" y="5.4" width="3.2" height="7" rx="1.6" fill="#6b7785" />
+        <rect x="30.8" y="5.4" width="3.2" height="7" rx="1.6" fill="#6b7785" />
+        <g stroke="#f5b324" strokeWidth="1.3" strokeLinecap="round">
+          <path d="M17 22.2 v1.8 M17 34.6 v1.8 M10.8 29.2 h1.8 M21.4 29.2 h1.8 M12.6 24.8 l1.2 1.2 M20.2 32.4 l1.2 1.2 M12.6 33.6 l1.2 -1.2 M20.2 26 l1.2 -1.2" />
+        </g>
+        {lit('M17 25.4 a3.8 3.8 0 1 1 0 7.6 a3.8 3.8 0 1 1 0 -7.6Z', '#fbbf24')}
+        {lit('M33.6 23.4 C30 23.6 27.4 26.4 27.4 29.8 C27.4 33.4 30.2 36.2 33.8 36.2 C35.4 36.2 36.8 35.6 37.8 34.6 C33.8 34.4 31 31.8 31 28.6 C31 26.4 32 24.6 33.6 23.4Z', '#7c8cf0')}
+      </>
+    ),
+    weather: (
+      <>
+        {lit('M18 7 a8 8 0 1 1 0 16 a8 8 0 1 1 0 -16Z', gold, '#e0a312')}
+        {lit('M15 33 C11 33 8.6 30.4 8.6 27.4 C8.6 24.4 11 22 14.2 22 C15.2 17.8 19 15 23.4 15 C28.4 15 32.4 18.6 33 23.4 C36.8 23.4 39.6 26 39.6 28.6 C39.6 31.4 37.2 33 34 33Z', '#ffffff', '#cfdbe8')}
+        <g stroke="#3b8fd9" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M15 37.4 l-1.4 3.6" /><path d="M23 37.4 l-1.4 3.6" /><path d="M31 37.4 l-1.4 3.6" />
+        </g>
+      </>
+    ),
+    report: (
+      <>
+        {lit('M12 5 h18 l8 8 v28 a3 3 0 0 1 -3 3 h-23 a3 3 0 0 1 -3 -3 v-33 a3 3 0 0 1 3 -3Z', '#ffffff', '#ded8cf')}
+        <path d="M30 5 v6 a2 2 0 0 0 2 2 h6Z" fill="#ebe5da" />
+        <g fill="#ddd4c6">
+          <rect x="13" y="15" width="16" height="1.8" rx="0.9" />
+          <rect x="13" y="19.4" width="20" height="1.8" rx="0.9" />
+          <rect x="13" y="23.8" width="12" height="1.8" rx="0.9" />
+        </g>
+        <g transform="rotate(-14 29 33)">
+          <circle cx="29" cy="33" r="7.2" fill="none" stroke="#d64545" strokeWidth="1.4" />
+          <path d="M25.2 31.2 a2 2 0 1 1 0 3.6 a2 2 0 1 1 0 -3.6Z M29.4 31.2 h3.6 M31.2 31.2 v5.4" fill="none" stroke="#d64545" strokeWidth="1.2" strokeLinecap="round" />
+        </g>
+      </>
+    ),
+  }
+
+  return (
+    <svg className="tool-art" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={`${uid}s`} cx="0.32" cy="0.25" r="0.85">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.75" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.2" />
+        </radialGradient>
+        <linearGradient id={`${uid}g`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffe08a" />
+          <stop offset="0.55" stopColor="#f6c445" />
+          <stop offset="1" stopColor="#d99a12" />
+        </linearGradient>
+        <linearGradient id={`${uid}m`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f4f7fa" />
+          <stop offset="0.5" stopColor="#c3ccd5" />
+          <stop offset="1" stopColor="#8b97a3" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="24" cy="45.4" rx="15" ry="2" fill="#000" opacity="0.1" />
+      {art[tool]}
+    </svg>
+  )
+}

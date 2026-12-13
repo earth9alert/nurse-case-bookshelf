@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icon'
+import { ToolArt } from './ToolArt'
 import { matchesSurgeon, newSurgeon, type SurgeonNote } from '../utils/surgeons'
 import type { CloudDocStatus } from '../hooks/useCloudDoc'
 import { DocSyncStatus } from './DocSyncStatus'
@@ -68,6 +69,7 @@ export function SurgeonNotes({ surgeons, status, onChange }: {
 
       {surgeons.length === 0 && (
         <section className="shifts__panel surgeons__empty">
+          <span className="tool-empty__art" aria-hidden="true"><ToolArt tool="surgeons" size={64} /></span>
           <h2>จดไว้ว่าหมอแต่ละคนชอบอะไร</h2>
           <p className="shifts__section-hint">
             เช่น ถุงมือเบอร์ไหน ใช้ไหมอะไร ชอบให้ส่งเครื่องมือแบบไหน ไม่ชอบอะไร — เปิดดูได้เร็วก่อนเข้าเคส

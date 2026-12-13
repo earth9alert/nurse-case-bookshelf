@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
+import { ToolArt } from './ToolArt'
 import type { CaseOption } from './DayCasesPicker'
 import { careNotes } from '../utils/wellbeing'
 import { sweetShiftLine } from '../utils/sweet'
@@ -210,7 +211,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
   if (!hasAny) {
     return (
       <section className="shift-today shift-today--empty" aria-label="ตารางเวร">
-        <span className="shift-today__emoji" aria-hidden="true">🗓️</span>
+        <span className="shift-today__emoji" aria-hidden="true"><ToolArt tool="shifts" size={40} /></span>
         <div className="shift-today__body">
           <h2 className="shift-today__headline">ยังไม่มีตารางเวร</h2>
           <p className="shift-today__msg">ใส่เวรเช้า · บ่าย · ดึก ไว้ แล้วหน้านี้จะคอยบอกและเป็นกำลังใจให้ทุกวันนะครับ</p>

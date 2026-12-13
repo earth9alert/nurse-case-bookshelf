@@ -59,7 +59,10 @@ import './styles/tools.css'
 import './styles/weather.css'
 import './styles/money.css'
 import './styles/anatomy.css'
+import './styles/art.css'
 import './styles/touch.css'
+import { ToolArt } from './components/ToolArt'
+import { toolStyle, type ToolId } from './data/tools'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
 const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
@@ -91,11 +94,18 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   count: 'นับของ',
   report: 'ใบสรุปเบิก OT',
   instruments: 'เซ็ตเครื่องมือ',
-  license: 'ใบประกอบ / CNEU',
+  license: 'ใบประกอบ',
   workout: 'วิ่งลู่',
   weather: 'พยากรณ์อากาศ',
   money: 'เงินเดือนนี้',
   anatomy: 'กายวิภาค',
+}
+
+/** The picture and colour each tool screen wears */
+const VIEW_TOOL: Partial<Record<View, ToolId>> = {
+  shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
+  instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
+  money: 'money', anatomy: 'anatomy',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -535,10 +545,12 @@ function App() {
     }
   })()
 
+  const viewTool = VIEW_TOOL[view]
+
   return (
     <ErrorBoundary>
     <SweetContext.Provider value={sweet}>
-    <div className="app">
+    <div className={`app${viewTool ? ' app--tool' : ''}`} style={viewTool ? toolStyle(viewTool) : undefined}>
       <a className="skip-link" href="#main">ข้ามไปเนื้อหา</a>
       <header className={`app-header${view !== 'lobby' ? ' app-header--sub' : ''}${view === 'lobby' || view === 'room' ? '' : ' app-header--plain'}`}>
         <div className="app-header__brand">
@@ -550,6 +562,9 @@ function App() {
           <button type="button" className="app-header__home" onClick={goHome} aria-label="หน้าหลัก">
             <span className="app-header__icon" aria-hidden="true"><AppLogo size={40} /></span>
           </button>
+          {viewTool && (
+            <span className="app-header__tool" aria-hidden="true"><ToolArt tool={viewTool} size={34} /></span>
+          )}
           <div className="app-header__titles">
             <h1>
               {view === 'room' && activeCategory
@@ -713,29 +728,29 @@ function App() {
                   )}
 
                   <nav className="tool-row" aria-label="เครื่องมือ">
-                    <button type="button" onClick={() => openCount()}>
-                      <Icon name="clipboard" size={20} /><span>นับของ</span>
+                    <button type="button" style={toolStyle('count')} onClick={() => openCount()}>
+                      <span className="tool-row__art"><ToolArt tool="count" size={46} /></span><span>นับของ</span>
                     </button>
-                    <button type="button" onClick={() => openInstruments()}>
-                      <Icon name="scissors" size={20} /><span>เซ็ตเครื่องมือ</span>
+                    <button type="button" style={toolStyle('instruments')} onClick={() => openInstruments()} aria-label="เซ็ตเครื่องมือ">
+                      <span className="tool-row__art"><ToolArt tool="instruments" size={46} /></span><span><span className="tool-row__wide">เซ็ต</span>เครื่องมือ</span>
                     </button>
-                    <button type="button" onClick={() => navigate('surgeons')}>
-                      <Icon name="user" size={20} /><span>โน้ตหมอ</span>
+                    <button type="button" style={toolStyle('surgeons')} onClick={() => navigate('surgeons')}>
+                      <span className="tool-row__art"><ToolArt tool="surgeons" size={46} /></span><span>โน้ตหมอ</span>
                     </button>
-                    <button type="button" onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
-                      <Icon name="idCard" size={20} /><span>ใบประกอบ</span>
+                    <button type="button" style={toolStyle('license')} onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
+                      <span className="tool-row__art"><ToolArt tool="license" size={46} /></span><span>ใบประกอบ</span>
                     </button>
-                    <button type="button" onClick={() => navigate('anatomy')}>
-                      <Icon name="body" size={20} /><span>กายวิภาค</span>
+                    <button type="button" style={toolStyle('anatomy')} onClick={() => navigate('anatomy')}>
+                      <span className="tool-row__art"><ToolArt tool="anatomy" size={46} /></span><span>กายวิภาค</span>
                     </button>
-                    <button type="button" onClick={() => navigate('workout')}>
-                      <Icon name="run" size={20} /><span>วิ่งลู่</span>
+                    <button type="button" style={toolStyle('workout')} onClick={() => navigate('workout')}>
+                      <span className="tool-row__art"><ToolArt tool="workout" size={46} /></span><span>วิ่งลู่</span>
                     </button>
-                    <button type="button" onClick={() => { setMoneyMonth(undefined); navigate('money') }}>
-                      <Icon name="wallet" size={20} /><span>การเงิน</span>
+                    <button type="button" style={toolStyle('money')} onClick={() => { setMoneyMonth(undefined); navigate('money') }}>
+                      <span className="tool-row__art"><ToolArt tool="money" size={46} /></span><span>การเงิน</span>
                     </button>
-                    <button type="button" onClick={() => navigate('year')}>
-                      <Icon name="chart" size={20} /><span>สรุปรายปี</span>
+                    <button type="button" style={toolStyle('year')} onClick={() => navigate('year')}>
+                      <span className="tool-row__art"><ToolArt tool="year" size={46} /></span><span>สรุปรายปี</span>
                     </button>
                   </nav>
 
