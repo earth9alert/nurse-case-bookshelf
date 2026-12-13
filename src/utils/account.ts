@@ -74,6 +74,15 @@ export async function changePassword(password: string): Promise<string | null> {
   return error ? authErrorText(error) : null
 }
 
+/** True when this device's personal data already belongs to this account */
+export function isDeviceAccount(userId: string): boolean {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY) === userId
+  } catch {
+    return false
+  }
+}
+
 /**
  * A different account on this device: drop the previous account's personal data, so it is neither
  * shown to nor uploaded into the new account. Shared data stays (every member sees the same).

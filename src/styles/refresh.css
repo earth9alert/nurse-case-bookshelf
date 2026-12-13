@@ -551,7 +551,7 @@ textarea:focus-visible,
   gap: 0.4rem;
   padding: 0.6rem max(1rem, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   box-shadow: 0 6px 18px rgba(31, 42, 58, 0.05);
   scrollbar-width: none;
 }
@@ -636,9 +636,7 @@ textarea:focus-visible,
   margin: 0 auto;
   width: 100%;
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
 }
 
 .case-reader__footer .btn-next {
@@ -659,9 +657,7 @@ textarea:focus-visible,
   padding: 1rem var(--space-3);
   border-bottom: 1px solid var(--line);
   border-radius: 24px 24px 0 0;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
 }
 
 .editor-form fieldset {
@@ -705,9 +701,7 @@ textarea:focus-visible,
   padding: 0.85rem var(--space-3) max(0.85rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   border-radius: 0 0 24px 24px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
 }
 
 .editor-form__footer button {

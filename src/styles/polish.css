@@ -308,7 +308,6 @@ kbd {
   align-items: flex-end;
   justify-content: center;
   background: rgba(17, 24, 33, 0.45);
-  backdrop-filter: blur(3px);
   animation: fade-in 0.2s ease-out;
 }
 
@@ -846,9 +845,8 @@ body:has(.case-reader__footer) .toast-region {
   place-content: center;
   justify-items: center;
   gap: 0.75rem;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   color: var(--text-muted);
-  backdrop-filter: blur(4px);
 }
 
 .screen-loading__spinner {

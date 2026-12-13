@@ -3,7 +3,7 @@ import { AppLogo, Icon } from './Icon'
 import { AUTH_LINK_ERROR, AUTH_LINK_TYPE, getSupabase, setCurrentUserId } from '../hooks/useSupabase'
 import {
   ACCOUNT_SETTINGS_EVENT, MIN_PASSWORD,
-  adoptAccount, changePassword, hasUnsyncedChanges, sendPasswordReset, signIn, signOutAndClear,
+  adoptAccount, changePassword, hasUnsyncedChanges, isDeviceAccount, sendPasswordReset, signIn, signOutAndClear,
 } from '../utils/account'
 
 type GateState = 'checking' | 'out' | 'in'
@@ -22,6 +22,20 @@ function storedUser(): { id: string; email?: string } | null {
     }
   } catch { /* ignore */ }
   return null
+}
+
+/**
+ * The saved sign-in, when it belongs to the account whose data is on this device: the app opens
+ * with it straight away. Otherwise the client first renews an expired token over the network
+ * before saying who is signed in, which kept the screen blank for a round trip on every open
+ * after an hour, and for about 25 seconds of retries with no signal. The client still checks the
+ * sign-in in the background (and the server checks every request): one that is no longer valid
+ * turns into the sign-in screen as before. An invite or reset link waits for the client as before.
+ */
+function savedSignIn(): { id: string; email?: string } | null {
+  if (AUTH_LINK_TYPE || location.hash.includes('access_token=')) return null
+  const user = storedUser()
+  return user && isDeviceAccount(user.id) ? user : null
 }
 
 function PasswordInput({ value, onChange, label, autoComplete, autoFocus }: {
@@ -234,8 +248,14 @@ function AccountDialog({ email, onClose }: { email: string; onClose: () => void 
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const client = getSupabase()
-  const [state, setState] = useState<GateState>(client ? 'checking' : 'in')
-  const [email, setEmail] = useState('')
+  // Read once; the account id must be set before the app's hooks first run
+  const [saved] = useState(() => {
+    const user = client ? savedSignIn() : null
+    if (user) setCurrentUserId(user.id)
+    return user
+  })
+  const [state, setState] = useState<GateState>(client && !saved ? 'checking' : 'in')
+  const [email, setEmail] = useState(saved?.email ?? '')
   const [needPassword, setNeedPassword] = useState<'invite' | 'recovery' | null>(AUTH_LINK_TYPE)
   const [account, setAccount] = useState(false)
 

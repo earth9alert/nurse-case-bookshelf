@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
+import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Icon } from './Icon'
 import { DocSyncStatus } from './DocSyncStatus'
 import { NumberInput } from './NumberInput'
@@ -11,8 +11,9 @@ import {
   type Speeds, type Workout, type WorkoutDoc, type WorkoutLog,
 } from '../utils/workout'
 import type { RunResult } from './WorkoutRunner'
+import { lazyPage } from '../utils/lazyPage'
 
-const WorkoutRunner = lazy(() => import('./WorkoutRunner').then((m) => ({ default: m.WorkoutRunner })))
+const WorkoutRunner = lazyPage(() => import('./WorkoutRunner').then((m) => m.WorkoutRunner))
 
 /** Treadmill plan that follows the shift roster, a session timer, and a log */
 
@@ -74,6 +75,8 @@ export function WorkoutPlanner({ doc, status, onChange, shifts, extras, onOpenSc
   const [weekOffset, setWeekOffset] = useState(0)
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [running, setRunning] = useState<Workout | null>(null)
+  // The runner's code is fetched while the plan is read, so "start" opens it at once
+  useEffect(() => { WorkoutRunner.preload().catch(() => {}) }, [])
   const [weight, setWeightState] = useState(loadWeight)
   const [editSettings, setEditSettings] = useState(false)
   const [showLibrary, setShowLibrary] = useState(false)

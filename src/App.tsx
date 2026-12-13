@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -23,6 +23,7 @@ import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
 import { runViewTransition } from './utils/viewTransition'
+import { lazyPage, preloadWhenIdle } from './utils/lazyPage'
 import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
 import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
@@ -66,21 +67,26 @@ import { ToolArt } from './components/ToolArt'
 import { toolStyle, type ToolId } from './data/tools'
 import type { SystemId } from './data/anatomy'
 
-// Heavy, rarely-opened screens are split out of the initial bundle
-const CaseEditor = lazy(() => import('./components/CaseEditor').then((m) => ({ default: m.CaseEditor })))
-const CategoryEditor = lazy(() => import('./components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
-const YearSummary = lazy(() => import('./components/YearSummary').then((m) => ({ default: m.YearSummary })))
-const SurgeonNotes = lazy(() => import('./components/SurgeonNotes').then((m) => ({ default: m.SurgeonNotes })))
-const MonthReport = lazy(() => import('./components/MonthReport').then((m) => ({ default: m.MonthReport })))
-const CountSheet = lazy(() => import('./components/CountSheet').then((m) => ({ default: m.CountSheet })))
-const CasePrintView = lazy(() => import('./components/CasePrintView').then((m) => ({ default: m.CasePrintView })))
-const InstrumentSets = lazy(() => import('./components/InstrumentSets').then((m) => ({ default: m.InstrumentSets })))
-const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m) => ({ default: m.LicenseTracker })))
-const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m) => ({ default: m.WorkoutPlanner })))
-const MoneyPage = lazy(() => import('./components/MoneyPage').then((m) => ({ default: m.MoneyPage })))
-const WeatherPage = lazy(() => import('./components/WeatherPage').then((m) => ({ default: m.WeatherPage })))
-const AnatomyPage = lazy(() => import('./components/AnatomyPage').then((m) => ({ default: m.AnatomyPage })))
-const ScopeHelper = lazy(() => import('./components/ScopeHelper').then((m) => ({ default: m.ScopeHelper })))
+// Heavy, rarely-opened screens are split out of the initial bundle, then fetched in idle moments
+const CaseEditor = lazyPage(() => import('./components/CaseEditor').then((m) => m.CaseEditor))
+const CategoryEditor = lazyPage(() => import('./components/CategoryEditor').then((m) => m.CategoryEditor))
+const YearSummary = lazyPage(() => import('./components/YearSummary').then((m) => m.YearSummary))
+const SurgeonNotes = lazyPage(() => import('./components/SurgeonNotes').then((m) => m.SurgeonNotes))
+const MonthReport = lazyPage(() => import('./components/MonthReport').then((m) => m.MonthReport))
+const CountSheet = lazyPage(() => import('./components/CountSheet').then((m) => m.CountSheet))
+const CasePrintView = lazyPage(() => import('./components/CasePrintView').then((m) => m.CasePrintView))
+const InstrumentSets = lazyPage(() => import('./components/InstrumentSets').then((m) => m.InstrumentSets))
+const LicenseTracker = lazyPage(() => import('./components/LicenseTracker').then((m) => m.LicenseTracker))
+const WorkoutPlanner = lazyPage(() => import('./components/WorkoutPlanner').then((m) => m.WorkoutPlanner))
+const MoneyPage = lazyPage(() => import('./components/MoneyPage').then((m) => m.MoneyPage))
+const WeatherPage = lazyPage(() => import('./components/WeatherPage').then((m) => m.WeatherPage))
+const AnatomyPage = lazyPage(() => import('./components/AnatomyPage').then((m) => m.AnatomyPage))
+const ScopeHelper = lazyPage(() => import('./components/ScopeHelper').then((m) => m.ScopeHelper))
+/** Fetch order: the tools on the home screen first, the editors last */
+const PRELOAD_PAGES = [
+  ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
+  MoneyPage, WeatherPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
+]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
@@ -254,6 +260,9 @@ function App() {
       })
       .catch((err) => console.error('[App] Failed to check bucket status:', err))
   }, [])
+
+  // Once the first screen is up, fetch every page's code in idle moments
+  useEffect(() => preloadWhenIdle(PRELOAD_PAGES), [])
 
   // ── Navigation (integrated with browser history so the phone Back button works) ──
 
