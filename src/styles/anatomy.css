@@ -1,0 +1,469 @@
+/* ── Anatomy: tappable schematic body ── */
+.app-main.anat {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.anat-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.anat-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.anat-results {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.anat-results button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anat-results button:hover,
+.anat-results button:focus-visible {
+  background: var(--accent-soft);
+}
+
+.anat-results span,
+.anat-results__none {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.anat-results__none {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+}
+
+.anat-systems {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: none;
+}
+
+.anat-systems button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.anat-systems button.is-active {
+  border-color: color-mix(in srgb, var(--sys) 70%, var(--text));
+  background: color-mix(in srgb, var(--sys) 22%, var(--surface));
+}
+
+.anat-systems__dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--sys);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.anat-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.anat-body {
+  display: grid;
+  gap: 0.9rem;
+}
+
+@media (min-width: 760px) {
+  .anat-body {
+    grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.1fr);
+    align-items: start;
+  }
+
+  .anat-panel {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+.anat-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 0.8rem 0.6rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.anat-views {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.anat-views button {
+  min-height: 34px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.anat-views button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.anat-views button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.anat-figure-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  justify-content: center;
+}
+
+.anat-side {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex: none;
+  width: 1.8rem;
+  text-align: center;
+}
+
+.anat-figure {
+  width: min(100%, 340px);
+  height: auto;
+  max-height: 62vh;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.anat-outline {
+  fill: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+  stroke-width: 1;
+}
+
+.anat-landmarks path {
+  fill: color-mix(in srgb, var(--text) 7%, transparent);
+  stroke: none;
+  pointer-events: none;
+}
+
+.anat-part {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.2s ease;
+}
+
+.anat-fill {
+  fill: var(--part, var(--sys));
+  stroke: color-mix(in srgb, var(--part, var(--sys)) 60%, #000);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.anat-layer--region .anat-fill {
+  fill: color-mix(in srgb, var(--sys) 30%, transparent);
+  stroke: none;
+}
+
+.anat-layer--region .anat-part:nth-child(even) .anat-fill {
+  fill: color-mix(in srgb, var(--sys) 48%, transparent);
+}
+
+.anat-layer--incision .anat-fill {
+  fill: var(--sys);
+  stroke: #fff;
+  stroke-width: 0.6;
+}
+
+.anat-line {
+  fill: none;
+  stroke: var(--part, var(--sys));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.anat-layer--incision .anat-line {
+  stroke-width: 2;
+  stroke-dasharray: 3 2.2;
+}
+
+/* A wide invisible line so thin vessels are easy to tap */
+.anat-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.anat-region-lines path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 45%, transparent);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+  pointer-events: none;
+}
+
+.anat-figure.has-selection .anat-part:not(.is-selected) {
+  opacity: 0.35;
+}
+
+.anat-part.is-selected .anat-fill {
+  stroke: var(--accent-dark);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+.anat-part.is-selected .anat-line {
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 80%, transparent));
+}
+
+.anat-part:focus-visible .anat-fill,
+.anat-part:focus-visible .anat-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+@media (hover: hover) {
+  .anat-part:hover .anat-fill {
+    stroke: var(--accent);
+    stroke-width: 1.4;
+  }
+}
+
+.anat-orient {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.anat-caption {
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  width: 100%;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  animation: pop-in 0.25s var(--ease-out);
+}
+
+.anat-caption span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.anat-caption small {
+  color: var(--accent-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (min-width: 760px) {
+  .anat-caption small {
+    display: none;
+  }
+}
+
+.anat-info {
+  scroll-margin-top: 5rem;
+}
+
+.anat-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.anat-info {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--sys, var(--accent)) 40%, var(--line));
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sys, var(--accent)) 12%, var(--surface)), var(--surface) 70%);
+  box-shadow: var(--card-shadow);
+  animation: pop-in 0.3s var(--ease-out);
+}
+
+.anat-info header {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.anat-info h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.anat-info p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.anat-info__badge {
+  justify-self: start;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sys, var(--accent)) 25%, var(--surface));
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.anat-info .anat-info__en {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.anat-info__note {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 0.93rem;
+}
+
+.anat-info__note strong {
+  color: var(--accent-dark);
+  font-size: 0.8rem;
+}
+
+.anat-info__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.anat-info__nav button,
+.anat-study {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.anat-info--empty {
+  justify-items: center;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.anat-info--empty svg {
+  color: var(--accent);
+}
+
+.anat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.anat-list button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.anat-list button.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.anat-list small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.anat-study {
+  width: 100%;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent-dark);
+}

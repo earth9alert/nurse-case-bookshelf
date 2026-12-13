@@ -14,7 +14,7 @@ export interface Flashcard {
   ordered?: boolean
   /** Photo shown with the question (instrument quiz) */
   image?: string
-  kind: 'section' | 'equipment' | 'step' | 'cloze' | 'instrument'
+  kind: 'section' | 'equipment' | 'step' | 'cloze' | 'instrument' | 'anatomy'
 }
 
 type TextKey = 'dx' | 'operation' | 'anatomy' | 'roomSetup' | 'positioning' | 'draping'

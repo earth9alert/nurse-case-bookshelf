@@ -58,6 +58,7 @@ import './styles/shifts.css'
 import './styles/tools.css'
 import './styles/weather.css'
 import './styles/money.css'
+import './styles/anatomy.css'
 import './styles/touch.css'
 
 // Heavy, rarely-opened screens are split out of the initial bundle
@@ -73,13 +74,14 @@ const LicenseTracker = lazy(() => import('./components/LicenseTracker').then((m)
 const WorkoutPlanner = lazy(() => import('./components/WorkoutPlanner').then((m) => ({ default: m.WorkoutPlanner })))
 const MoneyPage = lazy(() => import('./components/MoneyPage').then((m) => ({ default: m.MoneyPage })))
 const WeatherPage = lazy(() => import('./components/WeatherPage').then((m) => ({ default: m.WeatherPage })))
+const AnatomyPage = lazy(() => import('./components/AnatomyPage').then((m) => ({ default: m.AnatomyPage })))
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license' | 'workout' | 'weather' | 'money'
+  | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -93,6 +95,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   workout: 'วิ่งลู่',
   weather: 'พยากรณ์อากาศ',
   money: 'เงินเดือนนี้',
+  anatomy: 'กายวิภาค',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -528,6 +531,7 @@ function App() {
       case 'workout': return 'แผนซ้อมตามตารางเวร'
       case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
       case 'money': return 'ได้เท่าไหร่ ควรเก็บเท่าไหร่'
+      case 'anatomy': return 'แตะร่างกายเพื่อดูชื่อและหน้าที่'
     }
   })()
 
@@ -720,6 +724,9 @@ function App() {
                     </button>
                     <button type="button" onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
                       <Icon name="idCard" size={20} /><span>ใบประกอบ</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('anatomy')}>
+                      <Icon name="body" size={20} /><span>กายวิภาค</span>
                     </button>
                     <button type="button" onClick={() => navigate('workout')}>
                       <Icon name="run" size={20} /><span>วิ่งลู่</span>
@@ -971,6 +978,9 @@ function App() {
           />
         )}
         {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
+        {view === 'anatomy' && (
+          <AnatomyPage onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })} />
+        )}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}
