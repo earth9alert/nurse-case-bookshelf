@@ -52,6 +52,8 @@ export default defineConfig({
       workbox: {
         // Cache all assets for offline use
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The calendar link is answered by the server (api/calendar.ts), not by the app
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             // Case and instrument photos (private bucket, signed links): keep them for offline

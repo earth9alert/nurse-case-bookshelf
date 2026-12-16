@@ -57,6 +57,10 @@ npm run dev
 6. GitHub → Settings → Secrets → Actions: เพิ่ม `SUPABASE_BACKUP_EMAIL` และ `SUPABASE_BACKUP_PASSWORD` (บัญชีสมาชิกที่ใช้สำรองข้อมูลรายสัปดาห์)
 7. Deploy แอปเวอร์ชันนี้
 
+ดูเวรบนหน้าจอ iPhone (ไม่บังคับ): รัน [`supabase/calendar-link.sql`](supabase/calendar-link.sql) ใน SQL Editor หนึ่งครั้ง แล้วในแอปไปที่ตารางเวร → *ดูเวรบนหน้าจอ iPhone* → สร้างลิงก์ปฏิทิน
+- แอปปฏิทินของ iPhone จะดึงเวรผ่าน `api/calendar.ts` (Vercel Function ใช้ environment variables ชุดเดียวกับแอป)
+- ลิงก์เป็นความลับของแต่ละบัญชี ใครมีลิงก์เห็นได้แค่วันที่กับชื่อเวร ยกเลิกได้ในหน้าเดียวกัน
+
 เชิญคนอื่น: **Authentication → Users → Invite user** ใส่อีเมล ผู้ได้รับเชิญจะเปิดลิงก์ในอีเมลแล้วตั้งรหัสผ่านในแอป ถ้าจะเอาใครออก ให้ลบบัญชีในหน้าเดียวกัน
 
 ในแอป ไปที่เมนู → ความปลอดภัย

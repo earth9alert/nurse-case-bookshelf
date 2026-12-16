@@ -6,7 +6,8 @@
 -- Before: the app used the public (anon) key, so anyone who opened the site could read, change
 -- or delete everything, and photos were public links.
 -- After:
---   • anon (not signed in) gets nothing, apart from the keepalive ping
+--   • anon (not signed in) gets nothing, apart from the keepalive ping (and, if calendar-link.sql
+--     is run, dates and shift names for someone holding a member's secret calendar link)
 --   • every signed-in member reads and edits the shared data: cases, photos, roster
 --     (shifts, shift_settings), surgeon notes and instrument sets (user_docs 'surgeons', 'instruments')
 --   • the licence / CNEU tracker and the treadmill plan (user_docs 'license', 'workouts') are
