@@ -1,4 +1,4 @@
--- ลิงก์ปฏิทินเวร: lets the iPhone Calendar (and its widget) show the roster without signing in
+-- ลิงก์ปฏิทินเวร: lets the phone's calendar (and its widget) show the roster without signing in
 -- Run once in the Supabase SQL Editor (https://app.supabase.com/project/_/sql/new), after
 -- shifts-table.sql and secure-access.sql. Safe to run again.
 --

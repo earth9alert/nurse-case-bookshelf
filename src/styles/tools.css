@@ -333,6 +333,42 @@
 }
 
 /* ── Calendar link (roster on the phone's home screen) ── */
+.cal-link__phones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 0.75rem;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.cal-link__phones button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-link__phones button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent-dark);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
+}
+
+.cal-link__ways {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+}
+
 .cal-link__actions {
   display: flex;
   flex-wrap: wrap;
@@ -350,7 +386,7 @@
 }
 
 .cal-link__steps {
-  margin-top: 0.75rem;
+  margin-top: 0.4rem;
   font-size: 0.88rem;
 }
 

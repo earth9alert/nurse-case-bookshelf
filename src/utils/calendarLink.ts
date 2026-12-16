@@ -30,6 +30,20 @@ export function newCalendarToken(): string {
 
 export const calendarPath = (token: string) => `/api/calendar?k=${token}`
 
+// This file also runs on the server (api/calendar.ts), where navigator may not exist
+export const ON_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+
+const ICSX5 = 'at.bitfire.icsdroid'
+
+/**
+ * Android has no calendar that takes a link by itself (the Google Calendar app can't), so hand it
+ * to ICSx⁵, which copies the events into the phone's calendar. webcals = fetched over https.
+ * Opens the Play Store when the app is not installed; the store address does not carry the link.
+ */
+export const icsx5Link = (token: string) =>
+  `intent://${location.host}${calendarPath(token)}#Intent;scheme=webcals;package=${ICSX5};`
+  + `S.browser_fallback_url=${encodeURIComponent(`https://play.google.com/store/apps/details?id=${ICSX5}`)};end`
+
 /** off: no such link · setup: calendar-link.sql has not been run · unreachable: try again later */
 export type CalendarLinkCheck = 'ok' | 'off' | 'setup' | 'unreachable'
 

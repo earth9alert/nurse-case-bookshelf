@@ -1,6 +1,7 @@
 /**
  * The roster as a calendar subscription (Vercel function): GET /api/calendar?k=<secret link>
- * The iPhone Calendar fetches it by itself, so its widget always has the shifts.
+ * The phone's calendar fetches it by itself (iPhone Calendar; on Android ICSx⁵ or Google Calendar),
+ * so its widget has the shifts.
  * Uses only the public key; supabase/calendar-link.sql decides what a link may read (date and
  * shift codes, nothing else).
  */
