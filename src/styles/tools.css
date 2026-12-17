@@ -369,6 +369,34 @@
   font-size: 0.88rem;
 }
 
+/* One way to see the roster: the widget, or the phone's calendar */
+.cal-link__way + .cal-link__way {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.cal-link__way h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.cal-link__way > .shifts__section-hint {
+  margin: 0 0 0.7rem;
+}
+
+.cal-link__badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .cal-link__actions {
   display: flex;
   flex-wrap: wrap;
@@ -379,10 +407,14 @@
   flex: 1 1 auto;
 }
 
-/* A link, so the dark theme's link colour would hide the text on the pink */
+/* Links, so the dark theme's link colour would hide the text on the pink */
 .cal-link__actions a.shifts__action {
   color: #fff;
   text-decoration: none;
+}
+
+.cal-link__actions a.shifts__action--ghost {
+  color: var(--accent);
 }
 
 .cal-link__steps {
@@ -404,6 +436,11 @@
   margin: 0 0 0.6rem;
   padding-left: 1.3rem;
   list-style: decimal;
+}
+
+.cal-link__steps a {
+  color: var(--accent-dark);
+  font-weight: 700;
 }
 
 .cal-link__steps p {
