@@ -1,0 +1,18 @@
+{"harness": "2.0", "platform": "android", 
+  "name": "ตารางเวร",
+  "prompt": "สร้างวิดเจ็ต Claude: ดูตารางเวร",
+  "look": {
+    "level": 2,
+    "style": "Month tiles",
+    "move": "tiles",
+    "idea": "Today's shift and hours, then the coming days",
+    "hero": "today's shift name, 28 or 34 bold, under a quiet label, its hours under it",
+    "archetype": "tiles",
+    "palette": "deep purple ground, darker box, pale pink accent; shift tiles in the roster app's colors",
+    "type": "default, hero 34 bold, label 15, rows 15 semibold over 15 soft, tiles 13 to 15 bold"
+  },
+  "hosts": [],
+  "connector": null,
+  "updates": [{ "kind": "clock", "origin": "inferred", "every": 1440 }],
+  "input": { "action": "set", "hint": "เช่น 19 ช 20 บด 21-23 ด 24 OFF", "sample": "19 ช 20 บด 21-23 ด 24 OFF" }
+}

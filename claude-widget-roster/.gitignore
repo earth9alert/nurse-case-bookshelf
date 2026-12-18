@@ -1,0 +1,5 @@
+# The widget checker writes pictures, previews and notes here on each run: keep only the widget itself
+*
+!.gitignore
+!widget.js
+!widget.json
