@@ -1,10 +1,6 @@
-// '.js' because api/calendar.ts also runs this on the server, where Node needs the extension
-import { LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts.js'
+import { LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
 
 /** Calendar file (.ics) of the schedule, to add the shifts to the phone's calendar app */
-
-/** The roster is in Thai time (no daylight saving), whatever zone this runs in (the server is on UTC) */
-const THAI_UTC_OFFSET = 7
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -13,16 +9,9 @@ function utcStamp(d: Date): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`
 }
 
-/** Thai clock time on a day of the roster; 24 and over is the next day */
 function atHour(key: string, hour: number): Date {
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d, hour - THAI_UTC_OFFSET))
-}
-
-/** YYYYMMDD of a day, or of some days after it (all-day events end on the day after) */
-function dateStamp(key: string, plusDays = 0): string {
-  const [y, m, d] = key.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + plusDays)).toISOString().slice(0, 10).replace(/-/g, '')
+  return new Date(y, m - 1, d, hour)
 }
 
 function escapeText(s: string): string {
@@ -57,8 +46,6 @@ export interface IcsOptions {
   includeOff: boolean
   /** Case titles, to list the day's cases in the event */
   caseTitle?: (id: string) => string | undefined
-  /** For a calendar link: short titles that fit a widget, and how often to look for changes */
-  feed?: boolean
 }
 
 export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions): { text: string; events: number } {
@@ -69,7 +56,6 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'X-WR-CALNAME:ตารางเวร',
-    ...(opts.feed ? ['REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'] : []),
   ]
   const stamp = utcStamp(new Date())
   let events = 0
@@ -89,12 +75,14 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
       const uid = `${key}-${code}@nurse-case-bookshelf`
       if (code === 'off') {
         if (!opts.includeOff) continue
+        const [y, m, d] = key.split('-')
+        const next = atHour(key, 24)
         lines.push(
           'BEGIN:VEVENT',
           `UID:${uid}`,
           `DTSTAMP:${stamp}`,
-          `DTSTART;VALUE=DATE:${dateStamp(key)}`,
-          `DTEND;VALUE=DATE:${dateStamp(key, 1)}`,
+          `DTSTART;VALUE=DATE:${y}${m}${d}`,
+          `DTEND;VALUE=DATE:${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`,
           fold(`SUMMARY:${escapeText(`${info.emoji} ${ex?.leave ? LEAVE_BY_ID[ex.leave].label : 'OFF'}`)}`),
           'TRANSP:TRANSPARENT',
           'END:VEVENT',
@@ -102,17 +90,13 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
         events += 1
         continue
       }
-      // ดึก starts at midnight, so the calendar puts it on the next day: say whose night it is
-      const title = opts.feed
-        ? `${info.emoji} เวร${info.label}${code === 'night' ? ` (คืนวันที่ ${Number(key.slice(8))})` : ''}`
-        : `${info.emoji} เวร${info.label} ${info.time}`
       lines.push(
         'BEGIN:VEVENT',
         `UID:${uid}`,
         `DTSTAMP:${stamp}`,
         `DTSTART:${utcStamp(atHour(key, info.start))}`,
         `DTEND:${utcStamp(atHour(key, info.end))}`,
-        fold(`SUMMARY:${escapeText(title)}`),
+        fold(`SUMMARY:${escapeText(`${info.emoji} เวร${info.label} ${info.time}`)}`),
       )
       if (details) lines.push(fold(`DESCRIPTION:${escapeText(details)}`))
       if (opts.remindMinutes > 0) {
@@ -142,6 +126,8 @@ export function buildDayEventIcs(ev: {
   /** Days before the event to remind */
   alarmDays: number[]
 }): string {
+  const [y, m, d] = ev.date.split('-')
+  const next = atHour(ev.date, 24)
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -151,8 +137,8 @@ export function buildDayEventIcs(ev: {
     'BEGIN:VEVENT',
     `UID:${ev.uid}`,
     `DTSTAMP:${utcStamp(new Date())}`,
-    `DTSTART;VALUE=DATE:${dateStamp(ev.date)}`,
-    `DTEND;VALUE=DATE:${dateStamp(ev.date, 1)}`,
+    `DTSTART;VALUE=DATE:${y}${m}${d}`,
+    `DTEND;VALUE=DATE:${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`,
     fold(`SUMMARY:${escapeText(ev.summary)}`),
   ]
   if (ev.description) lines.push(fold(`DESCRIPTION:${escapeText(ev.description)}`))
