@@ -68,11 +68,26 @@
   line-height: 1.25;
 }
 
-/* Phones: nine tools as three even rows of three */
+/* Phones: the tools in rows of three; a short last row is shared out evenly, a lone tile with its picture beside its name */
 @media (max-width: 600px) {
   .tool-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  .tool-row button { grid-column: span 2; }
+
+  .tool-row button:nth-child(3n + 1):nth-last-child(2),
+  .tool-row button:nth-child(3n + 2):last-child {
+    grid-column: span 3;
+  }
+
+  .tool-row button:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0.6rem;
   }
 
   .tool-row button {

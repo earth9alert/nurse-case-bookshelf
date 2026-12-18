@@ -82,18 +82,20 @@ const MoneyPage = lazyPage(() => import('./components/MoneyPage').then((m) => m.
 const WeatherPage = lazyPage(() => import('./components/WeatherPage').then((m) => m.WeatherPage))
 const AnatomyPage = lazyPage(() => import('./components/AnatomyPage').then((m) => m.AnatomyPage))
 const ScopeHelper = lazyPage(() => import('./components/ScopeHelper').then((m) => m.ScopeHelper))
+const CasePrep = lazyPage(() => import('./components/CasePrep').then((m) => m.CasePrep))
+const SafetyChecklist = lazyPage(() => import('./components/SafetyChecklist').then((m) => m.SafetyChecklist))
 /** Fetch order: the tools on the home screen first, the editors last */
 const PRELOAD_PAGES = [
-  ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
+  CasePrep, SafetyChecklist, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
   MoneyPage, WeatherPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
 ]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
-  | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope'
+  | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope' | 'safety' | 'prep'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -109,13 +111,15 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   money: 'เงินเดือนนี้',
   anatomy: 'กายวิภาค',
   scope: 'ช่วยส่องกล้อง',
+  safety: 'เช็กลิสต์ผ่าตัด',
+  prep: 'เตรียมเคส',
 }
 
 /** The picture and colour each tool screen wears */
 const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
-  money: 'money', anatomy: 'anatomy', scope: 'scope',
+  money: 'money', anatomy: 'anatomy', scope: 'scope', safety: 'safety', prep: 'prep',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -218,6 +222,8 @@ function App() {
     return map
   }, [shiftExtras])
   const [countCaseTitle, setCountCaseTitle] = useState<string | undefined>(undefined)
+  /** The day the prepare page opens at (yyyy-mm-dd); none: tomorrow */
+  const [prepDay, setPrepDay] = useState<string | undefined>(undefined)
   const [countPreset, setCountPreset] = useState<CountPreset[] | undefined>(undefined)
   const [openSetId, setOpenSetId] = useState<string | undefined>(undefined)
   const [reportMonth, setReportMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -558,6 +564,8 @@ function App() {
       case 'money': return 'ได้เท่าไหร่ ควรเก็บเท่าไหร่'
       case 'anatomy': return 'แตะร่างกายเพื่อดูชื่อและหน้าที่'
       case 'scope': return 'จับเวลาถอนกล้อง · Boston · ขวดชิ้นเนื้อ'
+      case 'prep': return 'เคส เซ็ตเครื่องมือ และหมอ ของวันที่จะเข้า'
+      case 'safety': return 'Sign in · Time out · Sign out ตามแบบ WHO'
     }
   })()
 
@@ -714,6 +722,7 @@ function App() {
                     caseOptions={caseOptions}
                     onOpenCase={openCaseById}
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
+                    onPrep={(date) => { setPrepDay(dayKey(date)); navigate('prep') }}
                   />
 
                   <PaydayCard
@@ -744,6 +753,12 @@ function App() {
                   )}
 
                   <nav className="tool-row" aria-label="เครื่องมือ">
+                    <button type="button" style={toolStyle('prep')} onClick={() => { setPrepDay(undefined); navigate('prep') }} aria-label="เตรียมเคสวันที่จะเข้า">
+                      <span className="tool-row__art"><ToolArt tool="prep" size={46} /></span><span>เตรียมเคส</span>
+                    </button>
+                    <button type="button" style={toolStyle('safety')} onClick={() => navigate('safety')} aria-label="เช็กลิสต์ผ่าตัดปลอดภัย WHO">
+                      <span className="tool-row__art"><ToolArt tool="safety" size={46} /></span><span>เช็กลิสต์ผ่าตัด</span>
+                    </button>
                     <button type="button" style={toolStyle('count')} onClick={() => openCount()}>
                       <span className="tool-row__art"><ToolArt tool="count" size={46} /></span><span>นับของ</span>
                     </button>
@@ -1019,6 +1034,26 @@ function App() {
             onOpenScope={() => navigate('scope')}
           />
         )}
+        {view === 'prep' && (
+          <CasePrep
+            key={prepDay ?? 'next'}
+            startDay={prepDay}
+            shifts={shifts}
+            extras={shiftExtras}
+            cases={cases}
+            caseOptions={caseOptions}
+            instrumentSets={instrumentSets}
+            surgeons={surgeons}
+            onSetCases={(key, ids) => setShiftExtras(key, { cases: ids })}
+            onOpenCase={openCaseById}
+            onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
+            onStudySets={openInstrumentQuiz}
+            onCount={(title, sets) => openCount(title, countItemsFrom(sets))}
+            onOpenSafety={() => navigate('safety')}
+            onOpenSurgeons={() => navigate('surgeons')}
+          />
+        )}
+        {view === 'safety' && <SafetyChecklist onOpenCount={() => openCount()} />}
         {view === 'scope' && <ScopeHelper onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
         {view === 'report' && (
           <MonthReport

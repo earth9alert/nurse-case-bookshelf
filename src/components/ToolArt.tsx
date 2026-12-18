@@ -16,6 +16,27 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
   )
 
   const art: Record<ToolId, ReactNode> = {
+    prep: (
+      <>
+        {lit('M8 12 Q16 9.5 24 12.5 V40 Q16 37 8 39.5Z', '#e07ea3', '#b3577c')}
+        {lit('M40 12 Q32 9.5 24 12.5 V40 Q32 37 40 39.5Z', '#d0668f', '#b3577c')}
+        <path d="M11 15 Q16.5 13.4 21.5 15.4 M11 19.5 Q16.5 17.9 21.5 19.9 M11 24 Q16.5 22.4 21.5 24.4 M26.5 15.4 Q31.5 13.4 37 15 M26.5 19.9 Q31.5 17.9 37 19.5" stroke="#fff" strokeOpacity="0.75" strokeWidth="1.1" strokeLinecap="round" fill="none" />
+        <circle cx="33" cy="32.5" r="8" fill="#fff" stroke="#b3577c" strokeWidth="0.8" />
+        <path d="M29.6 32.6 l2.4 2.4 l4.6 -5" fill="none" stroke="#2f9e6e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+    safety: (
+      <>
+        {lit('M24 4.5 L39.5 10 V22 C39.5 32.5 32.8 40 24 43.5 C15.2 40 8.5 32.5 8.5 22 V10 Z', '#2f86ad', '#1f6385')}
+        <path d="M24 9 L35.2 13 V22.4 C35.2 30.4 30.5 36.2 24 39.2 C17.5 36.2 12.8 30.4 12.8 22.4 V13 Z" fill="#fff" opacity="0.94" />
+        <path d="M17.6 23.4 l4.6 4.6 l8.6 -9.4" fill="none" stroke="#2f9e6e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <g fill="#2f86ad" opacity="0.55">
+          <circle cx="19" cy="14.4" r="1.1" />
+          <circle cx="24" cy="13" r="1.1" />
+          <circle cx="29" cy="14.4" r="1.1" />
+        </g>
+      </>
+    ),
     count: (
       <>
         {lit('M13 7 h20 a3 3 0 0 1 3 3 v29 a3 3 0 0 1 -3 3 h-20 a3 3 0 0 1 -3 -3 v-29 a3 3 0 0 1 3 -3Z', '#c08457', '#93603a')}

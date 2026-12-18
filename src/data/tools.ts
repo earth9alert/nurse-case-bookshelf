@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 
 export type ToolId =
   | 'count' | 'instruments' | 'surgeons' | 'license' | 'anatomy' | 'workout' | 'money' | 'year'
-  | 'shifts' | 'weather' | 'report' | 'scope'
+  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep'
 
 /** Each tool's colour, taken from its picture: tints its tile, its page and its empty state */
 export const TOOL_TONE: Record<ToolId, string> = {
@@ -18,6 +18,8 @@ export const TOOL_TONE: Record<ToolId, string> = {
   weather: '#3b8fd9',
   report: '#d64545',
   scope: '#17938f',
+  safety: '#2b7a9e',
+  prep: '#c2577f',
 }
 
 /** Sets --tool for one tool's tile or page */

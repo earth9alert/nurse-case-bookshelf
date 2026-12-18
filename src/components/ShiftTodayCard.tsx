@@ -19,6 +19,8 @@ interface ShiftTodayCardProps {
   onOpenCase: (id: string) => void
   /** Flashcards over these cases */
   onStudyCases: (ids: string[], title: string) => void
+  /** The prepare page, opened at that day */
+  onPrep: (date: Date) => void
 }
 
 interface TodayShift {
@@ -104,7 +106,7 @@ function useNow(intervalMs: number) {
 }
 
 /** Home-screen card: today's shifts, how long until / how much is left, and a word of encouragement */
-export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases }: ShiftTodayCardProps) {
+export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases, onPrep }: ShiftTodayCardProps) {
   const sweet = useSweet()
   const now = useNow(30_000)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -297,11 +299,9 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
             <small>ทบทวนไว้ก่อน จะได้เข้าเคสอย่างมั่นใจ</small>
           </span>
           <span className="shift-today__ahead-actions">
-            {ahead.ids.length === 1 && (
-              <button type="button" onClick={() => onOpenCase(ahead.ids[0])}>
-                <Icon name="bookOpen" size={16} /> อ่าน
-              </button>
-            )}
+            <button type="button" onClick={() => onPrep(ahead.date)}>
+              <Icon name="listCheck" size={16} /> เตรียมเคส
+            </button>
             <button type="button" onClick={() => onStudyCases(ahead.ids, `เคส${aheadWhen}`)}>
               <Icon name="cards" size={16} /> แฟลชการ์ด
             </button>
