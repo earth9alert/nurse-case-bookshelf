@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import { NumberInput } from './NumberInput'
 import { OtCaseLog } from './OtCaseLog'
-import { CalendarExport, LeaveSection, SwapsSection } from './ShiftMore'
+import { CalendarExport, LeaveSection, SwapsSection, WidgetSend } from './ShiftMore'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
@@ -333,6 +333,8 @@ export function ShiftSchedule({
       <SwapsSection extras={extras} monthKeys={monthKeys} onOpenDay={setOpenKey} />
 
       <CalendarExport shifts={shifts} extras={extras} month={month} caseTitle={caseTitle} />
+
+      <WidgetSend shifts={shifts} />
 
       {openKey && (
         <DaySheet

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icon'
 import { buildIcs, saveIcs } from '../utils/ics'
+import { copyText } from '../utils/copyText'
+import { widgetRosterText } from '../utils/widgetShare'
 import { NumberInput } from './NumberInput'
 import {
   addDays, dayKey, LEAVE_TYPES, leaveDays, leaveYear, swapLabel,
@@ -134,6 +136,54 @@ export function CalendarExport({ shifts, extras, month, caseTitle }: {
       <p className="shifts__section-hint">
         Google Calendar ใช้การเตือนตามที่ตั้งไว้ในปฏิทินเอง · ถ้าแก้เวรทีหลัง ให้ส่งออกใหม่แล้วลบรายการเก่าในปฏิทิน
       </p>
+    </section>
+  )
+}
+
+// ── Roster to the Claude widget on Android ──────────────────────────────────
+
+const ON_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+const ON_IOS = typeof navigator !== 'undefined'
+  && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+
+/**
+ * The widget "ตารางเวร" (claude-widget-roster/) can't read the cloud, so the roster goes to it through
+ * the share sheet: the widget replaces the days of the range with what it gets. Elsewhere the text is copied,
+ * to paste into the widget's own box. Hidden on iPhone, where the widget doesn't exist.
+ */
+export function WidgetSend({ shifts }: { shifts: ShiftMap }) {
+  const [done, setDone] = useState<string | null>(null)
+  if (ON_IOS) return null
+
+  const send = async () => {
+    const now = new Date()
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const { text, days } = widgetRosterText(shifts, from)
+    const until = addDays(from, days - 1).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
+    if (ON_ANDROID && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text })
+        setDone(`ส่งเวรวันนี้ถึง ${until} แล้ว`)
+        return
+      } catch (err) {
+        if ((err as DOMException)?.name === 'AbortError') return
+      }
+    }
+    setDone(await copyText(text)
+      ? `คัดลอกเวรวันนี้ถึง ${until} แล้ว · แตะปุ่มดินสอบนวิดเจ็ตแล้ววาง`
+      : 'คัดลอกไม่ได้ ลองเปิดแอปใน Chrome')
+  }
+
+  return (
+    <section className="shifts__panel" aria-label="ส่งเวรไปวิดเจ็ต">
+      <h2>วิดเจ็ตเวรบน Android</h2>
+      <p className="shifts__section-hint">
+        วิดเจ็ต "ตารางเวร" ของแอป Claude ไม่ได้ดึงเวรจากแอปเอง · กดส่งแล้วเลือก "ตารางเวร" ในเมนูแชร์ · แก้เวรเมื่อไรให้ส่งใหม่
+      </p>
+      <button type="button" className="shifts__action" onClick={() => void send()}>
+        <Icon name="upload" size={18} /> ส่งเวรไปวิดเจ็ต
+      </button>
+      {done && <p className="shifts__section-hint" role="status">{done}</p>}
     </section>
   )
 }

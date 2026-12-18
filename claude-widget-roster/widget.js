@@ -1,5 +1,6 @@
 // ตารางเวร: today's shift large with its hours; the coming days as rows (small, tall) or as tiles (wide: 2 weeks, large: up to 5).
 // The person types shifts in: "19 ช 20 บด 21-23 ด 24 OFF". ช บ ด are the roster's shifts, OFF a day off, "-" clears a day.
+// The roster app sends its roster through the share sheet: "ตารางเวร 18/12-31/1: 19/12 ช 20/12 บด 21/12-23 ด 24/12 OFF".
 const M = Modifier, P = ColorProvider, { Normal, SemiBold, Bold } = FontWeight, middle = Alignment.CenterVertically;
 const K = { ground: P("#6B2AA0", "#451B69"), ink: P("#FFFFFF", "#FFFFFF"), soft: P("#DED0EA", "#CBC0D5"), box: P("#571F84", "#331150"), accent: P("#FFC9E1", "#FFC9E1"), onAccent: P("#451B69", "#451B69"), track: P("#844EB0", "#6E4D8A") };
 // The roster app's shifts and colors. Hours count from midnight of the shift's date: ดึก runs from 24.00 to 07.00 of the next day.
@@ -53,12 +54,15 @@ const hoursOf = (c, short) => (c === "O" ? "วันหยุด" : !c ? "ไ�
 const rowHours = (c, narrow) => (narrow && c && c !== "O" && spans(c).length > 1 ? spans(c).map(r => hh(r.start) + ".00").join(" · ") : hoursOf(c, true));
 const dayName = (day, today, long) => (day === today ? "วันนี้" : day === today + 1 && long ? "พรุ่งนี้" : thaiDay(day, long));
 
-// Typed text: Thai digits and words become the roster's letters. A day alone is the next one with that date (up to 10 days back), "19/1" names the month, "21-23" a run of days.
+// Typed text: Thai digits and words become the roster's letters. A day alone is the next one with that date (up to 10 days back),
+// "19/1" names the month (the year that puts it nearest 2 months ahead), "21-23" a run of days.
 const normal = text => text.replace(/[๐-๙]/g, c => String(c.charCodeAt(0) - 0x0E50)).replace(/เช้า/g, "ช").replace(/บ่าย/g, "บ").replace(/ดึก/g, "ด").replace(/off|หยุด/gi, "O").replace(/ลบ|ว่าง/g, "-");
 const PAIRS = /(\d{1,2})(?:\/(\d{1,2}))?(?:\s*[-–]\s*(\d{1,2})(?:\/(\d{1,2}))?)?\s*([ชบดO](?:\s*[ชบดO])*|[-–])/g;
+// The head of the roster app's text: the days it covers, all of which it sets
+const RANGE = /ตารางเวร\s*(\d{1,2})\/(\d{1,2})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\s*:?/;
 const dateOf = (n, m, today) => {
   const t = partsOf(today), at = (y, mo) => { const d = dayAt(y, mo, n); return n > 0 && partsOf(d).n === n ? d : NaN; };
-  if (m) { if (m < 1 || m > 12) return NaN; const d = at(t.year, m); return d < today - 60 ? at(t.year + 1, m) : d; }
+  if (m) { if (m < 1 || m > 12) return NaN; const ds = [t.year - 1, t.year, t.year + 1].map(y => at(y, m)).filter(d => !isNaN(d)); return ds.length ? ds.reduce((a, b) => (Math.abs(b - today - 60) < Math.abs(a - today - 60) ? b : a)) : NaN; }
   const d = at(t.year, t.month); return d < today - 10 ? at(t.year, t.month + 1) : d;
 };
 const prune = (days, today) => Object.fromEntries(Object.entries(days).filter(([k]) => dayOfKey(k) >= today - 7).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, 400));
@@ -74,8 +78,17 @@ widget = {
   actions: {
     set(ctx, a) {
       const today = dayOf(ctx.now, ctx.timeZone), days = { ...ctx.state.days };
-      let n = 0;
-      for (const [, d1, m1, d2, m2, code] of normal(String(a?.text ?? "")).matchAll(PAIRS)) {
+      let text = normal(String(a?.text ?? "")), n = 0;
+      // From the roster app: every day of its range is cleared first, so a shift taken off the roster goes here too.
+      const range = text.match(RANGE);
+      if (range) {
+        const from = dateOf(+range[1], +range[2], today), to = dateOf(+range[3], +range[4], today);
+        if (isNaN(from) || isNaN(to) || to < from || to - from > 120) throw new Error("ช่วงวันที่ในข้อความไม่ถูกต้อง");
+        for (let day = from; day <= to; day++) delete days[keyOf(day)];
+        text = text.replace(range[0], " ");
+        n++;
+      }
+      for (const [, d1, m1, d2, m2, code] of text.matchAll(PAIRS)) {
         const from = dateOf(+d1, +m1 || 0, today);
         if (isNaN(from)) continue;
         let to = from;

@@ -1,6 +1,6 @@
-{"harness": "2.0", "platform": "android", 
+{"harness": "2.0", "platform": "android",
   "name": "ตารางเวร",
-  "prompt": "สร้างวิดเจ็ต Claude: ดูตารางเวร",
+  "prompt": "สร้างวิดเจ็ต Claude: ดูตารางเวร Change: ทำแบบกดส่งเวรจากแอปไปวิดเจ็ตเลย",
   "look": {
     "level": 2,
     "style": "Month tiles",
@@ -14,5 +14,5 @@
   "hosts": [],
   "connector": null,
   "updates": [{ "kind": "clock", "origin": "inferred", "every": 1440 }],
-  "input": { "action": "set", "hint": "เช่น 19 ช 20 บด 21-23 ด 24 OFF", "sample": "19 ช 20 บด 21-23 ด 24 OFF" }
+  "input": { "action": "set", "hint": "เช่น 19 ช 20 บด 21-23 ด 24 OFF", "sample": "ตารางเวร 18/12-31/12: 19/12 ช 20/12 บด 21/12-23 ด 24/12 OFF", "share": true }
 }
