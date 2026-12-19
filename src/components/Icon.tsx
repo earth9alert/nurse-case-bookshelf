@@ -201,6 +201,7 @@ const PATHS = {
     </>
   ),
   chart: <path d="M4 20.5h16M6.5 17v-5M11 17V7M15.5 17v-7.5M20 17V4.5" />,
+  bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4" />,
   clipboard: (
     <>
       <rect x="5" y="4.5" width="14" height="16.5" rx="2.5" />

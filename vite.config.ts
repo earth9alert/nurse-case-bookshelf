@@ -52,6 +52,10 @@ export default defineConfig({
       workbox: {
         // Cache all assets for offline use
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Shift reminders: shows push messages and opens the app when one is tapped
+        importScripts: ['push-sw.js'],
+        // The push routes are answered by the server (api/), not by the app
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             // Case and instrument photos (private bucket, signed links): keep them for offline

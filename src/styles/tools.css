@@ -3460,3 +3460,51 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ── Shift reminders ── */
+.reminders__options {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.6rem 0;
+}
+
+.reminders__options label { display: grid; gap: 0.25rem; font-weight: 600; }
+.reminders__options label > span { font-size: 0.88rem; }
+
+.reminders__options select {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.reminders__options .reminders__check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.reminders__check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+
+.reminders__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.reminders__off {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reminders__status { min-height: 1.4em; margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.88rem; font-weight: 600; }
+.reminders__status.is-bad { color: #b1405c; }
+[data-theme='dark'] .reminders__status.is-bad { color: #f09ab0; }

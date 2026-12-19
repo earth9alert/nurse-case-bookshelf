@@ -3,6 +3,7 @@
  * Users → Invite); there is no sign-up in the app. Every member sees and edits the shared data;
  * the licence / CNEU tracker, the treadmill plan and "ข้อความจากแฟน" belong to each account.
  */
+import { disableReminders } from './push'
 import type { Session } from '@supabase/supabase-js'
 import { getSupabase } from '../hooks/useSupabase'
 import { LICENSE_STORAGE_KEY } from './license'
@@ -128,6 +129,8 @@ export function hasUnsyncedChanges(): boolean {
 /** Sign out and remove the app's data from this device (the cloud copy stays) */
 export async function signOutAndClear(): Promise<void> {
   const client = getSupabase()
+  // Shift reminders of this account stop on this device (while still signed in, so the row can go too)
+  await Promise.race([disableReminders().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))])
   try {
     await client?.auth.signOut({ scope: 'local' })
   } catch { /* offline: the local session is removed anyway */ }

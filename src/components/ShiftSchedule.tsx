@@ -4,6 +4,7 @@ import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import { NumberInput } from './NumberInput'
 import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection, WidgetSend } from './ShiftMore'
+import { ShiftReminders } from './ShiftReminders'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
@@ -334,6 +335,7 @@ export function ShiftSchedule({
 
       <CalendarExport shifts={shifts} extras={extras} month={month} caseTitle={caseTitle} />
 
+      <ShiftReminders />
       <WidgetSend shifts={shifts} />
 
       {openKey && (
