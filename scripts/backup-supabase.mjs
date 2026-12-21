@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Weekly cloud backup (run by .github/workflows/supabase-backup.yml).
+// Cloud backup to an encrypted file. Run by hand (the GitHub workflow that ran it weekly is gone;
+// daily copies are now kept inside Supabase, see supabase/snapshots.sql).
 //
 // Downloads every case from Supabase, embeds the Storage images so the file is
 // self-contained, then gzips and encrypts it. The repo is public, so the backup
