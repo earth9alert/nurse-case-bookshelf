@@ -36,6 +36,8 @@ import { WeatherCard } from './components/WeatherCard'
 import { PaydayCard } from './components/PaydayCard'
 import { useWeather } from './hooks/useWeather'
 import { MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney } from './utils/money'
+import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience } from './utils/experience'
+import { HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover } from './utils/handover'
 import { useShifts } from './hooks/useShifts'
 import { useCloudDoc } from './hooks/useCloudDoc'
 import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
@@ -62,6 +64,7 @@ import './styles/money.css'
 import './styles/anatomy.css'
 import './styles/art.css'
 import './styles/scope.css'
+import './styles/notes.css'
 import './styles/touch.css'
 import { ToolArt } from './components/ToolArt'
 import { toolStyle, type ToolId } from './data/tools'
@@ -84,18 +87,22 @@ const AnatomyPage = lazyPage(() => import('./components/AnatomyPage').then((m) =
 const ScopeHelper = lazyPage(() => import('./components/ScopeHelper').then((m) => m.ScopeHelper))
 const CasePrep = lazyPage(() => import('./components/CasePrep').then((m) => m.CasePrep))
 const SafetyChecklist = lazyPage(() => import('./components/SafetyChecklist').then((m) => m.SafetyChecklist))
+const SutureGuide = lazyPage(() => import('./components/SutureGuide').then((m) => m.SutureGuide))
+const ExperienceLog = lazyPage(() => import('./components/ExperienceLog').then((m) => m.ExperienceLog))
+const HandoverNotes = lazyPage(() => import('./components/HandoverNotes').then((m) => m.HandoverNotes))
 /** Fetch order: the tools on the home screen first, the editors last */
 const PRELOAD_PAGES = [
-  CasePrep, SafetyChecklist, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
+  CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
   MoneyPage, WeatherPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
 ]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
   | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope' | 'safety' | 'prep'
+  | 'sutures' | 'experience' | 'handover'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -113,6 +120,9 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   scope: 'ช่วยส่องกล้อง',
   safety: 'เช็กลิสต์ผ่าตัด',
   prep: 'เตรียมเคส',
+  sutures: 'ไหมและเข็ม',
+  experience: 'ประสบการณ์',
+  handover: 'ส่งเวร',
 }
 
 /** The picture and colour each tool screen wears */
@@ -120,6 +130,7 @@ const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
   money: 'money', anatomy: 'anatomy', scope: 'scope', safety: 'safety', prep: 'prep',
+  sutures: 'sutures', experience: 'experience', handover: 'handover',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -194,6 +205,10 @@ function App() {
   const weather = useWeather()
   const { value: money, update: updateMoney, status: moneyStatus } =
     useCloudDoc(MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, true)
+  const { value: experience, update: updateExperience, status: experienceStatus } =
+    useCloudDoc(EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, true)
+  const { value: handover, update: updateHandover, status: handoverStatus } =
+    useCloudDoc(HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, true)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
   /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
   const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
@@ -566,6 +581,9 @@ function App() {
       case 'scope': return 'จับเวลาถอนกล้อง'
       case 'prep': return 'เคส เซ็ต และหมอ'
       case 'safety': return 'ตามแบบ WHO'
+      case 'sutures': return 'ชนิด เบอร์ เข็ม'
+      case 'experience': return `${experience.entries.length} เคส`
+      case 'handover': return 'งานค้าง ของ เครื่อง'
     }
   })()
 
@@ -759,6 +777,9 @@ function App() {
                     <button type="button" style={toolStyle('safety')} onClick={() => navigate('safety')} aria-label="เช็กลิสต์ผ่าตัดปลอดภัย WHO">
                       <span className="tool-row__art"><ToolArt tool="safety" size={46} /></span><span>เช็กลิสต์ผ่าตัด</span>
                     </button>
+                    <button type="button" style={toolStyle('handover')} onClick={() => navigate('handover')} aria-label="โน้ตส่งเวร">
+                      <span className="tool-row__art"><ToolArt tool="handover" size={46} /></span><span>ส่งเวร</span>
+                    </button>
                     <button type="button" style={toolStyle('count')} onClick={() => openCount()}>
                       <span className="tool-row__art"><ToolArt tool="count" size={46} /></span><span>นับของ</span>
                     </button>
@@ -767,6 +788,12 @@ function App() {
                     </button>
                     <button type="button" style={toolStyle('surgeons')} onClick={() => navigate('surgeons')}>
                       <span className="tool-row__art"><ToolArt tool="surgeons" size={46} /></span><span>โน้ตหมอ</span>
+                    </button>
+                    <button type="button" style={toolStyle('sutures')} onClick={() => navigate('sutures')} aria-label="คู่มือไหมและเข็ม">
+                      <span className="tool-row__art"><ToolArt tool="sutures" size={46} /></span><span>ไหมและเข็ม</span>
+                    </button>
+                    <button type="button" style={toolStyle('experience')} onClick={() => navigate('experience')} aria-label="สมุดบันทึกประสบการณ์">
+                      <span className="tool-row__art"><ToolArt tool="experience" size={46} /></span><span>ประสบการณ์</span>
                     </button>
                     <button type="button" style={toolStyle('license')} onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
                       <span className="tool-row__art"><ToolArt tool="license" size={46} /></span><span>ใบประกอบ</span>
@@ -1054,6 +1081,24 @@ function App() {
           />
         )}
         {view === 'safety' && <SafetyChecklist onOpenCount={() => openCount()} />}
+        {view === 'sutures' && (
+          <SutureGuide
+            surgeons={surgeons}
+            onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
+            onOpenSurgeons={() => navigate('surgeons')}
+          />
+        )}
+        {view === 'experience' && (
+          <ExperienceLog
+            doc={experience}
+            status={experienceStatus}
+            onChange={updateExperience}
+            caseOptions={caseOptions}
+            extras={shiftExtras}
+            onOpenCase={openCaseById}
+          />
+        )}
+        {view === 'handover' && <HandoverNotes doc={handover} status={handoverStatus} onChange={updateHandover} shifts={shifts} />}
         {view === 'scope' && <ScopeHelper onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
         {view === 'report' && (
           <MonthReport

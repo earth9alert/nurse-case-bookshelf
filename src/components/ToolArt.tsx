@@ -225,6 +225,41 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
         </g>
       </>
     ),
+    sutures: (
+      <>
+        {lit('M9 9 H39 Q41 9 41 11 V37 Q41 39 39 39 H9 Q7 39 7 37 V11 Q7 9 9 9Z', '#c98bc4', '#94508f')}
+        <path d="M11 13 H37 V35 H11Z" fill="#fff" opacity="0.92" />
+        <path d="M14.5 30 C14.5 21 21 15.5 29.5 16.2" fill="none" stroke={steel} strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M14.5 30 C14.5 21 21 15.5 29.5 16.2" fill="none" stroke="#5d6873" strokeWidth="0.5" strokeOpacity="0.5" />
+        <path d="M29.5 16.2 C34 16.6 35.5 21 32.5 24.5 C29.5 28 24 27.5 24.5 31.5 C25 34.5 29 34.5 33 32" fill="none" stroke="#8a3f87" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="14.5" cy="30.4" r="1.2" fill="#5d6873" />
+      </>
+    ),
+    experience: (
+      <>
+        {lit('M10 7 H35 Q38 7 38 10 V41 H13 Q10 41 10 38Z', '#d9a441', '#a87a24')}
+        <path d="M13 37 Q13 34.5 15.5 34.5 H38 V41 H15.5 Q13 41 13 38.5Z" fill="#fff6e3" />
+        <path d="M15 11 V31" stroke="#a87a24" strokeOpacity="0.45" strokeWidth="1" />
+        <g fill="#fff" opacity="0.95">
+          <rect x="19" y="13" width="14" height="3" rx="1.5" />
+          <rect x="19" y="19" width="10" height="3" rx="1.5" />
+          <rect x="19" y="25" width="12" height="3" rx="1.5" />
+        </g>
+        {lit('M34.5 25 L37 30.2 L42.6 31 L38.6 34.8 L39.6 40.4 L34.5 37.7 L29.4 40.4 L30.4 34.8 L26.4 31 L32 30.2Z', gold, '#c08510')}
+      </>
+    ),
+    handover: (
+      <>
+        {lit('M10 9 Q10 7 12 7 H36 Q38 7 38 9 V41 Q38 43 36 43 H12 Q10 43 10 41Z', '#8a6a45', '#5f4628')}
+        <path d="M13.5 11.5 H34.5 V39.5 H13.5Z" fill="#fff" />
+        {lit('M18 5 H30 Q31.5 5 31.5 6.5 V11 H16.5 V6.5 Q16.5 5 18 5Z', steel, '#7e8a96')}
+        <rect x="16.5" y="16" width="4" height="4" rx="1" fill="none" stroke="#4f8a3c" strokeWidth="1.2" />
+        <path d="M17.3 18 l1.1 1.1 l2 -2.4" fill="none" stroke="#4f8a3c" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="16.5" y="23.5" width="4" height="4" rx="1" fill="none" stroke="#9aa5b1" strokeWidth="1.2" />
+        <path d="M23 18 H31.5 M23 25.5 H29.5" stroke="#9aa5b1" strokeWidth="1.6" strokeLinecap="round" />
+        {lit('M22 33.5 H32 V30.5 L37.5 35 L32 39.5 V36.5 H22Z', '#5aa041', '#3f7a2c')}
+      </>
+    ),
   }
 
   return (
