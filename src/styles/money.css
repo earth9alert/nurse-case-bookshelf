@@ -251,3 +251,65 @@
   min-height: 40px;
   padding: 0 0.9rem;
 }
+
+/* ── This month's income as a payslip: one line per part, the total under a rule ── */
+.money-slip {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.45rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-slip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0;
+}
+
+.money-slip dt {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.money-slip dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.money-slip .is-minus dd {
+  color: #c4536f;
+}
+
+[data-theme='dark'] .money-slip .is-minus dd {
+  color: #f08aa3;
+}
+
+.money-slip .is-total {
+  margin-top: 0.3rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+
+.money-slip .is-total dt,
+.money-slip .is-total dd {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* The tax workings fold away */
+.money-how > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--accent-dark);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.money-how > .shifts__section-hint {
+  margin-top: 0.2rem;
+}

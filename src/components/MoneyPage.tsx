@@ -34,6 +34,8 @@ function ActualInput({ value, onChange }: { value: number | undefined; onChange:
   )
 }
 
+const thb = (n: number) => n.toLocaleString('th-TH')
+
 /** This month's income, and how much is worth putting aside */
 export function MoneyPage({ doc, status, onChange, shifts, extras, settings, initialMonth }: {
   doc: MoneyDoc
@@ -79,57 +81,19 @@ export function MoneyPage({ doc, status, onChange, shifts, extras, settings, ini
       <section className="shifts__card money-income">
         <small>{actual !== undefined ? 'เดือนนี้ได้ (ยอดจริงจากสลิป)' : 'เดือนนี้น่าจะได้ (ประมาณจากตารางเวร)'}</small>
         <strong className="money-income__total">{bahtShort(income)}</strong>
-        <p className="money-income__parts">
-          เงินเดือน {est.base.toLocaleString('th-TH')}
-          {est.allowance > 0 && ` + ค่าเวร ${est.allowance.toLocaleString('th-TH')}`}
-          {est.ot > 0 && ` + OT ${est.ot.toLocaleString('th-TH')}`}
-          {est.deduct > 0 && ` − หัก ${est.deduct.toLocaleString('th-TH')}`}
-          {doc.withheld && tax.month > 0 && ` − ภาษี ${tax.month.toLocaleString('th-TH')}`}
-          {' '}= {bahtShort(est.net)}
-        </p>
-      </section>
-
-      <section className="shifts__card money-tax">
-        <h2 className="wx-section__title"><Icon name="fileText" size={18} /> ภาษีที่อาจโดน</h2>
-        {tax.year === 0 ? (
-          <p className="money-tax__none">
-            ✅ ปี {month.getFullYear() + 543} ได้ประมาณ {bahtShort(tax.yearIncome)} หักค่าใช้จ่ายและลดหย่อนแล้ว <b>ยังไม่ต้องเสียภาษี</b>
-            {' '}แต่ถ้ามีเงินเดือนก็ยังต้องยื่นแบบ ภ.ง.ด.91 ช่วง ม.ค.–มี.ค. นะครับ
-          </p>
-        ) : (
-          <>
-            <p className="money-tax__main">
-              <span>
-                <small>ทั้งปีประมาณ</small>
-                <strong>{bahtShort(tax.year)}</strong>
-              </span>
-              <span>
-                <small>เฉลี่ยเดือนละ</small>
-                <strong>{bahtShort(tax.month)}</strong>
-              </span>
-            </p>
-            <p className="money-tax__line">
-              {doc.withheld
-                ? 'หักไปจากเงินเดือนแล้วทุกเดือน (รวมอยู่ในยอดด้านบน)'
-                : `ที่ทำงานไม่ได้หักไว้ — ควรกันไว้เดือนละ ${bahtShort(tax.month)} สำหรับจ่ายตอนยื่นภาษี ม.ค.–มี.ค. ปีหน้า`}
-            </p>
-            <p className="shifts__section-hint">
-              รายได้ทั้งปี {month.getFullYear() + 543} ประมาณ {bahtShort(tax.yearIncome)}
-              {' '}({tax.known >= 12 ? 'ครบ 12 เดือนจากตารางเวร/สลิป' : `${tax.known} เดือนจากตารางเวร/สลิป อีก ${12 - tax.known} เดือนประมาณจากค่าเฉลี่ย`}
-              {tax.slips > 0 && ` · ใช้ยอดสลิปจริง ${tax.slips} เดือน`}) · หักค่าใช้จ่าย 50% (สูงสุด 100,000) ลดหย่อนส่วนตัว 60,000
-              {' '}ประกันสังคม{doc.allowances > 0 && ` และลดหย่อนอื่น ${doc.allowances.toLocaleString('th-TH')}`}
-              {' '}เหลือเงินได้สุทธิ {bahtShort(tax.taxable)} · อัตราสูงสุดที่โดน {tax.rate}%
-            </p>
-          </>
-        )}
-        <label className="money-check">
-          <input type="checkbox" checked={doc.withheld} onChange={(e) => onChange((prev) => ({ ...prev, withheld: e.target.checked }))} />
-          <span>ที่ทำงานหักภาษีจากเงินเดือนทุกเดือน (ดูในสลิปว่ามี "ภาษี" หรือ "ภ.ง.ด.1")</span>
-        </label>
-        <label className="money-field">
-          <span>ลดหย่อนอื่นทั้งปี (ประกันชีวิต/สุขภาพ SSF RMF กบข. พ่อแม่ ฯลฯ)</span>
-          <NumberInput value={doc.allowances} max={5_000_000} onChange={(v) => onChange((prev) => ({ ...prev, allowances: v }))} ariaLabel="ลดหย่อนอื่นทั้งปี (บาท)" />
-        </label>
+        <dl className="money-slip">
+          <div><dt>เงินเดือน</dt><dd>{thb(est.base)}</dd></div>
+          {est.allowance > 0 && <div><dt>ค่าเวร</dt><dd>+{thb(est.allowance)}</dd></div>}
+          {est.ot > 0 && <div><dt>OT</dt><dd>+{thb(est.ot)}</dd></div>}
+          {est.deduct > 0 && <div className="is-minus"><dt>หัก (ประกันสังคม ฯลฯ)</dt><dd>−{thb(est.deduct)}</dd></div>}
+          {doc.withheld && tax.month > 0 && <div className="is-minus"><dt>ภาษี</dt><dd>−{thb(tax.month)}</dd></div>}
+          {actual !== undefined && (
+            <div className="is-total">
+              <dt>ยอดประมาณจากตารางเวร</dt>
+              <dd>{bahtShort(est.net)}</dd>
+            </div>
+          )}
+        </dl>
       </section>
 
       {income > 0 && (
@@ -158,7 +122,54 @@ export function MoneyPage({ doc, status, onChange, shifts, extras, settings, ini
         </section>
       )}
 
+      <section className="shifts__card money-tax">
+        <h2 className="wx-section__title"><Icon name="fileText" size={18} /> ภาษีที่อาจโดน</h2>
+        {tax.year === 0 ? (
+          <p className="money-tax__none">
+            ✅ ปี {month.getFullYear() + 543} ได้ประมาณ {bahtShort(tax.yearIncome)} หักค่าใช้จ่ายและลดหย่อนแล้ว <b>ยังไม่ต้องเสียภาษี</b>
+            {' '}แต่ถ้ามีเงินเดือนก็ยังต้องยื่นแบบ ภ.ง.ด.91 ช่วง ม.ค.–มี.ค. นะครับ
+          </p>
+        ) : (
+          <>
+            <p className="money-tax__main">
+              <span>
+                <small>ทั้งปีประมาณ</small>
+                <strong>{bahtShort(tax.year)}</strong>
+              </span>
+              <span>
+                <small>เฉลี่ยเดือนละ</small>
+                <strong>{bahtShort(tax.month)}</strong>
+              </span>
+            </p>
+            <p className="money-tax__line">
+              {doc.withheld
+                ? 'หักไปจากเงินเดือนแล้วทุกเดือน (รวมอยู่ในยอดด้านบน)'
+                : `ที่ทำงานไม่ได้หักไว้ — ควรกันไว้เดือนละ ${bahtShort(tax.month)} สำหรับจ่ายตอนยื่นภาษี ม.ค.–มี.ค. ปีหน้า`}
+            </p>
+            <details className="money-how">
+              <summary>ดูวิธีคิด</summary>
+            <p className="shifts__section-hint">
+              รายได้ทั้งปี {month.getFullYear() + 543} ประมาณ {bahtShort(tax.yearIncome)}
+              {' '}({tax.known >= 12 ? 'ครบ 12 เดือนจากตารางเวร/สลิป' : `${tax.known} เดือนจากตารางเวร/สลิป อีก ${12 - tax.known} เดือนประมาณจากค่าเฉลี่ย`}
+              {tax.slips > 0 && ` · ใช้ยอดสลิปจริง ${tax.slips} เดือน`}) · หักค่าใช้จ่าย 50% (สูงสุด 100,000) ลดหย่อนส่วนตัว 60,000
+              {' '}ประกันสังคม{doc.allowances > 0 && ` และลดหย่อนอื่น ${doc.allowances.toLocaleString('th-TH')}`}
+              {' '}เหลือเงินได้สุทธิ {bahtShort(tax.taxable)} · อัตราสูงสุดที่โดน {tax.rate}%
+            </p>
+            </details>
+          </>
+        )}
+        <label className="money-check">
+          <input type="checkbox" checked={doc.withheld} onChange={(e) => onChange((prev) => ({ ...prev, withheld: e.target.checked }))} />
+          <span>ที่ทำงานหักภาษีจากเงินเดือนทุกเดือน (ดูในสลิปว่ามี "ภาษี" หรือ "ภ.ง.ด.1")</span>
+        </label>
+        <label className="money-field">
+          <span>ลดหย่อนอื่นทั้งปี (ประกันชีวิต/สุขภาพ SSF RMF กบข. พ่อแม่ ฯลฯ)</span>
+          <NumberInput value={doc.allowances} max={5_000_000} onChange={(v) => onChange((prev) => ({ ...prev, allowances: v }))} ariaLabel="ลดหย่อนอื่นทั้งปี (บาท)" />
+        </label>
+      </section>
+
       <section className="shifts__card money-settings">
+        <h2 className="wx-section__title"><Icon name="pencil" size={18} /> ตัวเลขจากสลิป</h2>
         <label className="money-field">
           <span>ยอดเงินเข้าจริงเดือนนี้ (ใส่เมื่อได้สลิป)</span>
           <ActualInput value={actual} onChange={setActual} />

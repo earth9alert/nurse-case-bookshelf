@@ -561,7 +561,7 @@ function App() {
       case 'license': return 'วันหมดอายุ · CNEU'
       case 'workout': return 'แผนซ้อมตามตารางเวร'
       case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
-      case 'money': return 'ได้เท่าไหร่ ควรเก็บเท่าไหร่'
+      case 'money': return 'รายได้ เงินเก็บ ภาษี'
       case 'anatomy': return 'แตะร่างกายเพื่อดูชื่อและหน้าที่'
       case 'scope': return 'จับเวลาถอนกล้อง · Boston · ขวดชิ้นเนื้อ'
       case 'prep': return 'เคส เซ็ตเครื่องมือ และหมอ ของวันที่จะเข้า'
