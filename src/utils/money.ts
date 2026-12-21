@@ -78,7 +78,7 @@ export function estimateIncome(month: Date, shifts: ShiftMap, extras: ExtrasMap,
   return {
     gross: p.total,
     base: p.base,
-    ot: p.otHoursPay + p.otCasePay + p.prPay,
+    ot: p.otHoursPay + p.otCasePay + p.prPay + p.standbyPay,
     allowance: p.afternoonPay + p.nightPay,
     deduct: doc.deduct,
     tax,

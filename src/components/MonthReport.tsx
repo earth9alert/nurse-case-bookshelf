@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import {
   addDays, baht, computeMonthPay, dayKey, formatMinutes, LEAVE_BY_ID, LEAVE_TYPES, leaveDays, otMinutes,
-  SHIFT_BY_CODE, swapLabel, teamLabel,
+  SHIFT_BY_CODE, shiftHours, shiftOn, swapLabel, teamLabel,
   type ExtrasMap, type Profile, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -59,6 +59,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
     { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(r.nightBonus)}`, amount: summary.nightPay },
     { label: `OT case ${summary.otCases} เคส × ${rate(r.otCaseRate)}`, amount: summary.otCasePay },
     ...(r.prRate > 0 ? [{ label: `PR รับคนไข้ ${summary.pr} วัน × ${rate(r.prRate)}`, amount: summary.prPay }] : []),
+    ...(summary.standby > 0 ? [{ label: `สแตนบายดึก ${summary.standby} คืน · โดนเรียก ${summary.standbyCalls} เคส`, amount: summary.standbyPay }] : []),
   ]
 
   const stamp = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
@@ -152,11 +153,12 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                     const codes = shifts[k] ?? []
                     const ex = extras[k]
                     const work = codes.filter((c) => c !== 'off')
-                    const hours = work.reduce((s, c) => s + (SHIFT_BY_CODE[c].end - SHIFT_BY_CODE[c].start), 0)
+                    const hours = work.reduce((s, c) => s + shiftHours(shiftOn(c, ex)), 0)
                     const weekend = d.getDay() === 0 || d.getDay() === 6
                     const notes = [
                       ex?.team ? teamLabel(ex.team) : '',
                       ex?.swap ? `แลกเวร: ${swapLabel(ex.swap)}` : '',
+                      ex?.standby ? `สแตนบายดึก ลำดับ ${ex.standby.order}${ex.standby.calls ? ` · โดนเรียก ${ex.standby.calls} เคส` : ''}` : '',
                     ].filter(Boolean)
                     return (
                       <tr key={k} className={weekend ? 'is-weekend' : ''}>
@@ -166,7 +168,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                         <td>
                           {codes.includes('off')
                             ? ex?.leave ? LEAVE_BY_ID[ex.leave].label : 'OFF'
-                            : work.map((c) => `${SHIFT_BY_CODE[c].label} ${SHIFT_BY_CODE[c].time}`).join(', ')}
+                            : work.map((c) => `${SHIFT_BY_CODE[c].label} ${shiftOn(c, ex).time}`).join(', ')}
                         </td>
                         <td className="report-doc__num">{hours || ''}</td>
                         <td>

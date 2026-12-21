@@ -113,6 +113,21 @@ export interface DayExtras {
   otLog?: OtEntry[]
   /** Kind of leave, for a day marked OFF */
   leave?: LeaveType
+  /** End time ("HH:MM") of a shift that ended off its usual time; only shifts that differ are kept */
+  ends?: Partial<Record<WorkCode, string>>
+  /** On night standby that day: place in the call order, and cases called in for */
+  standby?: Standby
+}
+
+export type WorkCode = Exclude<ShiftCode, 'off'>
+
+/** Night standby (สแตนบายดึก): called in order 1, 2, 3, 4 */
+export type StandbyOrder = 1 | 2 | 3 | 4
+export const STANDBY_ORDERS: StandbyOrder[] = [1, 2, 3, 4]
+export interface Standby {
+  order: StandbyOrder
+  /** Cases called in for; 0 = not called */
+  calls: number
 }
 
 /** One OT case: times as "HH:MM" (end before start = past midnight), free-text room, surgeon, procedure */
@@ -149,6 +164,40 @@ function cleanOtEntry(raw: unknown): OtEntry {
 }
 
 const isEmptyEntry = (e: OtEntry) => Object.keys(e).length === 0
+
+/** A shift may end at most this many hours after it starts */
+const MAX_SHIFT_HOURS = 16
+
+const toHHMM = (h: number) => {
+  const m = Math.round(h * 60) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
+/** The usual end of a shift, as "HH:MM" ("00:00" for บ่าย) */
+export const usualEnd = (code: WorkCode) => toHHMM(SHIFT_BY_CODE[code].end)
+
+/** Hour mark of an end time "HH:MM": the first one after the shift starts (บ่าย "00:00" → 24, "01:00" → 25) */
+export function endHourOf(code: WorkCode, time: string): number {
+  const start = SHIFT_BY_CODE[code].start
+  let h = Number(time.slice(0, 2)) + Number(time.slice(3)) / 60
+  while (h <= start) h += 24
+  return h
+}
+
+const dotted = (h: number) => toHHMM(h).replace(':', '.')
+
+/** The shift as worked that day: with the end time noted on the day, if it differs from the usual one */
+export function shiftOn(code: ShiftCode, ex?: DayExtras): ShiftInfo {
+  const s = SHIFT_BY_CODE[code]
+  const t = code === 'off' ? undefined : ex?.ends?.[code]
+  if (!t) return s
+  const end = endHourOf(code as WorkCode, t)
+  return { ...s, end, time: `${s.start === 24 ? '24.00' : dotted(s.start)}–${dotted(end)}` }
+}
+
+/** Pay for one night on standby: each case called in, or the standby rate if none */
+export const standbyPayOf = (sb: Standby, rates: Pick<PaySettings, 'standbyRate' | 'standbyCallRate'>) =>
+  sb.calls > 0 ? sb.calls * rates.standbyCallRate : rates.standbyRate
 
 /** Minutes of an OT case, or null without both times; an end before the start runs past midnight */
 export function otMinutes(e: OtEntry): number | null {
@@ -208,6 +257,20 @@ export function cleanExtras(raw: unknown): DayExtras | null {
     if (log.length) out.otLog = log
   }
   if (LEAVE_TYPES.some((l) => l.id === r.leave)) out.leave = r.leave as LeaveType
+  const en = r.ends as Record<string, unknown> | undefined
+  if (en && typeof en === 'object') {
+    const ends: Partial<Record<WorkCode, string>> = {}
+    for (const code of SHIFTS.map((x) => x.code as WorkCode)) {
+      const t = en[code]
+      if (typeof t !== 'string' || !TIME_RE.test(t) || t === usualEnd(code)) continue
+      if (endHourOf(code, t) - SHIFT_BY_CODE[code].start <= MAX_SHIFT_HOURS) ends[code] = t
+    }
+    if (Object.keys(ends).length) out.ends = ends
+  }
+  const sb = r.standby as Record<string, unknown> | undefined
+  if (sb && typeof sb === 'object' && STANDBY_ORDERS.includes(sb.order as StandbyOrder)) {
+    out.standby = { order: sb.order as StandbyOrder, calls: toCount(sb.calls) ?? 0 }
+  }
   return Object.keys(out).length ? out : null
 }
 
@@ -268,13 +331,17 @@ export interface PaySettings {
   otCaseRate: number
   /** Per PR day; 0 = not paid */
   prRate: number
+  /** Night standby not called in */
+  standbyRate: number
+  /** Per case when called in on standby (instead of the standby rate) */
+  standbyCallRate: number
 }
 
 /** The pay rates edited as single numbers */
 export type PayRate = Exclude<keyof PaySettings, 'monthHours' | 'changes'>
 export type PayRates = Pick<PaySettings, PayRate>
 
-const RATE_KEYS: PayRate[] = ['baseSalary', 'baseHours', 'otHourly', 'afternoonBonus', 'nightBonus', 'otCaseRate', 'prRate']
+const RATE_KEYS: PayRate[] = ['baseSalary', 'baseHours', 'otHourly', 'afternoonBonus', 'nightBonus', 'otCaseRate', 'prRate', 'standbyRate', 'standbyCallRate']
 const isMonthKey = (k: string) => /^\d{4}-\d{2}$/.test(k)
 
 /** The rates in force in a month ('2026-12'); `before` leaves out changes from that month itself */
@@ -313,6 +380,8 @@ export const DEFAULT_PAY: PaySettings = {
   nightBonus: 230,
   otCaseRate: 1200,
   prRate: 0,
+  standbyRate: 300,
+  standbyCallRate: 1500,
 }
 
 /** Days of leave allowed per leave year, and the month (1–12) a leave year starts */
@@ -429,6 +498,9 @@ export interface MonthPay {
   otCases: number
   /** Days on PR */
   pr: number
+  /** Nights on standby, and cases called in for */
+  standby: number
+  standbyCalls: number
   /** The contracted hours used for this month */
   baseHours: number
   /** The rates in force that month */
@@ -443,6 +515,7 @@ export interface MonthPay {
   nightPay: number
   otCasePay: number
   prPay: number
+  standbyPay: number
   total: number
 }
 
@@ -470,16 +543,26 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   let workDays = 0
   let otCases = 0
   let pr = 0
+  let standby = 0
+  let standbyCalls = 0
+  let standbyPay = 0
   for (const k of keys) {
     const codes = shifts[k] ?? []
+    const ex = extras[k]
     const work = codes.filter((c) => c !== 'off')
-    for (const c of work) plannedHours += shiftHours(SHIFT_BY_CODE[c])
-    const done = until ? work.filter((c) => atHour(k, SHIFT_BY_CODE[c].end) <= until) : work
+    for (const c of work) plannedHours += shiftHours(shiftOn(c, ex))
+    const done = until ? work.filter((c) => atHour(k, shiftOn(c, ex).end) <= until) : work
     const dayDone = !until || (work.length ? done.length === work.length : atHour(k, 24) <= until)
     if (done.length) workDays += 1
     for (const c of done) {
       counts[c] += 1
-      hours += shiftHours(SHIFT_BY_CODE[c])
+      hours += shiftHours(shiftOn(c, ex))
+    }
+    // Standby covers the night, so it counts once that night is over (07.00 next day)
+    if (ex?.standby && (!until || atHour(k, SHIFT_BY_CODE.night.end) <= until)) {
+      standby += 1
+      standbyCalls += ex.standby.calls
+      standbyPay += standbyPayOf(ex.standby, rates)
     }
     if (!dayDone) continue
     if (codes.includes('off')) counts.off += 1
@@ -497,12 +580,12 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   const otCasePay = otCases * rates.otCaseRate
   const prPay = pr * rates.prRate
   return {
-    counts, hours, workDays, otCases, pr, baseHours, rates,
+    counts, hours, workDays, otCases, pr, standby, standbyCalls, baseHours, rates,
     base,
     otHours, otHoursPay,
     hoursShort: Math.max(0, baseHours - hours),
-    afternoonPay, nightPay, otCasePay, prPay,
-    total: base + otHoursPay + afternoonPay + nightPay + otCasePay + prPay,
+    afternoonPay, nightPay, otCasePay, prPay, standbyPay,
+    total: base + otHoursPay + afternoonPay + nightPay + otCasePay + prPay + standbyPay,
   }
 }
 

@@ -8,7 +8,7 @@ import { ShiftReminders } from './ShiftReminders'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
-  shiftName, SHIFT_BY_CODE, SHIFTS, TEAM_IDS, teamLabel, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId,
+  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -197,6 +197,8 @@ export function ShiftSchedule({
               ex?.ot ? `OT case ${ex.ot}` : '',
               ex?.team ? teamLabel(ex.team) : '',
               ex?.swap ? 'แลกเวร' : '',
+              ex?.standby ? `สแตนบายดึกลำดับ ${ex.standby.order}${ex.standby.calls ? ` โดนเรียก ${ex.standby.calls} เคส` : ''}` : '',
+              ...codes.filter((c) => c !== 'off' && ex?.ends?.[c]).map((c) => `${shiftName(c)} ${shiftOn(c, ex).time}`),
               ex?.leave && codes.includes('off') ? LEAVE_BY_ID[ex.leave].label : '',
               ex?.cases?.length ? `${ex.cases.length} เคส` : '',
             ].filter(Boolean).join(', ')
@@ -229,6 +231,8 @@ export function ShiftSchedule({
                     {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
                     {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
                     {ex.swap ? <span className="extra-tag extra-tag--swap">⇄</span> : null}
+                    {ex.standby ? <span className="extra-tag extra-tag--standby">S{ex.standby.order}{ex.standby.calls ? `·${ex.standby.calls}` : ''}</span> : null}
+                    {codes.some((c) => c !== 'off' && ex.ends?.[c]) ? <span className="extra-tag extra-tag--end">⏱</span> : null}
                     {ex.leave && codes.includes('off') ? (
                       <span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_BY_ID[ex.leave].color } as React.CSSProperties}>
                         {LEAVE_BY_ID[ex.leave].short}
@@ -265,6 +269,8 @@ export function ShiftSchedule({
           <span><span className="extra-tag">T1</span> ทีม</span>
           <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
           <span><span className="extra-tag extra-tag--swap">⇄</span> แลกเวร</span>
+          <span><span className="extra-tag extra-tag--standby">S1</span> สแตนบายดึก ลำดับ (·จำนวนเคสที่โดนเรียก)</span>
+          <span><span className="extra-tag extra-tag--end">⏱</span> ลงเวรไม่ตรงเวลาปกติ</span>
           <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
           <span><span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_TYPES[0].color } as React.CSSProperties}>พร</span> วันลา</span>
         </div>
@@ -299,6 +305,12 @@ export function ShiftSchedule({
             <dt>PR (วัน)</dt>
             <dd>{summary.pr}</dd>
           </div>
+          {summary.standby > 0 && (
+            <div style={{ '--shift-color': '#4a5bb8' } as React.CSSProperties}>
+              <dt>สแตนบาย (คืน)</dt>
+              <dd>{summary.standby}</dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -391,15 +403,20 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
   const date = fromKey(dateKey)
   const pay = ratesFor(paySettings, dateKey.slice(0, 7))
   const firstRef = useRef<HTMLButtonElement>(null)
-  const hours = codes.reduce((sum, c) => sum + shiftHours(SHIFT_BY_CODE[c]), 0)
+  const hours = codes.reduce((sum, c) => sum + shiftHours(shiftOn(c, extras)), 0)
   const isOff = codes.includes('off')
+  const work = codes.filter((c): c is WorkCode => c !== 'off')
   const ot = extras?.ot ?? 0
   const team = extras?.team
+  const standby = extras?.standby
   const dayExtraPay =
     (codes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (codes.includes('night') ? pay.nightBonus : 0) +
     ot * pay.otCaseRate +
-    (team === 'pr' ? pay.prRate : 0)
+    (team === 'pr' ? pay.prRate : 0) +
+    (standby ? standbyPayOf(standby, pay) : 0)
+  const setEnd = (code: WorkCode, time: string | undefined) =>
+    onSetExtras({ ends: { ...extras?.ends, [code]: time && time !== usualEnd(code) ? time : undefined } })
 
   useEffect(() => {
     firstRef.current?.focus()
@@ -465,7 +482,7 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
                 <span className="day-sheet__emoji" aria-hidden="true">{s.emoji}</span>
                 <span className="day-sheet__label">
                   <strong>{shiftName(s.code)}</strong>
-                  <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${s.time} · ${shiftHours(s)} ชม.`}</small>
+                  <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${shiftOn(s.code, on ? extras : undefined).time} · ${shiftHours(shiftOn(s.code, on ? extras : undefined))} ชม.`}</small>
                 </span>
                 <span className="day-sheet__check" aria-hidden="true">
                   {on && <Icon name="check" size={18} />}
@@ -476,6 +493,57 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
         </div>
 
         <div className="day-sheet__extras">
+          {work.length > 0 && (
+            <div className={`day-extra${work.some((c) => extras?.ends?.[c]) ? ' is-on' : ''}`}>
+              <span className="day-extra__title"><strong>เวลาลงเวร</strong><small>ลงไม่ตรงเวลาปกติ แก้ตรงนี้ ชั่วโมงคิดใหม่ให้</small></span>
+              {work.map((c) => (
+                <EndTimeRow key={c} code={c} value={extras?.ends?.[c] ?? usualEnd(c)} onChange={(t) => setEnd(c, t)} />
+              ))}
+            </div>
+          )}
+
+          <div className={`day-extra${standby ? ' is-on' : ''}`}>
+            <label className="day-extra__check">
+              <input
+                type="checkbox"
+                checked={Boolean(standby)}
+                onChange={(e) => onSetExtras({ standby: e.target.checked ? { order: 1, calls: 0 } : undefined })}
+              />
+              <span>
+                <strong>สแตนบายดึก</strong>
+                <small>ไม่โดนเรียก {baht(pay.standbyRate)} · โดนเรียกเคสละ {baht(pay.standbyCallRate)}</small>
+              </span>
+            </label>
+            {standby && (
+              <>
+                <div className="team-picker" role="radiogroup" aria-label="ลำดับสแตนบาย">
+                  {STANDBY_ORDERS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={standby.order === n}
+                      className={standby.order === n ? 'is-active' : ''}
+                      onClick={() => onSetExtras({ standby: { ...standby, order: n } })}
+                    >
+                      ลำดับ {n}
+                    </button>
+                  ))}
+                </div>
+                <div className="standby-calls">
+                  <span>โดนเรียก</span>
+                  <Stepper label="จำนวนเคสที่โดนเรียก" value={standby.calls} onChange={(v) => onSetExtras({ standby: { ...standby, calls: v } })} />
+                  <span>เคส</span>
+                </div>
+                <p className="standby-calls__pay">
+                  {standby.calls
+                    ? `${standby.calls} เคส × ${baht(pay.standbyCallRate)} = ${baht(standbyPayOf(standby, pay))}`
+                    : `ไม่โดนเรียก ได้ ${baht(pay.standbyRate)}`}
+                </p>
+              </>
+            )}
+          </div>
+
           {isOff && (
             <div className="day-extra">
               <span className="day-extra__title"><strong>วันหยุดแบบไหน</strong><small>นับวันลาคงเหลือให้</small></span>
@@ -631,6 +699,38 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
   )
 }
 
+/** Quick end times for each shift; the usual one is first */
+const END_PRESETS: Record<WorkCode, string[]> = {
+  morning: ['18:00', '17:00', '16:00'],
+  afternoon: ['00:00', '23:00', '01:00'],
+  night: ['07:00', '08:00', '09:00'],
+}
+
+function EndTimeRow({ code, value, onChange }: { code: WorkCode; value: string; onChange: (t: string) => void }) {
+  const name = shiftName(code)
+  return (
+    <div className="end-time" style={{ '--shift-color': SHIFT_BY_CODE[code].color } as React.CSSProperties}>
+      <span className="end-time__name">{name} ลง</span>
+      <div className="end-time__chips" role="radiogroup" aria-label={`เวลาลง${name}`}>
+        {END_PRESETS[code].map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={value === t} className={value === t ? 'is-active' : ''} onClick={() => onChange(t)}>
+            {t.replace(':', '.')}
+          </button>
+        ))}
+      </div>
+      <input
+        type="time"
+        className="end-time__input"
+        value={value}
+        aria-label={`เวลาลง${name} แบบระบุเอง`}
+        onChange={(e) => {
+          if (e.target.value) onChange(e.target.value)
+        }}
+      />
+    </div>
+  )
+}
+
 function Stepper({ label, value, onChange, min = 0 }: { label: string; value: number; onChange: (v: number) => void; min?: number }) {
   return (
     <div className="stepper" role="group" aria-label={label}>
@@ -649,6 +749,8 @@ const PAY_FIELDS: { key: PayRate; label: string; unit: string }[] = [
   { key: 'nightBonus', label: 'เพิ่มเวรดึก', unit: 'บาท/เวร' },
   { key: 'otCaseRate', label: 'OT case', unit: 'บาท/เคส' },
   { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
+  { key: 'standbyRate', label: 'สแตนบายดึก (ไม่โดนเรียก)', unit: 'บาท/คืน' },
+  { key: 'standbyCallRate', label: 'สแตนบายดึก โดนเรียก', unit: 'บาท/เคส' },
 ]
 
 const num = (n: number) => n.toLocaleString('th-TH')
@@ -779,6 +881,7 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
     { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${summary.rates.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
     { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${summary.rates.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
     { label: 'PR รับคนไข้', detail: `${earned.pr} / ${summary.pr} วัน × ${summary.rates.prRate}`, got: earned.prPay, amount: summary.prPay, show: summary.rates.prRate > 0 },
+    { label: 'สแตนบายดึก', detail: `${earned.standby} / ${summary.standby} คืน · โดนเรียก ${summary.standbyCalls} เคส`, got: earned.standbyPay, amount: summary.standbyPay, show: summary.standby > 0 },
   ]
   const percent = summary.total > 0 ? Math.min(100, Math.round((earned.total / summary.total) * 100)) : 0
   return (

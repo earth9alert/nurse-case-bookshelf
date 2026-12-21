@@ -749,6 +749,83 @@
   color: #fff;
 }
 
+.extra-tag--standby {
+  border-color: #3f4fae;
+  background: #3f4fae;
+  color: #fff;
+}
+
+.extra-tag--end {
+  border-color: #b4532f;
+  color: #b4532f;
+}
+
+/* End time of a shift on one day */
+.end-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+
+.end-time__name {
+  min-width: 5.5em;
+  color: color-mix(in srgb, var(--shift-color) 70%, var(--text));
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.end-time__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.end-time__chips button {
+  min-width: 56px;
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-time__chips button.is-active {
+  border-color: var(--shift-color);
+  background: var(--shift-color);
+  color: #fff;
+}
+
+.end-time__input {
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+/* Night standby: cases called in */
+.standby-calls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.standby-calls__pay {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
 .team-badge {
   --team: #738094;
   display: inline-flex;

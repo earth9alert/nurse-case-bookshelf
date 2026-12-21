@@ -6,7 +6,7 @@ import { careNotes } from '../utils/wellbeing'
 import { sweetShiftLine } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
 import {
-  addDays, baht, dayKey, OFF_DAY, ratesFor, shiftHours, shiftName, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
+  addDays, baht, dayKey, OFF_DAY, ratesFor, shiftHours, shiftName, shiftOn, standbyPayOf, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -117,7 +117,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
   const list: TodayShift[] = []
   // ดึก of yesterday runs 24.00–08.00, i.e. into this morning
   if ((shifts[dayKey(yesterday)] ?? []).includes('night')) {
-    const info = SHIFT_BY_CODE.night
+    const info = shiftOn('night', extras[dayKey(yesterday)])
     const endAt = atHours(yesterday, info.end)
     if (now < endAt) list.push({ info, startAt: atHours(yesterday, info.start), endAt, carried: true })
   }
@@ -129,11 +129,12 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
     (todayCodes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (todayCodes.includes('night') ? pay.nightBonus : 0) +
     (todayExtras?.ot ?? 0) * pay.otCaseRate +
-    (todayExtras?.team === 'pr' ? pay.prRate : 0)
+    (todayExtras?.team === 'pr' ? pay.prRate : 0) +
+    (todayExtras?.standby ? standbyPayOf(todayExtras.standby, pay) : 0)
   const teamNames = todayExtras?.team && todayExtras.team !== 'pr' ? teamMembers(todayExtras.mates ?? '') : []
   for (const code of shifts[todayKey] ?? []) {
     if (code === 'off') continue
-    const info = SHIFT_BY_CODE[code]
+    const info = shiftOn(code, todayExtras)
     list.push({ info, startAt: atHours(today, info.start), endAt: atHours(today, info.end), carried: false })
   }
 
