@@ -74,6 +74,31 @@ async function save(sub: PushSubscription, prefs: ReminderPrefs) {
   if (error) throw explain(error)
 }
 
+/**
+ * Asks the browser's push service for an address. Chrome-based browsers get it from Google's push
+ * service: one without it (Brave with Google push off, phones without Google Play, a network that
+ * blocks it) fails with "Registration failed - push service error". It is tried once more first.
+ */
+async function subscribe(reg: ServiceWorkerRegistration): Promise<PushSubscription> {
+  const options = { userVisibleOnly: true, applicationServerKey: bytes(PUSH_PUBLIC_KEY) }
+  try {
+    return await reg.pushManager.subscribe(options)
+  } catch {
+    await new Promise((r) => setTimeout(r, 1500))
+    try {
+      return await reg.pushManager.subscribe(options)
+    } catch (err) {
+      console.warn('[push] subscribe failed', err)
+      const brave = (navigator as Navigator & { brave?: unknown }).brave !== undefined
+      throw new ReminderError(brave
+        ? 'Brave ปิดบริการแจ้งเตือนไว้: เปิด brave://settings/privacy → "Use Google services for push messaging" แล้วลองใหม่'
+        : isIos()
+          ? 'iPhone ยังต่อบริการแจ้งเตือนไม่ได้ ลองปิดแอปจากหน้าจอหลักแล้วเปิดใหม่ หรือเช็กอินเทอร์เน็ต'
+          : 'เบราว์เซอร์นี้ต่อบริการแจ้งเตือนไม่ได้ ลองเปิดแอปใน Chrome (Android/คอม) หรือแอปที่เพิ่มลงหน้าจอหลักบน iPhone')
+    }
+  }
+}
+
 /** Turns reminders on for this device (asks for permission the first time) */
 export async function enableReminders(prefs: ReminderPrefs): Promise<void> {
   const permission = await Notification.requestPermission()
@@ -83,8 +108,7 @@ export async function enableReminders(prefs: ReminderPrefs): Promise<void> {
       : 'ยังไม่ได้อนุญาตการแจ้งเตือน')
   }
   const reg = await registration()
-  const sub = (await reg.pushManager.getSubscription())
-    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(PUSH_PUBLIC_KEY) }))
+  const sub = (await reg.pushManager.getSubscription()) ?? (await subscribe(reg))
   await save(sub, prefs)
   // Tells the database where the app lives, so it can ask this address to send
   if (location.protocol === 'https:') {
