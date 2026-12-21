@@ -3,6 +3,9 @@
   "outputDirectory": "dist",
   "installCommand": "npm install",
   "framework": "vite",
+  "crons": [
+    { "path": "/api/keep-alive", "schedule": "17 2 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
