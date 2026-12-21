@@ -1,0 +1,18 @@
+{"skill": "e448275f.7c1b0deb", "harness": "1.1", 
+  "name": "ตารางเวร",
+  "prompt": "ทำวิดเจ็ต Home Screen สำหรับ iPhone: ดูตารางเวร เหมือนวิดเจ็ต Android ตารางเวร โดยแตะวันบนวิดเจ็ตเพื่อใส่เวร (เช้า บ่าย ดึก บ่าย+ดึก OFF)",
+  "look": {
+    "level": 2,
+    "style": "Plain roster",
+    "idea": "Today's shift, and the month's shifts at a glance",
+    "hero": "today's shift name, bold, under a gray label with its hours",
+    "archetype": "tiles",
+    "palette": "white card (dark #1C1C1E), ink text, day tiles in the roster app's shift colors: morning amber, afternoon coral, night blue, afternoon+night violet, off green",
+    "type": "default, hero 28 bold, labels 15 and 13, tiles 13 semibold"
+  },
+  "hosts": [],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [{ "kind": "clock", "origin": "inferred", "every": 1440 }]
+}
