@@ -110,10 +110,10 @@ export function CategoryLobby({
   return (
     <div className="lobby">
       <div className="lobby__hallway">
-        <p className="lobby__hint">
-          เลือกห้องที่ต้องการ
-          <span className="lobby__hint-drag"> · ลากเพื่อเรียงลำดับ</span>
-        </p>
+        <div className="lobby__head">
+          <h2 className="lobby__title">เคสแยกตามห้อง</h2>
+          <span className="lobby__hint-drag">ลากเพื่อเรียงลำดับ</span>
+        </div>
         <div className="lobby__doors">
           {categoriesWithCount.map((cat, index) => {
             const isDragging = dragIndex === index

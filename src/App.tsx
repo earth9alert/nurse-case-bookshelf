@@ -546,7 +546,7 @@ function App() {
 
   const headerSubtitle = (() => {
     switch (view) {
-      case 'lobby': return 'คู่มืออ่านก่อนเข้าเคส · พยาบาลห้องผ่าตัด'
+      case 'lobby': return 'คู่มือก่อนเข้าเคส'
       case 'room': return `${roomCases.length} เคส · ห้องสมุดของน้องสมาย`
       case 'read': return selectedCase?.subtitle ?? ''
       case 'edit': return editingCase ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'
