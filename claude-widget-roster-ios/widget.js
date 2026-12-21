@@ -1,5 +1,5 @@
 // ตารางเวร for iPhone: today's shift large, and day tiles in the roster app's shift colors.
-// A tap on a day turns its shift: none → เช้า → บ่าย → ดึก → บ่าย+ดึก → OFF → none.
+// The roster comes from the roster app: a daily task reads it and sends data.json, which load() keeps.
 // small: today as 1 big tile. medium: today and the next 7 days. large: a month, with ‹ ›. extraLarge: + the month's counts and the next shifts.
 
 // from parts.js and start.js, as they are
@@ -35,39 +35,50 @@ const weekOf = (day, firstWeekday = 0) => daysFrom(day - (partsOf(day).weekday -
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const { t, second, round, box, well, ink, muted, root: base } = system({ ground: P("#FFFFFF", "#1C1C1E"), well: P("#EEEEF2", "#2C2C2E"), ink: P("#1C1C1E", "#F2F2F7"), gray: P("#1C1C1EB3", "#F2F2F7B3"), muted: P("#1C1C1E9E", "#F2F2F78C"), accent: P("#6B2AA0", "#C9A2EA") });
 // The roster app's shifts and colors. ดึก dated D runs from the midnight at the end of D to 07.00.
-const SHIFTS = {
-  "ช": { name: "เช้า", hours: "07.00–18.00", fill: "#E9A23B", ink: "#2A1A00" },
-  "บ": { name: "บ่าย", hours: "18.00–24.00", fill: "#E0705A", ink: "#2A0E06" },
-  "ด": { name: "ดึก", hours: "24.00–07.00", fill: "#4D5BC6", ink: "#FFFFFF" },
-  "บด": { name: "บ่าย+ดึก", hours: "18.00–07.00", fill: "#7445B8", ink: "#FFFFFF" },
-  "OFF": { name: "หยุด", hours: "วันหยุด", fill: "#3FA77A", ink: "#062A18" },
+// The roster app's shifts and colors. Hours count from midnight of the shift's date: ดึก runs from the midnight at the end of that day to 07.00.
+const BASE = { "ช": { name: "เช้า", start: 7, end: 18 }, "บ": { name: "บ่าย", start: 18, end: 24 }, "ด": { name: "ดึก", start: 24, end: 31 } };
+const FILLS = { "ช": ["#E9A23B", "#2A1A00"], "บ": ["#E0705A", "#2A0E06"], "ด": ["#4D5BC6", "#FFFFFF"], "ชบ": ["#B04A22", "#FFFFFF"], "บด": ["#7445B8", "#FFFFFF"], "OFF": ["#3FA77A", "#062A18"] };
+const clock = h => String(h > 24 ? h - 24 : h).padStart(2, "0") + ".00";
+// A day's code: "OFF", or the letters of its shifts in order ("ช", "ชบ", "บด" ...)
+const shiftOf = c => {
+  if (c === "OFF") return { name: "หยุด", hours: "วันหยุด", fill: FILLS.OFF[0], ink: FILLS.OFF[1] };
+  const parts = [...(c || "")].map(x => BASE[x]);
+  if (!parts.length || parts.some(x => !x)) return undefined;
+  const [fill, ink] = FILLS[c] ?? FILLS[c[0]];
+  return { name: parts.map(x => x.name).join("+"), hours: clock(parts[0].start) + "–" + clock(parts[parts.length - 1].end), fill, ink };
 };
-const CYCLE = ["", "ช", "บ", "ด", "บด", "OFF"];
 const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
-const codeOf = (s, day) => (s.roster && SHIFTS[s.roster[day]] ? s.roster[day] : "");
-const title = c => (c === "OFF" ? "วันหยุด" : c ? "เวร" + SHIFTS[c].name : "ยังไม่มีเวร");
+// The roster that the daily task sends: { at, days: [{ d: "2026-12-21", c: "ชบ" }] }, kept in ctx.state as { day number: code }
+const codeOf = (s, day) => { const c = s.days?.[day]; return c && shiftOf(c) ? c : ""; };
+const title = c => (c === "OFF" ? "วันหยุด" : c ? "เวร" + shiftOf(c).name : "ยังไม่มีเวร");
+const STALE = 14 * 86400000;   // the roster comes when asked in a chat: show its age after 2 weeks
+const stale = (s, now) => s.at && now - s.at > STALE;
 const sayDay = day => { const p = partsOf(day); return WD[p.weekday] + " " + p.n + " " + MON[p.month - 1]; };
 // The next day after today that has a shift to work
 const nextShift = (s, today) => { for (let d = today + 1; d <= today + 45; d++) { const c = codeOf(s, d); if (c && c !== "OFF") return { day: d, c }; } return null; };
-const nextLine = (s, today) => { const n = nextShift(s, today); return n ? (n.day === today + 1 ? "พรุ่งนี้ " : sayDay(n.day) + " ") + SHIFTS[n.c].name : "ยังไม่มีเวรถัดไป"; };
+const nextLine = (s, today) => { const n = nextShift(s, today); return n ? (n.day === today + 1 ? "พรุ่งนี้ " : sayDay(n.day) + " ") + shiftOf(n.c).name : "ยังไม่มีเวรถัดไป"; };
 
 // A day tile: its date and the shift's letter on the shift's color. A tap turns the shift.
 const cell = (s, day, today, w, h, o = {}) => {
-  const c = codeOf(s, day), sh = SHIFTS[c], p = partsOf(day), past = day < today, fg = sh ? sh.ink : past ? muted : ink;
-  return Button({ action: "turn", args: { day } },
-    ZStack({ width: w, height: h, label: sayDay(day) + ", " + title(c) + (day === today ? ", วันนี้" : "") },
+  const c = codeOf(s, day), sh = shiftOf(c), p = partsOf(day), past = day < today, fg = sh ? sh.ink : past ? muted : ink;
+  return ZStack({ width: w, height: h, label: LABELS[c] ?? "ไม่มีเวร" },
       RoundedRectangle({ radius: 10, fill: sh ? sh.fill : well }),
-      VStack({ spacing: 0 }, t(p.n, 13, "semibold", { color: fg, monospacedDigit: true }), c ? t(c, 13, "bold", { color: fg }) : null),
-      day === today ? RoundedRectangle({ radius: 10, stroke: ink, lineWidth: 2.5 }) : null, o.extra ?? null));
+      VStack({ spacing: 4 }, t(p.n, 13, "semibold", { color: fg, monospacedDigit: true }), c ? t(c, 13, "bold", { color: fg }) : null),
+      day === today ? RoundedRectangle({ radius: 10, stroke: ink, lineWidth: 2.5 }) : null, o.extra ?? null);
 };
 const blank = (w, h) => Rectangle({ fill: "clear", width: w, height: h });
-const badge = (c, d) => { const sh = SHIFTS[c]; return ZStack({ width: d, height: d }, RoundedRectangle({ radius: 10, fill: sh ? sh.fill : well }), t(c || "–", c.length > 1 ? 13 : 17, "bold", { color: sh ? sh.ink : muted, minScale: 0.8 })); };
-const heroLine = (s, today, d = 36) => { const c = codeOf(s, today); return HStack({ spacing: 10, height: d }, badge(c, d),
-  t(c ? (c === "OFF" ? "วันนี้หยุด" : "วันนี้" + title(c)) : "วันนี้ยังไม่มีเวร", 20, "bold", { accentable: true, fixedSize: true }),
-  second(c && c !== "OFF" ? SHIFTS[c].hours : "", 20, { ...LEFT, minScale: 0.7 })); };
-const heroOf = (s, today, font) => { const c = codeOf(s, today); return VStack({ align: "leading", spacing: 2, ...LEFT }, second(c && c !== "OFF" ? "วันนี้ · " + SHIFTS[c].hours : "วันนี้", 15), t(title(c), font, "bold", { accentable: true, contentTransition: "interpolate", minScale: 0.7 })); };
+const badge = (c, d) => { const sh = shiftOf(c); return ZStack({ width: d, height: d }, RoundedRectangle({ radius: 10, fill: sh ? sh.fill : well }), t(c || "–", c.length > 1 ? 13 : 17, "bold", { color: sh ? sh.ink : muted, minScale: 0.8 })); };
+// The meta line: before the first data, its age when it is old, else the words given
+const meta = (s, now, words, font, o = {}) => (!s.at ? second("รอเวรจากแอป", font, { minScale: 0.8, ...o }) : stale(s, now)
+  ? Text({ date: s.at, style: "relative" }, { font: 13, color: muted, lineLimit: 1, ...o }) : second(words, font, { minScale: 0.8, ...o }));
+// What VoiceOver says for a day's code: whole texts only
+const LABELS = { "": "ไม่มีเวร", "ช": "เวรเช้า", "บ": "เวรบ่าย", "ด": "เวรดึก", "ชบ": "เวรเช้าและบ่าย", "บด": "เวรบ่ายและดึก", "ชด": "เวรเช้าและดึก", "ชบด": "เวรเช้า บ่าย และดึก", "OFF": "วันหยุด" };
+const heroLine = (s, today, d = 36, now = 0) => { const c = codeOf(s, today); return HStack({ spacing: 10, height: d }, badge(c, d),
+  t(!s.at ? "รอเวรจากแอป" : c ? (c === "OFF" ? "วันนี้หยุด" : "วันนี้" + title(c)) : "วันนี้ยังไม่มีเวร", 20, "bold", { accentable: true, fixedSize: true }),
+  s.at ? meta(s, now, c && c !== "OFF" ? shiftOf(c).hours : "", 20, LEFT) : null); };
+const heroOf = (s, today, font, now) => { const c = codeOf(s, today); return VStack({ align: "leading", spacing: 2, ...LEFT }, meta(s, now, c && c !== "OFF" ? "วันนี้ · " + shiftOf(c).hours : "วันนี้", 15), t(title(c), font, "bold", { accentable: true, contentTransition: "interpolate", minScale: 0.7 })); };
 
 // 4 weeks of tiles from this week (‹ › move 4 weeks), with their dates and the weekdays over them
 const WEEKS = 4;
@@ -86,34 +97,34 @@ const grid = (ctx, today, w, h) => {
 // The shifts of the shown month, counted, and the next 3 shifts as rows
 const counts = (ctx, today, w) => {
   const s = ctx.state, first = firstOf(ctx, today), n = {};
-  for (let d = first; d < first + WEEKS * 7; d++) { const c = codeOf(s, d); if (c) n[c] = (n[c] ?? 0) + 1; }
-  const chip = c => HStack({ spacing: 6, width: (w - 24 - 16) / 3, frameAlign: "leading" }, Circle({ fill: SHIFTS[c].fill, width: 12, height: 12 }), t(SHIFTS[c].name + " " + (n[c] ?? 0), 15, "semibold", { minScale: 0.8 }));
+  for (let d = first; d < first + WEEKS * 7; d++) { const c = codeOf(s, d); for (const x of c === "OFF" ? [c] : [...c]) n[x] = (n[x] ?? 0) + 1; }
+  const chip = c => HStack({ spacing: 6, width: (w - 24 - 8) / 2, frameAlign: "leading" }, Circle({ fill: shiftOf(c).fill, width: 12, height: 12 }), t((c === "OFF" ? "หยุด " : "เวร" + shiftOf(c).name + " ") + (n[c] ?? 0) + " วัน", 15, "semibold", { minScale: 0.8 }));
   return box({ spacing: 8, width: w, height: 96, cornerRadius: "concentric" }, second("ใน 4 สัปดาห์นี้", 13),
-    HStack({ spacing: 8 }, ["ช", "บ", "ด"].map(chip)), HStack({ spacing: 8 }, ["บด", "OFF"].map(chip)));
+    HStack({ spacing: 8 }, ["ช", "บ"].map(chip)), HStack({ spacing: 8 }, ["ด", "OFF"].map(chip)));
 };
 const upcoming = (s, today, n, rh) => {
   const rows = [];
   for (let d = today + 1; d <= today + 60 && rows.length < n; d++) { const c = codeOf(s, d); if (c && c !== "OFF") rows.push({ d, c }); }
   if (!rows.length) return VStack({ spacing: 6, ...LEFT }, t("เวรถัดไป", 15, "semibold"), second("ยังไม่ได้ใส่เวรวันถัดไป", 15));
   return VStack({ spacing: 0, ...LEFT }, t("เวรถัดไป", 15, "semibold", { height: 24, ...LEFT }), rows.map(({ d, c }) => HStack({ spacing: 10, height: rh },
-    Circle({ fill: SHIFTS[c].fill, width: 12, height: 12 }), t(sayDay(d), 15, "semibold", { width: 110, frameAlign: "leading" }), t(SHIFTS[c].name, 15, "regular", LEFT), second(SHIFTS[c].hours, 15, { fixedSize: true }))));
+    Circle({ fill: shiftOf(c).fill, width: 12, height: 12 }), t(sayDay(d), 15, "semibold", { width: 110, frameAlign: "leading" }), t(shiftOf(c).name, 15, "regular", LEFT), second(shiftOf(c).hours, 15, { fixedSize: true }))));
 };
 
 widget = {
   layout: 2,
-  initialState: { roster: {}, weeks: {} },
+  initialState: { days: {}, at: null, weeks: {} },
   leftOut: { small: ["weeks"], medium: ["weeks"] },
-  refreshMinutes: 720,
-  timeline(ctx) { return midnights(ctx.now); },
+  refreshMinutes: 60,
+  async load(ctx) {
+    const d = storage.get("data", null), s = ctx.state;
+    if (!d || typeof d !== "object" || !Array.isArray(d.days)) return;
+    const days = {};
+    for (const x of d.days) { const day = dayOf(x?.d, ctx.timeZone); if (Number.isFinite(day) && typeof x.c === "string" && shiftOf(x.c)) days[day] = x.c; }
+    s.days = days;
+    s.at = Date.parse(d.at) || ctx.now;
+  },
+  timeline(ctx) { const old = ctx.state.at ? ctx.state.at + STALE : 0; return [...midnights(ctx.now), ...(old > ctx.now ? [{ at: old, state: {} }] : [])].sort((a, b) => a.at - b.at); },
   actions: {
-    turn(ctx, args) {
-      const s = ctx.state, day = Math.round(+args.day), today = dayOf(ctx.now, ctx.timeZone);
-      if (!Number.isFinite(day)) return;
-      s.roster = s.roster ?? {};
-      const next = CYCLE[(CYCLE.indexOf(codeOf(s, day)) + 1) % CYCLE.length];
-      if (next) s.roster[day] = next; else delete s.roster[day];
-      for (const k of Object.keys(s.roster)) if (+k < today - 62) delete s.roster[k];   // keep 2 months back
-    },
     weeks(ctx, args) {
       const s = ctx.state; s.weeks = s.weeks ?? {};
       s.weeks[ctx.family] = Math.max(-1, Math.min(12, (s.weeks[ctx.family] ?? 0) + (args.by > 0 ? 1 : -1)));
@@ -122,37 +133,37 @@ widget = {
   render(ctx) {
     const s = ctx.state, f = ctx.family, W = ctx.width, H = ctx.height, today = dayOf(ctx.now, ctx.timeZone), root = { ...base, spacing: 0, align: "leading" };
     if (f === "small") {
-      const c = codeOf(s, today), sh = SHIFTS[c], fg = sh ? sh.ink : ink;
+      const c = codeOf(s, today), sh = shiftOf(c), fg = sh ? sh.ink : ink;
       return VStack({ ...root, spacing: 8 }, second("เวรวันนี้", 13),
-        Button({ action: "turn", args: { day: today } }, ZStack({ maxWidth: "infinity", height: H - 40 - 19 - 19 - 16, margin: { horizontal: -4 }, label: "วันนี้, " + title(c) },
+        ZStack({ maxWidth: "infinity", height: H - 40 - 19 - 19 - 16, margin: { horizontal: -4 }, label: LABELS[c] ?? "ไม่มีเวร" },
           RoundedRectangle({ radius: 16, fill: sh ? sh.fill : well }),
-          VStack({ align: "leading", spacing: 2, padding: { horizontal: 12 }, ...LEFT }, t(sh ? sh.name : "ไม่มีเวร", sh ? 28 : 20, "bold", { color: fg, accentable: true, minScale: 0.7 }), t(sh ? sh.hours : "ว่าง", 13, "semibold", { color: fg })))),
-        second(nextLine(s, today), 13, { minScale: 0.8 }));
+          VStack({ align: "leading", spacing: 2, padding: { horizontal: 12 }, ...LEFT }, t(sh ? sh.name : "ไม่มีเวร", sh ? 28 : 20, "bold", { color: fg, accentable: true, minScale: 0.7 }), t(sh ? sh.hours : "ว่าง", 13, "semibold", { color: fg }))),
+        meta(s, ctx.now, nextLine(s, today), 13));
     }
     if (f === "medium") {
       const tw = Math.floor((W - 40 - 6 * 6) / 7), days = daysFrom(today, 7);
-      return VStack(root, heroLine(s, today, 44),
+      return VStack(root, heroLine(s, today, 44, ctx.now),
         Spacer({ minLength: 4 }),
         HStack({ spacing: 6 }, days.map(d => second(d === today ? "วันนี้" : WD[partsOf(d).weekday], 13, { width: tw, textAlign: "center" }))),
         HStack({ spacing: 6, padding: { top: 8 } }, days.map(d => cell(s, d, today, tw, 44))));
     }
     if (f === "large" || f === "extraLarge") {
       const w = W - 40, xl = f === "extraLarge", extra = xl ? 96 + 16 : 0;
-      return VStack(root, heroLine(s, today), Spacer({ minLength: 8 }),
+      return VStack(root, heroLine(s, today, 36, ctx.now), Spacer({ minLength: 8 }),
         grid(ctx, today, w, H - 40 - 36 - 8 - extra),
         xl ? VStack({ padding: { top: 16 } }, counts(ctx, today, w)) : null);
     }
     // extraWide (iPad): the hero, the counts and the next shifts at the left, the month at the right
     const col = (W - 40 - 32) / 2;
     return HStack({ ...root, spacing: 32, align: "top" },
-      VStack({ spacing: 16, width: col, height: H - 40, frameAlign: "top", padding: { top: 4 } }, heroOf(s, today, 28), counts(ctx, today, col), upcoming(s, today, 3, 36)),
+      VStack({ spacing: 16, width: col, height: H - 40, frameAlign: "top", padding: { top: 4 } }, heroOf(s, today, 28, ctx.now), counts(ctx, today, col), upcoming(s, today, 3, 36)),
       grid(ctx, today, col, H - 40));
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
-    circular: ctx => { const c = codeOf(ctx.state, dayOf(ctx.now, ctx.timeZone)); return VStack({ spacing: 0 }, Text("วันนี้", { font: 11, color: "secondary", lineLimit: 1 }), Text(c ? SHIFTS[c].name : "–", { font: 17, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
+    circular: ctx => { const c = codeOf(ctx.state, dayOf(ctx.now, ctx.timeZone)); return VStack({ spacing: 0 }, Text("วันนี้", { font: 11, color: "secondary", lineLimit: 1 }), Text(c ? shiftOf(c).name : "–", { font: 17, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
     rectangular: ctx => { const s = ctx.state, today = dayOf(ctx.now, ctx.timeZone), c = codeOf(s, today);  return VStack({ align: "leading", spacing: 4, maxWidth: "infinity", frameAlign: "leading" },
-      Text("วันนี้ " + (c ? SHIFTS[c].name + (c !== "OFF" ? " " + SHIFTS[c].hours : "") : "ยังไม่มีเวร"), { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 }), Text(nextLine(s, today), { font: 15, color: "secondary", lineLimit: 1, minScale: 0.6 })); },
-    inline: ctx => { const c = codeOf(ctx.state, dayOf(ctx.now, ctx.timeZone)); return Text(c ? "วันนี้" + title(c) + (c !== "OFF" ? " " + SHIFTS[c].hours.slice(0, 5) : "") : "วันนี้ยังไม่มีเวร", { lineLimit: 1 }); },
+      Text("วันนี้ " + (c ? shiftOf(c).name + (c !== "OFF" ? " " + shiftOf(c).hours : "") : "ยังไม่มีเวร"), { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 }), Text(nextLine(s, today), { font: 15, color: "secondary", lineLimit: 1, minScale: 0.6 })); },
+    inline: ctx => { const c = codeOf(ctx.state, dayOf(ctx.now, ctx.timeZone)); return Text(c ? "วันนี้" + title(c) + (c !== "OFF" ? " " + shiftOf(c).hours.slice(0, 5) : "") : "วันนี้ยังไม่มีเวร", { lineLimit: 1 }); },
   },
 };
