@@ -50,16 +50,18 @@ export function SurgeonNotes({ surgeons, status, onChange }: {
     <main className="app-main shifts" id="main">
       <div className="shifts__card">
         <div className="surgeons__top">
-          <label className="day-cases__search surgeons__search">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อหมอ สาขา ไหม…"
-              aria-label="ค้นหาโน้ตหมอ"
-            />
-          </label>
+          {surgeons.length > 0 && (
+            <label className="day-cases__search surgeons__search">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="ค้นหาชื่อหมอ สาขา ไหม…"
+                aria-label="ค้นหาโน้ตหมอ"
+              />
+            </label>
+          )}
           <button type="button" className="shifts__action" onClick={add}>
             <Icon name="plus" size={18} /> เพิ่มหมอ
           </button>

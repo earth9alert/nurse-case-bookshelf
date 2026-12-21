@@ -3450,17 +3450,6 @@
 .prep__surgeons h2 { margin: 0 0 0.5rem; font-size: 1rem; }
 .prep__surgeons .count__from-set { margin: 0; }
 
-.prep__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--tool, var(--accent));
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* ── Shift reminders ── */
 .reminders__options {
   display: grid;

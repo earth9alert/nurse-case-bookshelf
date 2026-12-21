@@ -45,6 +45,9 @@ function arrayToLines(arr: string[]) {
   return arr.join('\n')
 }
 
+/** The eight parts of a case, for the jump bar under the editor's title */
+const JUMPS = ['Dx', 'Op', 'Anatomy', 'จัดห้อง', 'อุปกรณ์', 'จัดท่า', 'ปูผ้า', 'Step']
+
 export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onCancel }: CaseEditorProps) {
   const [form, setForm] = useState<SurgicalCase>(initial ?? emptyCase(defaultCategoryId ?? UNCATEGORIZED_ID))
   const [storeText, setStoreText] = useState(arrayToLines(initial?.equipment.store ?? []))
@@ -140,6 +143,17 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
           <button type="button" className="btn-close" onClick={handleCancel} aria-label="ปิด">
             <Icon name="x" size={20} />
           </button>
+          <nav className="editor-jump" aria-label="ไปที่หัวข้อ">
+            {JUMPS.map((name, i) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => document.getElementById(`editor-sec-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                <b>{i + 1}</b> {name}
+              </button>
+            ))}
+          </nav>
         </header>
 
         {/* Template selector for new case */}
@@ -178,28 +192,28 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         </div>
 
         {/* Rich-text sections */}
-        <fieldset>
+        <fieldset id="editor-sec-1">
           <legend>1. Dx — การวินิจฉัย</legend>
           <RichTextEditor value={form.dx} onChange={(v) => update('dx', v)}
             placeholder="การวินิจฉัย อาการ และผลตรวจ" rows={4} />
           {imgUpload('dx')}
         </fieldset>
 
-        <fieldset>
+        <fieldset id="editor-sec-2">
           <legend>2. Operation — หัตถการ</legend>
           <RichTextEditor value={form.operation} onChange={(v) => update('operation', v)}
             placeholder="รายละเอียดหัตถการ approach ports เวลา" rows={4} />
           {imgUpload('operation')}
         </fieldset>
 
-        <fieldset>
+        <fieldset id="editor-sec-3">
           <legend>3. Anatomy — กายวิภาค</legend>
           <RichTextEditor value={form.anatomy} onChange={(v) => update('anatomy', v)}
             placeholder="โครงสร้างที่เกี่ยวข้อง จุดที่ต้องระวัง" rows={4} />
           {imgUpload('anatomy')}
         </fieldset>
 
-        <fieldset>
+        <fieldset id="editor-sec-4">
           <legend>4. การจัดห้อง</legend>
           <RichTextEditor value={form.roomSetup} onChange={(v) => update('roomSetup', v)}
             placeholder="ขั้นตอนเตรียมห้องผ่าตัด" rows={4} />
@@ -207,7 +221,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         </fieldset>
 
         {/* Equipment stays as plain textarea (line-based lists) */}
-        <fieldset className="equipment-fieldset">
+        <fieldset className="equipment-fieldset" id="editor-sec-5">
           <legend>5. อุปกรณ์</legend>
           <label>
             ของใน Store (หนึ่งรายการต่อบรรทัด)
@@ -227,14 +241,14 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
           {imgUpload('equipment')}
         </fieldset>
 
-        <fieldset>
+        <fieldset id="editor-sec-6">
           <legend>6. การจัดท่า</legend>
           <RichTextEditor value={form.positioning} onChange={(v) => update('positioning', v)}
             placeholder="Position ที่ใช้" rows={3} />
           {imgUpload('positioning')}
         </fieldset>
 
-        <fieldset>
+        <fieldset id="editor-sec-7">
           <legend>7. การปูผ้า</legend>
           <RichTextEditor value={form.draping} onChange={(v) => update('draping', v)}
             placeholder="ขั้นตอนการปูผ้า" rows={3} />
@@ -242,7 +256,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         </fieldset>
 
         {/* Steps — rich text, user types numbers themselves */}
-        <fieldset>
+        <fieldset id="editor-sec-8">
           <legend>8. Step — ขั้นตอน</legend>
           <RichTextEditor value={form.steps} onChange={(v) => update('steps', v)}
             placeholder="พิมพ์ขั้นตอน เช่น&#10;1. รับ patient + Time Out&#10;2. Position + Drape" rows={6} />

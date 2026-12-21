@@ -547,25 +547,25 @@ function App() {
   const headerSubtitle = (() => {
     switch (view) {
       case 'lobby': return 'คู่มือก่อนเข้าเคส'
-      case 'room': return `${roomCases.length} เคส · ห้องสมุดของน้องสมาย`
+      case 'room': return `${roomCases.length} เคส`
       case 'read': return selectedCase?.subtitle ?? ''
       case 'edit': return editingCase ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'
       case 'editCategory': return editingCategory ? 'แก้ไขห้อง' : 'เพิ่มห้องใหม่'
       case 'print': return 'บันทึก PDF / พิมพ์'
       case 'shifts': return 'แตะวันที่เพื่อใส่เวร'
-      case 'year': return 'ชั่วโมง เงิน และเคส ทั้งปี'
-      case 'surgeons': return `${surgeons.length} คน · ถุงมือ ไหม สิ่งที่ชอบ`
-      case 'count': return 'นับเครื่องมือ ผ้าซับ เข็ม'
+      case 'year': return 'ชั่วโมง เงิน เคส ทั้งปี'
+      case 'surgeons': return `${surgeons.length} คน · ถุงมือ ไหม`
+      case 'count': return 'เครื่องมือ ผ้าซับ เข็ม'
       case 'report': return reportMonth.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
-      case 'instruments': return `${instrumentSets.length} เซ็ต · รูป ชื่อ จำนวน`
+      case 'instruments': return `${instrumentSets.length} เซ็ต`
       case 'license': return 'วันหมดอายุ · CNEU'
-      case 'workout': return 'แผนซ้อมตามตารางเวร'
+      case 'workout': return 'ซ้อมตามตารางเวร'
       case 'weather': return 'ฝน ฝุ่น แดด ช่วงขี่รถไป–กลับเวร'
       case 'money': return 'รายได้ เงินเก็บ ภาษี'
-      case 'anatomy': return 'แตะร่างกายเพื่อดูชื่อและหน้าที่'
-      case 'scope': return 'จับเวลาถอนกล้อง · Boston · ขวดชิ้นเนื้อ'
-      case 'prep': return 'เคส เซ็ตเครื่องมือ และหมอ ของวันที่จะเข้า'
-      case 'safety': return 'Sign in · Time out · Sign out ตามแบบ WHO'
+      case 'anatomy': return 'แตะดูชื่อและหน้าที่'
+      case 'scope': return 'จับเวลาถอนกล้อง'
+      case 'prep': return 'เคส เซ็ต และหมอ'
+      case 'safety': return 'ตามแบบ WHO'
     }
   })()
 

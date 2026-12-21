@@ -211,9 +211,12 @@ export function CasePrep({
       <section className="shifts__card prep__surgeons" aria-label="หมอที่จะเข้าด้วย">
         <h2>หมอที่จะเข้าด้วย</h2>
         {surgeons.length === 0 ? (
-          <p className="shifts__section-hint">
-            ยังไม่มีโน้ตหมอ · <button type="button" className="prep__link" onClick={onOpenSurgeons}>เพิ่มที่หน้าโน้ตหมอ</button> แล้วเลือกมาไว้ที่นี่ได้
-          </p>
+          <>
+            <p className="shifts__section-hint">ยังไม่มีโน้ตหมอ เพิ่มหมอก่อน แล้วเลือกมาไว้ที่นี่ได้</p>
+            <button type="button" className="shifts__action shifts__action--ghost" onClick={onOpenSurgeons}>
+              <Icon name="plus" size={18} /> เพิ่มหมอ
+            </button>
+          </>
         ) : (
           <>
             <ul className="prep__surgeon-list">

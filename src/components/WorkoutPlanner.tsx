@@ -317,6 +317,8 @@ export function WorkoutPlanner({ doc, status, onChange, shifts, extras, onOpenSc
 
       <section className="shifts__panel">
         <h2 className="workout__h2"><Icon name="chart" size={20} /> บันทึกการซ้อม</h2>
+        {history.some((h) => h.minutes > 0) ? (
+          <>
         <div className="workout__bars" role="img" aria-label={`นาทีที่ซ้อมต่อสัปดาห์ 8 สัปดาห์ล่าสุด: ${history.map((h) => `${h.label} ${h.minutes} นาที`).join(', ')}`}>
           {history.map((h) => (
             <span key={h.key} className={h.sessions >= doc.perWeek ? 'is-met' : ''}>
@@ -327,6 +329,10 @@ export function WorkoutPlanner({ doc, status, onChange, shifts, extras, onOpenSc
           ))}
         </div>
         <p className="shifts__section-hint">นาทีต่อสัปดาห์ · แท่งเข้มคือสัปดาห์ที่ทำครบเป้า {doc.perWeek} ครั้ง</p>
+          </>
+        ) : (
+          <p className="workout__bars-empty">ยังไม่มีการซ้อม ซ้อมครั้งแรกแล้วกราฟ 8 สัปดาห์จะขึ้นตรงนี้</p>
+        )}
 
         <form
           className="workout__add"

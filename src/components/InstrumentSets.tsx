@@ -140,16 +140,18 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
 
       <div className="shifts__card">
         <div className="surgeons__top">
-          <label className="day-cases__search surgeons__search">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาเซ็ต หรือชื่อเครื่องมือ…"
-              aria-label="ค้นหาเซ็ตเครื่องมือ"
-            />
-          </label>
+          {sets.length > 0 && (
+            <label className="day-cases__search surgeons__search">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="ค้นหาเซ็ต หรือชื่อเครื่องมือ…"
+                aria-label="ค้นหาเซ็ตเครื่องมือ"
+              />
+            </label>
+          )}
           <button type="button" className="shifts__action" onClick={() => addSet(newSet())}>
             <Icon name="plus" size={18} /> เพิ่มเซ็ต
           </button>

@@ -158,7 +158,7 @@ export function SafetyChecklist({ onOpenCount }: { onOpenCount: () => void }) {
       <section className={`count__status${allDone ? ' is-good' : ''}`} role="status" aria-live="polite">
         {allDone
           ? `✅ ครบทั้ง 3 ช่วง${state.procedure.trim() ? ` · ${state.procedure.trim()}` : ''}`
-          : `${phase.name} · ${phase.when} · ตอบแล้ว ${done} / ${phase.items.length}`}
+          : <>{phase.name} · {phase.when} · <span className="count__status-num">ตอบแล้ว {done} / {phase.items.length}</span></>}
       </section>
 
       <p className="safety__who"><Icon name="user" size={16} /> {phase.who}</p>

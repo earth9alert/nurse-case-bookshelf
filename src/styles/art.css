@@ -203,3 +203,76 @@
 .lobby__head .lobby__hint-drag {
   flex: none;
 }
+
+/* ── Case editor: a row of the eight parts under the title, to jump between them ── */
+.editor-form__header {
+  flex-wrap: wrap;
+  row-gap: 0.6rem;
+}
+
+.editor-jump {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 0.35rem;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 var(--space-3) 0.1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.editor-jump::-webkit-scrollbar {
+  display: none;
+}
+
+.editor-jump button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 34px;
+  padding: 0 0.7rem 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editor-jump b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.74rem;
+}
+
+.editor-form fieldset[id^='editor-sec-'] {
+  scroll-margin-top: 120px;
+}
+
+/* The WHO checklist's answer count never breaks across lines */
+.count__status-num {
+  white-space: nowrap;
+}
+
+/* Workout: before the first run, a short note stands where the chart will be */
+.workout__bars-empty {
+  margin: 0.25rem 0 1rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Workout: the whole row that opens the list of programs is a full-height tap target */
+.workout__section-toggle {
+  min-height: 44px;
+}
