@@ -1262,3 +1262,110 @@
 
 [data-theme='dark'] .extra-chip--ot { color: #f19bb0; }
 [data-theme='dark'] .extra-chip--pr { color: #7cc6e2; }
+
+/* ── Schedule screen, phone pass ──
+   The month reads as colored bars: each shift on a day is a bar across its cell. The six
+   modes sit in one row, and the key to the symbols folds away under the calendar. */
+.shifts__pills {
+  flex-direction: column;
+  align-self: stretch;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding-inline: 2px;
+}
+
+.shifts__pills .shift-pill {
+  width: 100%;
+  height: 17px;
+  border-radius: 5px;
+  font-size: 0.72rem;
+}
+
+.shifts__pills .shift-pill--off {
+  font-size: 0.6rem;
+}
+
+.shifts__legend-box {
+  margin-top: 0.6rem;
+}
+
+.shifts__legend-box > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.shifts__legend-box > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shifts__legend-box > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.shifts__legend-box[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.shifts__legend-box .shifts__legend {
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 600px) {
+  .shifts__brushes {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+    background: var(--surface-2);
+  }
+
+  .shifts__brush {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 54px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    font-size: 0.74rem;
+    line-height: 1.2;
+  }
+
+  .shifts__brush > span:first-child {
+    font-size: 1.05rem;
+  }
+
+  .shifts__brush.is-active {
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--shift-color) 35%, transparent);
+  }
+
+  .shifts__summary dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .shifts__summary dl > div {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .shifts__summary dd {
+    font-size: 1.3rem;
+  }
+}

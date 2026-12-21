@@ -147,7 +147,7 @@ export function ShiftSchedule({
             className={`shifts__brush${brush === 'edit' ? ' is-active' : ''}`}
             onClick={() => setBrush('edit')}
           >
-            <Icon name="pencil" size={16} /> เลือกทีละวัน
+            <Icon name="pencil" size={16} /> <span>ทีละวัน</span>
           </button>
           {SHIFTS.map((s) => (
             <button
@@ -159,7 +159,7 @@ export function ShiftSchedule({
               style={{ '--shift-color': s.color } as React.CSSProperties}
               onClick={() => setBrush(s.code)}
             >
-              <span aria-hidden="true">{s.emoji}</span> {s.label}
+              <span aria-hidden="true">{s.emoji}</span> <span>{s.label}</span>
             </button>
           ))}
           <button
@@ -170,7 +170,7 @@ export function ShiftSchedule({
             style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}
             onClick={() => setBrush('off')}
           >
-            <span aria-hidden="true">{OFF_DAY.emoji}</span> OFF
+            <span aria-hidden="true">{OFF_DAY.emoji}</span> <span>OFF</span>
           </button>
           <button
             type="button"
@@ -179,7 +179,7 @@ export function ShiftSchedule({
             className={`shifts__brush shifts__brush--clear${brush === 'clear' ? ' is-active' : ''}`}
             onClick={() => setBrush('clear')}
           >
-            <Icon name="broom" size={16} /> ล้าง
+            <Icon name="broom" size={16} /> <span>ล้าง</span>
           </button>
         </div>
         <p className="shifts__hint">{brushHint}</p>
@@ -254,6 +254,8 @@ export function ShiftSchedule({
           {SYNC_TEXT[syncStatus]}
         </p>
 
+        <details className="shifts__legend-box">
+          <summary>ความหมายของสัญลักษณ์</summary>
         <div className="shifts__legend" aria-hidden="true">
           {SHIFTS.map((s) => (
             <span key={s.code}>
@@ -274,6 +276,7 @@ export function ShiftSchedule({
           <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
           <span><span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_TYPES[0].color } as React.CSSProperties}>พร</span> วันลา</span>
         </div>
+        </details>
       </div>
 
       <section className="shifts__summary" aria-label="สรุปเดือนนี้">
