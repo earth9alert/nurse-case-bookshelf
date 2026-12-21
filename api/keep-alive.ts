@@ -2,9 +2,8 @@
  * Keeps the Supabase project awake: GET /api/keep-alive, called once a day by Vercel Cron
  * (vercel.json). Supabase pauses a free project after about a week with no requests, and the
  * app's own sync only reaches it when someone opens the app. It calls public.keepalive()
- * (supabase/secure-access.sql), which answers "true" and opens no data. The same ping in
- * .github/workflows/supabase-keepalive.yml needs repository secrets; this one uses the keys
- * the Vercel project already has.
+ * (supabase/secure-access.sql), which answers "true" and opens no data, with the keys the
+ * Vercel project already has.
  */
 export async function GET(request: Request): Promise<Response> {
   // Vercel Cron sends this header when CRON_SECRET is set in the project

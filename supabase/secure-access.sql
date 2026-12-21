@@ -139,7 +139,7 @@ create policy "members edit case-images" on storage.objects for update to authen
 create policy "members delete case-images" on storage.objects for delete to authenticated
   using (bucket_id = 'case-images');
 
--- ── 6. Keepalive ping for .github/workflows/supabase-keepalive.yml ──────────
+-- ── 6. Keepalive ping for api/keep-alive.ts (daily Vercel cron) ──────────
 -- Answers "true" and nothing else, so the free project is not paused without opening any data
 
 create or replace function public.keepalive() returns boolean
