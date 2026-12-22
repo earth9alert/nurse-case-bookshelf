@@ -22,7 +22,7 @@ import type { Category, SurgicalCase } from './types/case'
 import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
-import { runViewTransition } from './utils/viewTransition'
+import { runViewTransition, type NavDirection } from './utils/viewTransition'
 import { lazyPage, preloadWhenIdle } from './utils/lazyPage'
 import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
@@ -66,9 +66,13 @@ import './styles/art.css'
 import './styles/scope.css'
 import './styles/notes.css'
 import './styles/search.css'
+import './styles/nav.css'
 import './styles/touch.css'
 import { ToolArt } from './components/ToolArt'
-import { toolStyle, type ToolId } from './data/tools'
+import { ToolGrid } from './components/ToolGrid'
+import { ToolsSheet } from './components/ToolsSheet'
+import { BottomNav, type NavTab } from './components/BottomNav'
+import { HOME_TOOLS, toolStyle, type ToolId } from './data/tools'
 import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
 import { matchesWords, queryWords, type SearchHit } from './utils/search'
 import type { SystemId } from './data/anatomy'
@@ -106,6 +110,9 @@ type View =
 
 /** Screens that just go back on Escape */
 const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover']
+
+/** Full-screen work: no bottom bar */
+const NO_NAV: View[] = ['read', 'edit', 'editCategory', 'print']
 
 /** Page titles of the tool screens (the rest show the app name or the room) */
 const VIEW_TITLES: Partial<Record<View, string>> = {
@@ -264,6 +271,8 @@ function App() {
   const [roomQuery, setRoomQuery] = useState('')
   const [sortMode, setSortMode] = useState<SortMode>(loadSort)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const closeTools = useCallback(() => setToolsOpen(false), [])
   const [toast, setToast] = useState<ToastState | null>(null)
   const [study, setStudy] = useState<{ title: string; cards: Flashcard[]; key: number } | null>(null)
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(CLOSED_CONFIRM)
@@ -297,9 +306,19 @@ function App() {
   const viewRef = useRef(view)
   /** History depth of the screen on display, to tell Back from Forward on popstate */
   const depthRef = useRef(0)
+  /** Going back to the home screen to search: stay at the top instead of where it was left */
+  const toTopRef = useRef(false)
   useEffect(() => {
     viewRef.current = view
   }, [view])
+
+  const show = useCallback((next: View, itemId: string | undefined, direction: NavDirection) => {
+    runViewTransition(() => {
+      setView(next)
+      setOpenId(itemId)
+      window.scrollTo({ top: 0 })
+    }, direction)
+  }, [])
 
   const navigate = useCallback((next: View, itemId?: string) => {
     // Remember where this screen was scrolled to, so Back returns to the same place
@@ -307,12 +326,16 @@ function App() {
     const depth = (window.history.state?.depth ?? 0) + 1
     window.history.pushState({ view: next, depth, itemId }, '')
     depthRef.current = depth
-    runViewTransition(() => {
-      setView(next)
-      setOpenId(itemId)
-      window.scrollTo({ top: 0 })
-    }, 'forward')
-  }, [])
+    show(next, itemId, 'forward')
+  }, [show])
+
+  /** From the bottom bar: takes the place of the page on screen, so Back does not walk through every tab */
+  const switchTo = useCallback((next: View) => {
+    const depth: number = window.history.state?.depth ?? 0
+    if (depth === 0) return navigate(next)
+    window.history.replaceState({ view: next, depth }, '')
+    show(next, undefined, 'fade')
+  }, [navigate, show])
 
   const goBack = useCallback(() => {
     if ((window.history.state?.depth ?? 0) > 0) {
@@ -330,7 +353,8 @@ function App() {
     const onPop = (e: PopStateEvent) => {
       const next: View = e.state?.view ?? 'lobby'
       const depth: number = e.state?.depth ?? 0
-      const scrollY: number = typeof e.state?.scrollY === 'number' ? e.state.scrollY : 0
+      const scrollY: number = typeof e.state?.scrollY === 'number' && !toTopRef.current ? e.state.scrollY : 0
+      toTopRef.current = false
       const restore = () => window.scrollTo({ top: scrollY, behavior: 'instant' })
       const direction = depth < depthRef.current ? 'back' : 'forward'
       depthRef.current = depth
@@ -492,12 +516,25 @@ function App() {
   const openInstruments = (setId?: string) => navigate('instruments', setId)
 
   /** Open a tool as from the home screen: at today, this month, nothing filled in */
-  const openTool = (id: ToolId) => {
-    if (id === 'count') return openCount()
+  const openTool = (id: ToolId, go: (next: View) => void = navigate) => {
+    if (id === 'count') {
+      setCountCaseTitle(undefined)
+      setCountPreset(undefined)
+    }
     if (id === 'prep') setPrepDay(undefined)
     if (id === 'money') setMoneyMonth(undefined)
     if (id === 'anatomy') setAnatomyStart(undefined)
-    navigate(id)
+    go(id)
+  }
+
+  const selectTab = (tab: NavTab) => {
+    if (tab === 'tools') setToolsOpen(true)
+    else if (tab === 'search') openSearch()
+    else if (tab === 'home') {
+      if (view === 'lobby' && !lobbyQuery) window.scrollTo({ top: 0, behavior: 'smooth' })
+      else goHome()
+    } else if (view === tab) window.scrollTo({ top: 0, behavior: 'smooth' })
+    else openTool(tab, switchTo)
   }
 
   const openHit = ({ doc, target }: SearchHit) => {
@@ -615,17 +652,45 @@ function App() {
     })
   }
 
-  function goHome() {
-    // Unwind every pushed entry so Back from the lobby leaves the app as expected
+  const showLobby = () => {
+    setView('lobby')
+    setActiveCategoryId(null)
+    setRoomQuery('')
+    setLobbyQuery('')
+  }
+
+  /** Unwind every pushed entry so Back from the lobby leaves the app as expected */
+  const unwindHistory = () => {
     const depth: number = window.history.state?.depth ?? 0
-    runViewTransition(() => {
-      setView('lobby')
-      setActiveCategoryId(null)
-      setRoomQuery('')
-      setLobbyQuery('')
-    }, 'back')
     depthRef.current = 0
     if (depth > 0) window.history.go(-depth)
+  }
+
+  function goHome() {
+    runViewTransition(showLobby, 'back')
+    unwindHistory()
+  }
+
+  /** The home screen with the search box ready to type in */
+  function openSearch() {
+    if (view !== 'lobby') {
+      toTopRef.current = (window.history.state?.depth ?? 0) > 0 // a popstate follows only then
+      // At once and without an animation: the iPhone shows its keyboard only for a focus made during the tap
+      flushSync(showLobby)
+      unwindHistory()
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    const box = document.getElementById('lobby-search')
+    if (box instanceof HTMLInputElement) {
+      box.focus({ preventScroll: true })
+      box.select()
+    }
+  }
+
+  const changeLobbyQuery = (q: string) => {
+    // Results replace the page: start at the first one
+    if (!lobbyQuery.trim() && q.trim()) window.scrollTo({ top: 0, behavior: 'instant' })
+    setLobbyQuery(q)
   }
 
   const headerSubtitle = (() => {
@@ -657,11 +722,16 @@ function App() {
   })()
 
   const viewTool = VIEW_TOOL[view]
+  const showNav = !NO_NAV.includes(view)
+  const currentTab: NavTab =
+    view === 'lobby' ? (lobbyQuery.trim() ? 'search' : 'home')
+      : view === 'room' ? 'home'
+        : view === 'shifts' || view === 'prep' ? view : 'tools'
 
   return (
     <ErrorBoundary>
     <SweetContext.Provider value={sweet}>
-    <div className={`app${viewTool ? ' app--tool' : ''}`} style={viewTool ? toolStyle(viewTool) : undefined}>
+    <div className={`app${viewTool ? ' app--tool' : ''}${showNav ? ' app--nav' : ''}`} style={viewTool ? toolStyle(viewTool) : undefined}>
       <a className="skip-link" href="#main">ข้ามไปเนื้อหา</a>
       <header className={`app-header${view !== 'lobby' ? ' app-header--sub' : ''}${view === 'lobby' || view === 'room' ? '' : ' app-header--plain'}`}>
         <div className="app-header__brand">
@@ -713,7 +783,7 @@ function App() {
         {(view === 'lobby' || view === 'room') && (
           <div className="app-header__search">
             {view === 'lobby' ? (
-              <SearchBar query={lobbyQuery} onChange={setLobbyQuery} placeholder="ค้นหาทุกอย่างในแอป" id="lobby-search" onKeyDown={closeKeyboard} />
+              <SearchBar query={lobbyQuery} onChange={changeLobbyQuery} placeholder="ค้นหาทุกอย่างในแอป" id="lobby-search" onKeyDown={closeKeyboard} />
             ) : (
               <SearchBar query={roomQuery} onChange={setRoomQuery} placeholder="ค้นหาในห้องนี้…" id="room-search" onKeyDown={closeKeyboard} />
             )}
@@ -856,50 +926,7 @@ function App() {
                     </button>
                   )}
 
-                  <nav className="tool-row" aria-label="เครื่องมือ">
-                    <button type="button" style={toolStyle('prep')} onClick={() => { setPrepDay(undefined); navigate('prep') }} aria-label="เตรียมเคสวันที่จะเข้า">
-                      <span className="tool-row__art"><ToolArt tool="prep" size={46} /></span><span>เตรียมเคส</span>
-                    </button>
-                    <button type="button" style={toolStyle('safety')} onClick={() => navigate('safety')} aria-label="เช็กลิสต์ผ่าตัดปลอดภัย WHO">
-                      <span className="tool-row__art"><ToolArt tool="safety" size={46} /></span><span>เช็กลิสต์ผ่าตัด</span>
-                    </button>
-                    <button type="button" style={toolStyle('handover')} onClick={() => navigate('handover')} aria-label="โน้ตส่งเวร">
-                      <span className="tool-row__art"><ToolArt tool="handover" size={46} /></span><span>ส่งเวร</span>
-                    </button>
-                    <button type="button" style={toolStyle('count')} onClick={() => openCount()}>
-                      <span className="tool-row__art"><ToolArt tool="count" size={46} /></span><span>นับของ</span>
-                    </button>
-                    <button type="button" style={toolStyle('instruments')} onClick={() => openInstruments()}>
-                      <span className="tool-row__art"><ToolArt tool="instruments" size={46} /></span><span>เซ็ตเครื่องมือ</span>
-                    </button>
-                    <button type="button" style={toolStyle('surgeons')} onClick={() => navigate('surgeons')}>
-                      <span className="tool-row__art"><ToolArt tool="surgeons" size={46} /></span><span>โน้ตหมอ</span>
-                    </button>
-                    <button type="button" style={toolStyle('sutures')} onClick={() => navigate('sutures')} aria-label="คู่มือไหมและเข็ม">
-                      <span className="tool-row__art"><ToolArt tool="sutures" size={46} /></span><span>ไหมและเข็ม</span>
-                    </button>
-                    <button type="button" style={toolStyle('experience')} onClick={() => navigate('experience')} aria-label="สมุดบันทึกประสบการณ์">
-                      <span className="tool-row__art"><ToolArt tool="experience" size={46} /></span><span>ประสบการณ์</span>
-                    </button>
-                    <button type="button" style={toolStyle('license')} onClick={() => navigate('license')} aria-label="ใบประกอบ / CNEU">
-                      <span className="tool-row__art"><ToolArt tool="license" size={46} /></span><span>ใบประกอบ</span>
-                    </button>
-                    <button type="button" style={toolStyle('anatomy')} onClick={() => { setAnatomyStart(undefined); navigate('anatomy') }}>
-                      <span className="tool-row__art"><ToolArt tool="anatomy" size={46} /></span><span>กายวิภาค</span>
-                    </button>
-                    <button type="button" style={toolStyle('scope')} onClick={() => navigate('scope')} aria-label="ช่วยส่องกล้อง">
-                      <span className="tool-row__art"><ToolArt tool="scope" size={46} /></span><span>ส่องกล้อง</span>
-                    </button>
-                    <button type="button" style={toolStyle('workout')} onClick={() => navigate('workout')}>
-                      <span className="tool-row__art"><ToolArt tool="workout" size={46} /></span><span>วิ่งลู่</span>
-                    </button>
-                    <button type="button" style={toolStyle('money')} onClick={() => { setMoneyMonth(undefined); navigate('money') }}>
-                      <span className="tool-row__art"><ToolArt tool="money" size={46} /></span><span>การเงิน</span>
-                    </button>
-                    <button type="button" style={toolStyle('year')} onClick={() => navigate('year')}>
-                      <span className="tool-row__art"><ToolArt tool="year" size={46} /></span><span>สรุปรายปี</span>
-                    </button>
-                  </nav>
+                  <ToolGrid tools={HOME_TOOLS} onOpen={openTool} />
 
                   <FavoriteCasesPanel cases={favoriteCases} categories={categories} readCounts={readCounts} onSelectCase={openCase} />
 
@@ -1220,6 +1247,9 @@ function App() {
       {study && (
         <Flashcards key={study.key} title={study.title} cards={study.cards} onClose={() => setStudy(null)} />
       )}
+
+      {showNav && <BottomNav current={currentTab} onSelect={selectTab} />}
+      {toolsOpen && <ToolsSheet onClose={closeTools} onOpen={(id) => { closeTools(); openTool(id, switchTo) }} />}
 
       <Toast toast={toast} onDismiss={dismissToast} />
 

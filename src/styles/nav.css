@@ -1,0 +1,86 @@
+/* ── Bottom tab bar (phones) ─────────────────────────────────────────────────
+   .app--nav is set while the bar belongs on the screen (App.tsx): not while
+   reading, editing or printing. Wider screens use the header alone. */
+
+.bottom-nav {
+  display: none;
+}
+
+/* The tool sheet keeps the launcher look inside its own panel */
+.tools-sheet .tool-row {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .app--nav {
+    --nav-h: 60px;
+    --nav-space: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  }
+
+  .app--nav .bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55; /* over the page and its header, under the anatomy details (60) and every dialog */
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 0.25rem env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -6px 20px rgb(31 42 58 / 0.07);
+    view-transition-name: bottom-nav;
+  }
+
+  /* Out of the way of the keyboard while typing */
+  .app--nav:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus) .bottom-nav {
+    display: none;
+  }
+
+  .bottom-nav button {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.15rem;
+    height: var(--nav-h);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .bottom-nav button.is-active {
+    color: var(--accent-dark);
+  }
+
+  [data-theme='dark'] .bottom-nav button.is-active {
+    color: var(--accent);
+  }
+
+  /* The end of the page and the messages stay clear of the bar */
+  .app--nav .app-main {
+    padding-bottom: calc(var(--nav-space) + 1.25rem);
+  }
+
+  .app--nav .toast-region {
+    bottom: calc(var(--nav-space) + 0.75rem);
+  }
+
+  .app--nav .backup-toast {
+    bottom: calc(var(--nav-space) + 0.75rem);
+  }
+}
+
+@media print {
+  .app--nav .bottom-nav {
+    display: none;
+  }
+}
