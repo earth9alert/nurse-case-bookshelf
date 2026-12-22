@@ -28,8 +28,9 @@ import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
 import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
 import { buildDeck, shuffle, type Flashcard } from './utils/flashcardDeck'
-import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, answered, dayNumber, mergeMemory, parseMemory, pickCards } from './utils/studyMemory'
+import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, answered, mergeMemory, parseMemory, pickCards } from './utils/studyMemory'
 import { useDueCards } from './hooks/useDueCards'
+import { useToday } from './hooks/useToday'
 import { loadStudyStreak } from './utils/studyStreak'
 import { Flashcards } from './components/Flashcards'
 import { ShiftTodayCard } from './components/ShiftTodayCard'
@@ -147,6 +148,9 @@ const VIEW_TOOL: Partial<Record<View, ToolId>> = {
 type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
+
+/** On the toast about a draft that was kept */
+const RESUME_LABEL = 'เขียนต่อ'
 
 /** Flashcards in one sitting; the rest stay due */
 const MAX_SESSION = 30
@@ -368,6 +372,7 @@ function App() {
       const apply = () => {
         setView(next)
         setOpenId(e.state?.itemId)
+        setToolsOpen(false)
         if (next === 'lobby') {
           setActiveCategoryId(null)
           setRoomQuery('')
@@ -473,7 +478,7 @@ function App() {
   }, [workouts, shifts, shiftExtras, view])
 
   // Flashcards: due ones first, whichever deck they are studied from
-  const today = dayNumber(new Date())
+  const today = useToday()
   const dueCards = useDueCards(memory, today, cases, instrumentSets)
   const startStudy = (title: string, cards: Flashcard[]) => setStudy({ title, cards, key: Date.now() })
   const openStudy = (source: SurgicalCase[], title: string) => startStudy(title, buildDeck(source, memory, today))
@@ -579,6 +584,7 @@ function App() {
   const openEditor = (surgicalCase?: SurgicalCase) => {
     setEditingCase(surgicalCase)
     editingKey.current = surgicalCase?.id ?? NEW_CASE
+    setToast((t) => (t?.actionLabel === RESUME_LABEL ? null : t)) // it leads here
     navigate('edit')
   }
 
@@ -593,7 +599,7 @@ function App() {
     showToast({
       message: name ? `เก็บร่าง "${name}" ไว้แล้ว` : 'เก็บร่างไว้แล้ว',
       tone: 'success',
-      actionLabel: 'เขียนต่อ',
+      actionLabel: RESUME_LABEL,
       onAction: () => openEditorRef.current(key === NEW_CASE ? undefined : casesRef.current.find((c) => c.id === key)),
       duration: 7000,
     })

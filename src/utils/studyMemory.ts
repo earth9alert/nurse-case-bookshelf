@@ -53,18 +53,22 @@ export const isDue = (m: StudyMemory, id: string, today: number): boolean => (m.
 
 export const dueIds = (m: StudyMemory, today: number): string[] => Object.keys(m.cards).filter((id) => isDue(m, id, today))
 
-/** After an answer. Knowing a card again before it is due changes nothing */
-export function answered(m: StudyMemory, id: string, known: boolean, now: Date): StudyMemory {
+/** One card after an answer. Knowing it again before it is due changes nothing */
+function next(before: CardMemory | undefined, known: boolean, now: Date): CardMemory {
   const today = dayNumber(now)
-  const before = m.cards[id]
-  if (known && before && before.due > today) return m
+  if (known && before && before.due > today) return before
   const box = known ? Math.min((before?.box ?? 0) + 1, GAPS.length - 1) : 0
-  return tidy([...Object.entries(m.cards).filter(([k]) => k !== id), [id, { box, due: today + GAPS[box], at: now.getTime() }]])
+  return { box, due: today + GAPS[box], at: now.getTime() }
+}
+
+export function answered(m: StudyMemory, id: string, known: boolean, now: Date): StudyMemory {
+  const card = next(m.cards[id], known, now)
+  return card === m.cards[id] ? m : tidy([...Object.entries(m.cards).filter(([k]) => k !== id), [id, card]])
 }
 
 /** Days until the card would return after this answer */
 export const nextIn = (m: StudyMemory, id: string, known: boolean, now: Date): number =>
-  answered(m, id, known, now).cards[id].due - dayNumber(now)
+  next(m.cards[id], known, now).due - dayNumber(now)
 
 export function mergeMemory(local: StudyMemory, remote: StudyMemory): StudyMemory {
   const all = new Map(Object.entries(remote.cards))

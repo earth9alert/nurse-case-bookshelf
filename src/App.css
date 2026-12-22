@@ -644,6 +644,10 @@
   font-size: 1rem;
 }
 
+[data-theme='dark'] .btn-close {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+
 .editor-form__grid {
   display: grid;
   gap: 1rem;
