@@ -137,7 +137,7 @@ export const COLON_PARTS: BodyPart[] = [
     front: [{ d: ell(77.6, 227.5, 2.4, 1.9) }],
   },
   {
-    id: 'appendix', system: 'colon', th: 'รูไส้ติ่ง', en: 'Appendiceal orifice', z: 1,
+    id: 'appendix-orifice', system: 'colon', th: 'รูไส้ติ่ง', en: 'Appendiceal orifice', z: 1,
     info: 'รูเปิดของไส้ติ่งที่ก้นถุง cecum ตรงจุดที่รอยพับ 3 แถบมาบรรจบกัน',
     scopeView: 'appendix',
     facts: [
@@ -280,7 +280,7 @@ export const LOOP_SCENARIOS: LoopScenario[] = [
     ],
     position: 'ท่าเดิมได้',
     why: 'รอยนิ้วกดและแสงลอดผนังท้องช่วยบอกทาง แต่ยังไม่พอยืนยัน ต้องเห็นรูไส้ติ่งกับลิ้น ileocecal',
-    highlight: ['cecum', 'icv', 'appendix'],
+    highlight: ['cecum', 'icv', 'appendix-orifice'],
     presses: [{ x: 75, y: 233, label: '1' }],
     depth: 76,
   },
