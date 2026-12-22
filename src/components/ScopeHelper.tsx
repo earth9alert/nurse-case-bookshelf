@@ -10,10 +10,10 @@ import {
   type SiteId,
 } from '../data/scope'
 import {
-  SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, SCOPE_STORAGE_KEY, addEntry, entryFrom, mergeScopeLog, parseScopeLog, removeEntry,
+  SCOPE_STORAGE_KEY, addEntry, entryFrom, removeEntry, type ScopeLogDoc,
   type ScopeLogEntry,
 } from '../data/scopeLog'
-import { useCloudDoc } from '../hooks/useCloudDoc'
+import type { CloudDocStatus } from '../hooks/useCloudDoc'
 import { ScopeStatsCard } from './ScopeStatsCard'
 import { copyText } from '../utils/copyText'
 import { samplePath, type Point } from '../utils/pathGeom'
@@ -146,15 +146,18 @@ function ColonMap({ jars = [], bbps, only, onSite, className = '' }: {
 
 /* ── The page ── */
 
-export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
+export function ScopeHelper({ logDoc, logStatus, onLogChange, onOpenGuide }: {
+  /** Finished cases: her own cloud document (merged, so two devices can both add) */
+  logDoc: ScopeLogDoc
+  logStatus: CloudDocStatus
+  onLogChange: (fn: (prev: ScopeLogDoc) => ScopeLogDoc) => void
+  onOpenGuide: () => void
+}) {
   const [state, setState] = useState<ScopeState>(loadState)
   const [now, setNow] = useState(() => Date.now())
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === '1')
   const [copied, setCopied] = useState<'jars' | 'all' | 'fail' | null>(null)
   const [confirm, setConfirm] = useState<'timer' | 'all' | null>(null)
-  // Finished cases: her own cloud document (merged, so two devices can both add)
-  const { value: logDoc, update: updateLog, status: logStatus } =
-    useCloudDoc(SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, true, mergeScopeLog)
   const log = logDoc.entries
   /** The case just saved, to take back if that was a mistake */
   const [saved, setSaved] = useState<{ entry: ScopeLogEntry; prev: ScopeState; nth: number } | null>(null)
@@ -285,14 +288,14 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
       const d = new Date(e.at)
       return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth()
     }).length
-    updateLog((doc) => addEntry(doc, entry))
+    onLogChange((doc) => addEntry(doc, entry))
     setSaved({ entry, prev: state, nth })
     setState(fresh())
     setConfirm(null)
   }
   const undoSave = () => {
     if (!saved) return
-    updateLog((doc) => removeEntry(doc, saved.entry.id))
+    onLogChange((doc) => removeEntry(doc, saved.entry.id))
     setState(saved.prev)
     setSaved(null)
   }
@@ -690,7 +693,7 @@ export function ScopeHelper({ onOpenGuide }: { onOpenGuide: () => void }) {
       </section>
 
       {/* ── Her own numbers ── */}
-      <ScopeStatsCard log={log} status={logStatus} onDelete={(id) => updateLog((doc) => removeEntry(doc, id))} />
+      <ScopeStatsCard log={log} status={logStatus} onDelete={(id) => onLogChange((doc) => removeEntry(doc, id))} />
     </main>
   )
 }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import type { SurgicalCase } from '../types/case'
 import { fakeStorage } from './testStorage'
 import {
-  CASE_DRAFTS_KEY, MAX_DRAFTS, NEW_CASE, applyDraft, clearDraft, editableFields, fingerprint, listDrafts, loadDraft, saveDraft,
+  CASE_DRAFTS_KEY, NEW_CASE, PHOTO_BUDGET, applyDraft, clearDraft, draftLostPhotos, editableFields, fingerprint, listDrafts, loadDraft, saveDraft,
 } from './caseDraft'
 
 const sample = (over: Partial<SurgicalCase> = {}): SurgicalCase => ({
@@ -45,6 +45,31 @@ describe('drafts of a case', () => {
     expect(loadDraft('c1')?.fields.images.dx).toEqual([linked])
   })
 
+  test('point to the photos the saved case has, and give them back', () => {
+    globalThis.localStorage = fakeStorage(5000)
+    const saved = sample({ images: { dx: [photo(9000), { ...photo(9000), id: 'gone' }] } })
+    const edited = editableFields({ ...saved, title: 'ใหม่', images: { dx: [{ ...photo(9000), caption: 'ชื่อรูป' }] } })
+    const draft = saveDraft('c1', edited, '', { saved: saved.images })!
+    expect(draft.photosDropped).toBe(false)
+    expect(draftLostPhotos(saved, draft)).toBe(false)
+    // The caption typed and the photo taken out while editing are kept as they were left
+    expect(applyDraft(saved, loadDraft('c1')!)).toEqual({ ...saved, title: 'ใหม่', images: edited.images })
+    // The photo has since been taken out of the case
+    expect(draftLostPhotos(sample(), draft)).toBe(true)
+    expect(applyDraft(sample(), draft).images.dx).toEqual([])
+  })
+
+  test('leave room for everything else on the device', () => {
+    const big = { dx: [photo(PHOTO_BUDGET * 0.6)] }
+    expect(saveDraft('a', editableFields(sample({ images: big })), '')?.photosDropped).toBe(false)
+    expect(saveDraft('b', editableFields(sample({ images: big })), '')?.photosDropped).toBe(true)
+    expect(loadDraft('a')?.fields.images).toEqual(big)
+  })
+
+  test('go on saying that photos were lost', () => {
+    expect(saveDraft('c1', editableFields(sample()), '', { photosDropped: true })?.photosDropped).toBe(true)
+  })
+
   test('a draft that cannot be kept at all says so and leaves the last one', () => {
     globalThis.localStorage = fakeStorage(1200)
     saveDraft('c1', editableFields(sample()), '')
@@ -52,11 +77,9 @@ describe('drafts of a case', () => {
     expect(loadDraft('c1')?.fields.title).toBe('Appendectomy')
   })
 
-  test('are listed newest first, and only the newest are kept', () => {
-    for (let i = 0; i < MAX_DRAFTS + 2; i++) {
-      saveDraft(`c${i}`, editableFields(sample()), '', new Date(2026, 0, 1, 0, i))
-    }
-    expect(listDrafts().map((d) => d.key)).toEqual(['c6', 'c5', 'c4', 'c3', 'c2'])
+  test('are listed newest first, and none is thrown away for another', () => {
+    for (let i = 0; i < 7; i++) saveDraft(`c${i}`, editableFields(sample()), '', { now: new Date(2026, 0, 1, 0, i) })
+    expect(listDrafts().map((d) => d.key)).toEqual(['c6', 'c5', 'c4', 'c3', 'c2', 'c1', 'c0'])
   })
 
   test('survive damaged storage', () => {

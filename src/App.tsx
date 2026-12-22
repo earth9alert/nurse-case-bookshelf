@@ -79,6 +79,8 @@ import { HOME_TOOLS, toolStyle, type ToolId } from './data/tools'
 import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
 import { matchesWords, queryWords, type SearchHit } from './utils/search'
 import type { SystemId } from './data/anatomy'
+import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes } from './utils/anatomyNotes'
+import { SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, mergeScopeLog, parseScopeLog } from './data/scopeLog'
 
 // Heavy, rarely-opened screens are split out of the initial bundle, then fetched in idle moments
 const CaseEditor = lazyPage(() => import('./components/CaseEditor').then((m) => m.CaseEditor))
@@ -233,6 +235,11 @@ function App() {
     useCloudDoc(HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, true)
   const { value: memory, update: updateMemory } =
     useCloudDoc(STUDY_DOC_KEY, STUDY_STORAGE_KEY, parseMemory, true, mergeMemory)
+  // Held here and not by their pages, so a backup has them and an import is uploaded
+  const { value: anatomyNotes, update: updateAnatomyNotes } =
+    useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
+  const { value: scopeLog, update: updateScopeLog, status: scopeLogStatus } =
+    useCloudDoc(SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, true, mergeScopeLog)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
   /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
   const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
@@ -542,6 +549,7 @@ function App() {
     }
     if (id === 'prep') setPrepDay(undefined)
     if (id === 'money') setMoneyMonth(undefined)
+    if (id === 'report') setReportMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
     if (id === 'anatomy') setAnatomyStart(undefined)
     go(id)
   }
@@ -1192,6 +1200,8 @@ function App() {
         {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
         {view === 'anatomy' && (
           <AnatomyPage
+            notes={anatomyNotes}
+            onNotesChange={updateAnatomyNotes}
             initialSystem={anatomyStart}
             initialOpenId={openId}
             onStudy={openDeck}
@@ -1238,7 +1248,7 @@ function App() {
           />
         )}
         {view === 'handover' && <HandoverNotes doc={handover} status={handoverStatus} onChange={updateHandover} shifts={shifts} initialOpenId={openId} />}
-        {view === 'scope' && <ScopeHelper onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
+        {view === 'scope' && <ScopeHelper logDoc={scopeLog} logStatus={scopeLogStatus} onLogChange={updateScopeLog} onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
         {view === 'report' && (
           <MonthReport
             month={reportMonth}

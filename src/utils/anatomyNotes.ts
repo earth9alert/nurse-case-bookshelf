@@ -10,9 +10,11 @@ export const MAX_NOTE = 2000
 export interface AnatomyNotes {
   /** Keyed by structure id, or `scenario:<id>` for a looping scenario */
   notes: Record<string, string>
+  /** 2: the appendiceal orifice has its own note (it shared 'appendix' with the appendix before) */
+  v: 2
 }
 
-export const EMPTY_NOTES: AnatomyNotes = { notes: {} }
+export const EMPTY_NOTES: AnatomyNotes = { notes: {}, v: 2 }
 
 export function parseAnatomyNotes(raw: unknown): AnatomyNotes {
   if (!raw || typeof raw !== 'object') return EMPTY_NOTES
@@ -22,7 +24,9 @@ export function parseAnatomyNotes(raw: unknown): AnatomyNotes {
   for (const [k, v] of Object.entries(src as Record<string, unknown>)) {
     if (typeof v === 'string' && v.trim() && k.length <= 80) notes[k] = v.slice(0, MAX_NOTE)
   }
-  return { notes }
+  // Nobody can tell which of the two an old note was about, so both show it
+  if ((raw as Record<string, unknown>).v !== 2 && notes.appendix && !notes['appendix-orifice']) notes['appendix-orifice'] = notes.appendix
+  return { notes, v: 2 }
 }
 
 /** The document with one note changed; an empty note is removed */
@@ -31,5 +35,5 @@ export function withNote(doc: AnatomyNotes, key: string, text: string): AnatomyN
   const value = text.slice(0, MAX_NOTE)
   if (value.trim()) notes[key] = value
   else delete notes[key]
-  return { notes }
+  return { notes, v: 2 }
 }

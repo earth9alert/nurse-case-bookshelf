@@ -1,4 +1,4 @@
-import type { Equipment, SectionImages, SurgicalCase } from '../types/case'
+import type { AnatomyImage, Equipment, SectionImages, SurgicalCase } from '../types/case'
 import { hashText } from './hash'
 
 /**
@@ -10,7 +10,11 @@ export const CASE_DRAFTS_KEY = 'nurse-bookshelf-case-drafts'
 /** Key of the draft of a case that has not been saved yet */
 export const NEW_CASE = 'new'
 
-export const MAX_DRAFTS = 5
+/**
+ * Photos held as data (not uploaded yet) that all drafts together may keep, in characters. The
+ * device has room for a few million, and the cases and every other document need it too.
+ */
+export const PHOTO_BUDGET = 1_000_000
 
 const TEXT_FIELDS = [
   'categoryId', 'title', 'subtitle', 'color', 'dx', 'operation', 'anatomy', 'roomSetup', 'positioning', 'draping', 'steps',
@@ -25,8 +29,9 @@ export interface CaseDraft {
   savedAt: string
   /** Fingerprint of the case when editing started, to notice that it changed since */
   base: string
+  /** A photo with an empty imageUrl is the saved case's photo with that id (see saveDraft) */
   fields: DraftFields
-  /** Photos not uploaded yet did not fit on the device and are not in the draft */
+  /** Photos added while editing did not fit on the device and are not in the draft */
   photosDropped: boolean
 }
 
@@ -85,19 +90,34 @@ function write(drafts: CaseDraft[]): boolean {
   }
 }
 
-/** Without photos still held as data on the device (the ones already uploaded are only links) */
-function withoutLocalPhotos(images: SectionImages): SectionImages {
-  return Object.fromEntries(
-    Object.entries(images).map(([key, list]) => [key, (list ?? []).filter((img) => !img.imageUrl.startsWith('data:'))]),
-  )
+type Photo = AnatomyImage
+const isData = (img: Photo) => img.imageUrl.startsWith('data:')
+const photosOf = (images: SectionImages): Photo[] => Object.values(images).flatMap((list) => list ?? [])
+const mapPhotos = (images: SectionImages, fn: (img: Photo) => Photo[]): SectionImages =>
+  Object.fromEntries(Object.entries(images).map(([key, list]) => [key, (list ?? []).flatMap(fn)]))
+
+interface DraftOptions {
+  /** Photos of the saved case: those are only pointed to, not kept a second time */
+  saved?: SectionImages
+  /** Photos were already lost from the draft this one goes on from */
+  photosDropped?: boolean
+  now?: Date
 }
 
-/** Keep the draft; the text alone if the photos do not fit. Null when even that does not */
-export function saveDraft(key: string, fields: DraftFields, base: string, now = new Date()): CaseDraft | null {
-  const draft: CaseDraft = { key, savedAt: now.toISOString(), base, fields, photosDropped: false }
-  const others = listDrafts().filter((d) => d.key !== key).slice(0, MAX_DRAFTS - 1)
-  if (write([draft, ...others])) return draft
-  const textOnly = { ...draft, fields: { ...fields, images: withoutLocalPhotos(fields.images) }, photosDropped: true }
+/**
+ * Keep the draft; without the added photos if those do not fit. Null when even that does not.
+ * Other drafts are never removed to make room.
+ */
+export function saveDraft(key: string, fields: DraftFields, base: string, { saved = {}, photosDropped = false, now = new Date() }: DraftOptions = {}): CaseDraft | null {
+  const known = new Set(photosOf(saved).map((img) => img.id))
+  const images = mapPhotos(fields.images, (img) => [isData(img) && known.has(img.id) ? { ...img, imageUrl: '' } : img])
+  const draft: CaseDraft = { key, savedAt: now.toISOString(), base, fields: { ...fields, images }, photosDropped }
+  const others = listDrafts().filter((d) => d.key !== key)
+  const added = photosOf(images).filter(isData)
+  const size = [...added, ...others.flatMap((d) => photosOf(d.fields.images).filter(isData))].reduce((n, img) => n + img.imageUrl.length, 0)
+  if ((added.length === 0 || size <= PHOTO_BUDGET) && write([draft, ...others])) return draft
+  if (added.length === 0) return null
+  const textOnly = { ...draft, fields: { ...fields, images: mapPhotos(images, (img) => (isData(img) ? [] : [img])) }, photosDropped: true }
   return write([textOnly, ...others]) ? textOnly : null
 }
 
@@ -107,4 +127,17 @@ export function clearDraft(key: string): void {
 }
 
 /** The case as the draft left it, with everything the editor does not touch as it is now */
-export const applyDraft = (c: SurgicalCase, draft: CaseDraft): SurgicalCase => ({ ...c, ...draft.fields })
+export function applyDraft(c: SurgicalCase, draft: CaseDraft): SurgicalCase {
+  const saved = new Map(photosOf(c.images).map((img) => [img.id, img.imageUrl]))
+  const images = mapPhotos(draft.fields.images, (img) => {
+    const imageUrl = img.imageUrl || saved.get(img.id)
+    return imageUrl ? [{ ...img, imageUrl }] : []
+  })
+  return { ...c, ...draft.fields, images }
+}
+
+/** Going on with the draft leaves out photos: added ones that did not fit, or ones since gone from the case */
+export function draftLostPhotos(c: SurgicalCase | undefined, draft: CaseDraft): boolean {
+  const saved = new Set(photosOf(c?.images ?? {}).map((img) => img.id))
+  return draft.photosDropped || photosOf(draft.fields.images).some((img) => !img.imageUrl && !saved.has(img.id))
+}

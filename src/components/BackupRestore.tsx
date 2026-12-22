@@ -8,7 +8,7 @@ import { ACCOUNT_SETTINGS_EVENT } from '../utils/account'
 import { SWEET_SETTINGS_EVENT } from '../utils/sweet'
 import { getCurrentUserId } from '../hooks/useSupabase'
 import type { ScheduleBackup } from '../utils/backup'
-import { applyDocs, docLabels, type BackupDocs } from '../utils/backupDocs'
+import { applyDocs, docLabels, docNames, docTitles, fetchMissingDocs, type BackupDocs } from '../utils/backupDocs'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
@@ -26,11 +26,11 @@ type ImportState =
   | { status: 'idle' }
   | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; schedule: ScheduleBackup | null; docs: BackupDocs }
   | { status: 'error'; message: string }
-  | { status: 'success'; count: number; shiftDays: number; docs: string[]; left: string[] }
+  | { status: 'success'; count: number; shiftDays: number; docs: string[]; left: string[]; unread: string[] }
 
 type ExportState =
   | { status: 'idle' }
-  | { status: 'done'; fileName: string }
+  | { status: 'done'; fileName: string; unread?: string[] }
 
 function readLocalBackup(): { savedAt: string; cases: SurgicalCase[] } | null {
   try {
@@ -95,12 +95,13 @@ export function BackupRestore({
     onClose()
   }
 
-  const handleExport = () => {
+  const handleExport = async () => {
+    const unread = docTitles(await fetchMissingDocs())
     const fileName = exportBackup(cases, schedule)
     setImportState({ status: 'idle' }) // dismiss any import toast
-    setExportState({ status: 'done', fileName })
-    // Auto-dismiss after 8s
-    setTimeout(() => setExportState({ status: 'idle' }), 8000)
+    setExportState({ status: 'done', fileName, unread })
+    // Auto-dismiss after 8s; a warning about something missing stays until it is closed
+    if (unread.length === 0) setTimeout(() => setExportState({ status: 'idle' }), 8000)
   }
 
   const handleExportReadable = () => {
@@ -169,41 +170,34 @@ export function BackupRestore({
   }
 
   /** Everything from the file. A file without cases never wipes the cases here. */
-  const applyImport = (merge: boolean) => {
-    if (importState.status !== 'confirm') return
+  const importing = useRef(false)
+  const applyImport = async (merge: boolean) => {
+    if (importState.status !== 'confirm' || importing.current) return
+    importing.current = true
+    const unread = await fetchMissingDocs(docNames(importState.docs)).finally(() => { importing.current = false })
+    const docs = { ...importState.docs }
+    for (const name of unread) delete docs[name]
     if (importState.cases.length > 0) onImport(importState.cases, merge)
     if (importState.schedule) onImportSchedule(importState.schedule, merge)
-    const applied = applyDocs(importState.docs, merge)
+    const applied = applyDocs(docs, merge)
     setImportState({
       status: 'success',
       count: importState.cases.length,
       shiftDays: importState.schedule ? Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length : 0,
       docs: docLabels(applied),
-      left: docLabels(importState.docs).filter((label) => !docLabels(applied).includes(label)),
+      left: docLabels(docs).filter((label) => !docLabels(applied).includes(label)),
+      unread: docTitles(unread),
     })
-  }
-
-  const handleConfirmReplace = () => {
-    if (importState.status !== 'confirm') return
-    applyImport(false)
     // Navigate to lobby after 1.5s
     setTimeout(() => {
       onNavigate?.('lobby')
       // A warning about something left out stays until it is closed
-      setImportState((s) => (s.status === 'success' && s.left.length > 0 ? s : { status: 'idle' }))
+      setImportState((s) => (s.status === 'success' && s.left.length + s.unread.length > 0 ? s : { status: 'idle' }))
     }, 1500)
   }
 
-  const handleConfirmMerge = () => {
-    if (importState.status !== 'confirm') return
-    applyImport(true)
-    // Navigate to lobby after 1.5s
-    setTimeout(() => {
-      onNavigate?.('lobby')
-      // A warning about something left out stays until it is closed
-      setImportState((s) => (s.status === 'success' && s.left.length > 0 ? s : { status: 'idle' }))
-    }, 1500)
-  }
+  const handleConfirmReplace = () => void applyImport(false)
+  const handleConfirmMerge = () => void applyImport(true)
 
   const handleDismiss = () => setImportState({ status: 'idle' })
 
@@ -240,7 +234,7 @@ export function BackupRestore({
 
             <h3 className="sheet__section">สำรองข้อมูล</h3>
             <div className="sheet__list">
-              <button type="button" className="sheet__item" onClick={() => { handleExport(); onClose() }}>
+              <button type="button" className="sheet__item" onClick={() => { void handleExport(); onClose() }}>
                 <span className="sheet__item-icon" aria-hidden="true"><Icon name="download" /></span>
                 <span><strong>สำรองแบบเต็ม</strong><small>เคสพร้อมรูป ห้อง ตารางเวร โน้ต และการเงิน ใช้กู้คืนได้ · มีข้อมูลส่วนตัว ไม่ควรส่งต่อ</small></span>
               </button>
@@ -372,6 +366,11 @@ export function BackupRestore({
                 </span>
               </>
             )}
+            {exportState.unread && exportState.unread.length > 0 && (
+              <span className="backup-toast__hint">
+                ⚠️ โหลดจาก cloud ไม่ได้ ไฟล์นี้จึงไม่มี {exportState.unread.join(' · ')} ต่อเน็ตแล้วสำรองอีกครั้ง
+              </span>
+            )}
             {exportState.fileName === 'copied-to-clipboard' && (
               <span className="backup-toast__hint">
                 JSON อยู่ในคลิปบอร์ด — paste ได้ที่ editor หรือบันทึกเป็นไฟล์
@@ -444,6 +443,7 @@ export function BackupRestore({
               ...importState.docs,
             ].filter(Boolean).join(' · ')} เรียบร้อยแล้ว
             {importState.left.length > 0 && <> · ⚠️ พื้นที่ในเครื่องเต็ม ไม่ได้นำเข้า {importState.left.join(' · ')}</>}
+            {importState.unread.length > 0 && <> · ⚠️ ยังโหลดข้อมูลเดิมจาก cloud ไม่ได้ จึงไม่ได้นำเข้า {importState.unread.join(' · ')} ต่อเน็ตแล้วนำเข้าอีกครั้ง</>}
           </span>
           <button type="button" onClick={handleDismiss} aria-label="ปิด">✕</button>
         </div>

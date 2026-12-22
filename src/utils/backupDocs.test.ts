@@ -6,10 +6,10 @@ import { parseRooms, putRoom, removeRoom, ROOMS_STORAGE_KEY } from './rooms'
 import { EXPERIENCE_STORAGE_KEY, parseExperience } from './experience'
 import { HANDOVER_STORAGE_KEY, parseHandover } from './handover'
 import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney } from './money'
-import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes } from './anatomyNotes'
+import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, withNote } from './anatomyNotes'
 import { SCOPE_LOG_KEY, parseScopeLog, removeEntry } from '../data/scopeLog'
 import { SWEET_STORAGE_KEY } from './sweet'
-import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered } from './studyMemory'
+import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered, mergeMemory, parseMemory } from './studyMemory'
 
 const put = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
 const get = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? 'null')
@@ -25,7 +25,7 @@ const fill = () => {
   put(EXPERIENCE_STORAGE_KEY, { entries: [entry('e1')], skipped: ['2026-12-01|c1'] })
   put(HANDOVER_STORAGE_KEY, { notes: [note('h1')] })
   put(MONEY_STORAGE_KEY, { ...DEFAULT_MONEY, payday: 25, actual: { '2026-11': 30000 } })
-  put(ANATOMY_NOTES_STORAGE_KEY, { notes: { liver: 'โน้ตตับ' } })
+  put(ANATOMY_NOTES_STORAGE_KEY, { notes: { liver: 'โน้ตตับ' }, v: 2 })
   put(SCOPE_LOG_KEY, { entries: [scope('s1')], deleted: [] })
   put(STUDY_STORAGE_KEY, answered(EMPTY_MEMORY, 'c1:dx', true, new Date(2026, 11, 1)))
   put(SWEET_STORAGE_KEY, { on: true, name: 'ก', from: 'ข', note: 'ค' })
@@ -116,6 +116,35 @@ test('a document that does not fit on the device is not reported as imported', (
     handover: parseHandover({ notes: [note('h1', 'x'.repeat(900))] }),
   }, true)
   expect(Object.keys(applied)).toEqual(['anatomyNotes'])
+})
+
+describe('the flashcard memory', () => {
+  const old = answered(EMPTY_MEMORY, 'a', true, new Date(2026, 10, 1))
+  const cloud = answered(answered(EMPTY_MEMORY, 'a', false, new Date(2026, 11, 1)), 'b', true, new Date(2026, 11, 1))
+  const here = () => parseMemory(get(STUDY_STORAGE_KEY))
+
+  test('"แทนที่" still holds after merging with the cloud copy, and later answers count again', () => {
+    put(STUDY_STORAGE_KEY, cloud)
+    applyDocs({ study: old }, false)
+    const synced = mergeMemory(here(), cloud)
+    expect(Object.keys(synced.cards)).toEqual(['a'])
+    expect(synced.cards.a).toMatchObject({ box: old.cards.a.box, due: old.cards.a.due })
+    const later = answered(synced, 'b', true, new Date(Date.now() + 60_000))
+    expect(Object.keys(mergeMemory(later, synced).cards)).toEqual(['a', 'b'])
+  })
+
+  test('"ผสม" after that still brings in an older file', () => {
+    put(STUDY_STORAGE_KEY, cloud)
+    applyDocs({ study: old }, false)
+    applyDocs({ study: answered(EMPTY_MEMORY, 'c', true, new Date(2026, 9, 1)) }, true)
+    expect(Object.keys(here().cards)).toEqual(['a', 'c'])
+  })
+})
+
+test('an old note on the appendix shows on its opening too, until it is changed there', () => {
+  const doc = parseAnatomyNotes({ notes: { appendix: 'จด' } })
+  expect(doc.notes).toEqual({ appendix: 'จด', 'appendix-orifice': 'จด' })
+  expect(parseAnatomyNotes(withNote(doc, 'appendix-orifice', '')).notes).toEqual({ appendix: 'จด' })
 })
 
 describe('bringing back something deleted', () => {

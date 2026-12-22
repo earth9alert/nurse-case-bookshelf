@@ -7,7 +7,7 @@ import { UNCATEGORIZED_ID } from '../types/case'
 import { Icon } from './Icon'
 import { ColorSwatchPicker } from './ColorSwatchPicker'
 import {
-  NEW_CASE, applyDraft, clearDraft, editableFields, fingerprint, loadDraft, saveDraft, type CaseDraft, type DraftFields,
+  NEW_CASE, applyDraft, clearDraft, draftLostPhotos, editableFields, fingerprint, loadDraft, saveDraft, type CaseDraft, type DraftFields,
 } from '../utils/caseDraft'
 
 interface CaseEditorProps {
@@ -85,9 +85,9 @@ export function CaseEditor(props: CaseEditorProps) {
               <Icon name="alert" size={18} /> เคสนี้ถูกแก้หลังจากเขียนร่าง ถ้าเขียนต่อแล้วบันทึก เนื้อหาจะเป็นตามร่าง
             </p>
           )}
-          {offer.photosDropped && (
+          {draftLostPhotos(initial, offer) && (
             <p className="draft-ask__warn">
-              <Icon name="image" size={18} /> รูปที่เพิ่มไว้ใหญ่เกินไป จึงไม่ได้เก็บในร่าง ต้องเพิ่มใหม่
+              <Icon name="image" size={18} /> มีรูปที่ไม่ได้อยู่ในร่าง ถ้ายังต้องใช้ ให้เพิ่มใหม่
             </p>
           )}
           <div className="draft-ask__actions">
@@ -147,7 +147,10 @@ function EditorForm({ initial, categories, defaultCategoryId, onSave, onCancel, 
   }, [initial, form, storeText, roomText, basketText, startSnapshot])
 
   // ── Draft: kept shortly after each change, and at once when the page is hidden or left ──
-  const [base] = useState(() => (initial ? fingerprint(editableFields(initial)) : ''))
+  // What a draft was started from and what it lost stay with it until the case is saved, so the
+  // same warnings are given each time it is offered back
+  const [base] = useState(() => resumed?.base ?? (initial ? fingerprint(editableFields(initial)) : ''))
+  const [photosLost] = useState(() => Boolean(resumed && draftLostPhotos(initial, resumed)))
   const [kept, setKept] = useState<'no' | 'yes' | 'no-photos' | 'full'>('no')
   const latest = useRef<{ dirty: boolean; fields: DraftFields } | null>(null)
   /** Saved or thrown away: nothing more to keep */
@@ -165,9 +168,9 @@ function EditorForm({ initial, categories, defaultCategoryId, onSave, onCancel, 
   const keepDraft = useCallback(() => {
     const now = latest.current
     if (!now?.dirty || finished.current) return
-    const draft = saveDraft(draftKey, now.fields, base)
+    const draft = saveDraft(draftKey, now.fields, base, { saved: initial?.images, photosDropped: photosLost })
     setKept(!draft ? 'full' : draft.photosDropped ? 'no-photos' : 'yes')
-  }, [draftKey, base])
+  }, [draftKey, base, initial, photosLost])
 
   useEffect(() => {
     if (!isDirty) {

@@ -1,12 +1,12 @@
-import { writeCloudDoc } from '../hooks/useCloudDoc'
-import { SCOPE_LOG_KEY, parseScopeLog, type ScopeLogDoc } from '../data/scopeLog'
-import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, type AnatomyNotes } from './anatomyNotes'
-import { EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './experience'
-import { HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
-import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney, type MoneyDoc } from './money'
-import { ROOMS_STORAGE_KEY, parseRooms, putRoom, removeRoom, type RoomsDoc } from './rooms'
-import { STUDY_STORAGE_KEY, mergeMemory, parseMemory, type StudyMemory } from './studyMemory'
-import { DEFAULT_SWEET, SWEET_STORAGE_KEY, parseSweet, type SweetDoc } from './sweet'
+import { fetchCloudDoc, writeCloudDoc } from '../hooks/useCloudDoc'
+import { SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, type ScopeLogDoc } from '../data/scopeLog'
+import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, type AnatomyNotes } from './anatomyNotes'
+import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './experience'
+import { HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
+import { DEFAULT_MONEY, MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, type MoneyDoc } from './money'
+import { ROOMS_DOC_KEY, ROOMS_STORAGE_KEY, parseRooms, putRoom, removeRoom, type RoomsDoc } from './rooms'
+import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, addMemory, parseMemory, replaceMemory, type StudyMemory } from './studyMemory'
+import { DEFAULT_SWEET, SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, type SweetDoc } from './sweet'
 
 /**
  * The synced documents that go into the full backup besides the roster, surgeons, instrument
@@ -14,6 +14,7 @@ import { DEFAULT_SWEET, SWEET_STORAGE_KEY, parseSweet, type SweetDoc } from './s
  * device directly, so a page does not have to be open for its document to be saved or restored.
  */
 interface DocSpec<T> {
+  docKey: string
   storageKey: string
   parse: (raw: unknown) => T
   /** Anything worth keeping; an untouched document stays out of the file */
@@ -49,6 +50,7 @@ function restoreScope(mine: ScopeLogDoc, file: ScopeLogDoc): ScopeLogDoc {
 }
 
 const rooms: DocSpec<RoomsDoc> = {
+  docKey: ROOMS_DOC_KEY,
   storageKey: ROOMS_STORAGE_KEY,
   parse: parseRooms,
   has: (d) => !sameAs(d.rooms, parseRooms(null).rooms),
@@ -65,6 +67,7 @@ const rooms: DocSpec<RoomsDoc> = {
 }
 
 const experience: DocSpec<ExperienceDoc> = {
+  docKey: EXPERIENCE_DOC_KEY,
   storageKey: EXPERIENCE_STORAGE_KEY,
   parse: parseExperience,
   has: (d) => d.entries.length > 0,
@@ -73,6 +76,7 @@ const experience: DocSpec<ExperienceDoc> = {
 }
 
 const handover: DocSpec<HandoverDoc> = {
+  docKey: HANDOVER_DOC_KEY,
   storageKey: HANDOVER_STORAGE_KEY,
   parse: parseHandover,
   has: (d) => d.notes.length > 0,
@@ -81,6 +85,7 @@ const handover: DocSpec<HandoverDoc> = {
 }
 
 const money: DocSpec<MoneyDoc> = {
+  docKey: MONEY_DOC_KEY,
   storageKey: MONEY_STORAGE_KEY,
   parse: parseMoney,
   has: (d) => !sameAs(d, DEFAULT_MONEY),
@@ -93,14 +98,16 @@ const money: DocSpec<MoneyDoc> = {
 }
 
 const anatomyNotes: DocSpec<AnatomyNotes> = {
+  docKey: ANATOMY_NOTES_DOC_KEY,
   storageKey: ANATOMY_NOTES_STORAGE_KEY,
   parse: parseAnatomyNotes,
   has: (d) => Object.keys(d.notes).length > 0,
   label: (d) => `โน้ตกายวิภาค ${Object.keys(d.notes).length} เรื่อง`,
-  merge: (mine, file) => ({ notes: { ...mine.notes, ...file.notes } }),
+  merge: (mine, file) => ({ notes: { ...mine.notes, ...file.notes }, v: 2 }),
 }
 
 const scopeLog: DocSpec<ScopeLogDoc> = {
+  docKey: SCOPE_LOG_DOC_KEY,
   storageKey: SCOPE_LOG_KEY,
   parse: parseScopeLog,
   has: (d) => d.entries.length > 0,
@@ -114,6 +121,7 @@ const scopeLog: DocSpec<ScopeLogDoc> = {
 }
 
 const sweet: DocSpec<SweetDoc> = {
+  docKey: SWEET_DOC_KEY,
   storageKey: SWEET_STORAGE_KEY,
   parse: parseSweet,
   has: (d) => !sameAs(d, DEFAULT_SWEET),
@@ -122,15 +130,17 @@ const sweet: DocSpec<SweetDoc> = {
 }
 
 const study: DocSpec<StudyMemory> = {
+  docKey: STUDY_DOC_KEY,
   storageKey: STUDY_STORAGE_KEY,
   parse: parseMemory,
   has: (d) => Object.keys(d.cards).length > 0,
   label: (d) => `ความจำแฟลชการ์ด ${Object.keys(d.cards).length} ใบ`,
-  merge: mergeMemory,
+  merge: addMemory,
+  replace: (mine, file) => replaceMemory(mine, file, Date.now()),
 }
 
 const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet, study }
-type DocName = keyof typeof SPECS
+export type DocName = keyof typeof SPECS
 const NAMES = Object.keys(SPECS) as DocName[]
 const specOf = (name: DocName) => SPECS[name] as unknown as DocSpec<unknown>
 
@@ -156,6 +166,24 @@ const readLocal = (storageKey: string): unknown => {
   }
 }
 
+/**
+ * Download the documents this device has no copy of yet: before a backup, which would lack them,
+ * and before an import, which would replace the cloud's copy without having seen it.
+ * Returns those that could not be asked for.
+ */
+export async function fetchMissingDocs(names: DocName[] = NAMES): Promise<DocName[]> {
+  const got = await Promise.all(names.map((name) => fetchCloudDoc(specOf(name).docKey, specOf(name).storageKey, specOf(name).parse)))
+  return names.filter((_, i) => !got[i])
+}
+
+export const docNames = (docs: BackupDocs): DocName[] => NAMES.filter((name) => docs[name] !== undefined)
+
+const TITLES: Record<DocName, string> = {
+  rooms: 'ห้อง', experience: 'ประสบการณ์', handover: 'โน้ตส่งเวร', money: 'การเงิน', scopeLog: 'สถิติส่องกล้อง',
+  anatomyNotes: 'โน้ตกายวิภาค', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด',
+}
+export const docTitles = (names: DocName[]): string[] => names.map((name) => TITLES[name])
+
 /** Everything on this device that belongs in the backup */
 export const collectDocs = (): BackupDocs => pick((name) => readLocal(specOf(name).storageKey))
 
@@ -164,7 +192,7 @@ export const readDocs = (raw: unknown): BackupDocs =>
   raw && typeof raw === 'object' ? pick((name) => (raw as Record<string, unknown>)[name]) : {}
 
 export const docLabels = (docs: BackupDocs): string[] =>
-  NAMES.filter((name) => docs[name] !== undefined).map((name) => specOf(name).label(docs[name]))
+  docNames(docs).map((name) => specOf(name).label(docs[name]))
 
 /**
  * Put the file's documents on this device (they sync from there). What the file lacks stays.

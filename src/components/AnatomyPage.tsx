@@ -8,10 +8,7 @@ import {
 } from './ColonGuide'
 import type { Flashcard } from '../utils/flashcardDeck'
 import { cardsForSystem } from '../utils/anatomyCards'
-import { useCloudDoc } from '../hooks/useCloudDoc'
-import {
-  ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, withNote,
-} from '../utils/anatomyNotes'
+import { withNote, type AnatomyNotes } from '../utils/anatomyNotes'
 import {
   BODY_PARTS, BODY_SYSTEMS, PART_BY_ID, SYSTEM_BY_ID, hasView, partsIn,
   type BodyPart, type BodyView, type SystemId,
@@ -41,6 +38,8 @@ const isPhone = () => window.matchMedia(PHONE).matches
 type SearchHit = { kind: 'part'; part: BodyPart } | { kind: 'scenario'; scenario: LoopScenario }
 
 interface AnatomyPageProps {
+  notes: AnatomyNotes
+  onNotesChange: (fn: (prev: AnatomyNotes) => AnatomyNotes) => void
   onStudy: (title: string, cards: Flashcard[]) => void
   /** Open on this system (and remember it), e.g. the colon guide from the scope helper */
   initialSystem?: SystemId
@@ -51,7 +50,7 @@ interface AnatomyPageProps {
 }
 
 /** A tappable schematic body: pick a system, tap a structure, read what it is and why it matters */
-export function AnatomyPage({ onStudy, initialSystem, initialOpenId, onOpenScope }: AnatomyPageProps) {
+export function AnatomyPage({ notes, onNotesChange, onStudy, initialSystem, initialOpenId, onOpenScope }: AnatomyPageProps) {
   // Where a search result points, if it came from one
   const startPart = initialOpenId ? PART_BY_ID.get(initialOpenId) : undefined
   const startScenario = initialOpenId ? SCENARIO_BY_ID.get(initialOpenId) : undefined
@@ -71,8 +70,6 @@ export function AnatomyPage({ onStudy, initialSystem, initialOpenId, onOpenScope
   const sheetRef = useRef<HTMLElement>(null)
   const tabRefs = useRef(new Map<SystemId, HTMLButtonElement>())
   const swipe = useRef<{ y: number; id: number } | null>(null)
-  const { value: notesDoc, update: updateNotes } =
-    useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
 
   const sys = SYSTEM_BY_ID.get(system)!
   const isColon = system === 'colon'
@@ -224,8 +221,8 @@ export function AnatomyPage({ onStudy, initialSystem, initialOpenId, onOpenScope
     }
   }
 
-  const noteFor = (key: string) => notesDoc.notes[key] ?? ''
-  const setNote = (key: string, text: string) => updateNotes((prev) => withNote(prev, key, text))
+  const noteFor = (key: string) => notes.notes[key] ?? ''
+  const setNote = (key: string, text: string) => onNotesChange((prev) => withNote(prev, key, text))
 
   const sides: [string, string] = view === 'front' ? ['ขวา', 'ซ้าย'] : ['ซ้าย', 'ขวา']
   const position = scenario

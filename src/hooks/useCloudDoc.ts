@@ -37,14 +37,29 @@ function flag(key: string, on?: boolean): boolean {
 const DOC_WRITTEN_EVENT = 'nurse-doc-written'
 
 /**
- * Write a document from outside its page (importing a backup). A page showing it takes it over
- * at once; otherwise it is uploaded the next time its page opens. False when it did not fit.
+ * Write a document from outside its page (importing a backup). The useCloudDoc holding it takes
+ * it over and uploads it at once. False when it did not fit.
  */
 export function writeCloudDoc(storageKey: string, value: unknown): boolean {
   if (!writeLocal(storageKey, value)) return false
   if (isSupabaseEnabled()) flag(`${storageKey}-pending`, true)
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(DOC_WRITTEN_EVENT, { detail: storageKey }))
   return true
+}
+
+/**
+ * Make sure this device has its copy of a document before it is read or written outside its hook:
+ * a device signed in a moment ago may not have it yet. False when the cloud could not be asked.
+ */
+export async function fetchCloudDoc(docKey: string, storageKey: string, parse: (raw: unknown) => unknown): Promise<boolean> {
+  const has = () => localStorage.getItem(storageKey) !== null
+  if (!isSupabaseEnabled() || has()) return true
+  const owner = getCurrentUserId()
+  if (!owner) return false
+  const result = await downloadUserDoc(owner, docKey)
+  if (!result.ok) return result.missingTable
+  // Its hook may have written it in the meantime
+  return !result.data || has() || writeLocal(storageKey, parse(result.data.data))
 }
 
 /**
