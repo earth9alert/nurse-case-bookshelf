@@ -14,10 +14,14 @@ function readLocal<T>(storageKey: string, parse: (raw: unknown) => T): T {
   }
 }
 
-function writeLocal(key: string, value: unknown) {
+/** False when the device's storage is full */
+function writeLocal(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value))
-  } catch { /* ignore */ }
+    return true
+  } catch {
+    return false
+  }
 }
 
 function flag(key: string, on?: boolean): boolean {
@@ -27,6 +31,20 @@ function flag(key: string, on?: boolean): boolean {
     else localStorage.removeItem(key)
   } catch { /* ignore */ }
   return Boolean(on)
+}
+
+/** Window event: a document was written outside its page (detail: its storage key) */
+const DOC_WRITTEN_EVENT = 'nurse-doc-written'
+
+/**
+ * Write a document from outside its page (importing a backup). A page showing it takes it over
+ * at once; otherwise it is uploaded the next time its page opens. False when it did not fit.
+ */
+export function writeCloudDoc(storageKey: string, value: unknown): boolean {
+  if (!writeLocal(storageKey, value)) return false
+  if (isSupabaseEnabled()) flag(`${storageKey}-pending`, true)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(DOC_WRITTEN_EVENT, { detail: storageKey }))
+  return true
 }
 
 /**
@@ -155,15 +173,26 @@ export function useCloudDoc<T>(
   }, [cloud, pull])
 
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== storageKey) return
+    const reload = () => {
       const next = readLocal(storageKey, parse)
       valueRef.current = next
       setValue(next)
     }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === storageKey) reload()
+    }
+    const onWritten = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== storageKey) return
+      reload()
+      void push()
+    }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [parse, storageKey])
+    window.addEventListener(DOC_WRITTEN_EVENT, onWritten)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener(DOC_WRITTEN_EVENT, onWritten)
+    }
+  }, [parse, push, storageKey])
 
   const update = useCallback((fn: (prev: T) => T) => {
     const next = fn(valueRef.current)

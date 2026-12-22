@@ -1,77 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_CATEGORIES, type Category } from '../types/case'
+import { useCallback, useState } from 'react'
+import type { Category } from '../types/case'
+import {
+  ROOMS_DOC_KEY, ROOMS_STORAGE_KEY, mergeRooms, migrateLegacyRooms, moveRoom, parseRooms, putRoom, removeRoom,
+} from '../utils/rooms'
+import { useCloudDoc } from './useCloudDoc'
 
-const STORAGE_KEY = 'nurse-case-bookshelf-categories'
-
-function loadCategories(): Category[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const valid = (parsed as unknown[]).filter(
-          (c): c is Category =>
-            typeof c === 'object' &&
-            c !== null &&
-            typeof (c as Record<string, unknown>).id === 'string' &&
-            typeof (c as Record<string, unknown>).name === 'string' &&
-            typeof (c as Record<string, unknown>).color === 'string' &&
-            typeof (c as Record<string, unknown>).icon === 'string',
-        )
-        if (valid.length > 0) return valid
-      }
-    }
-  } catch {
-    // fall through
-  }
-  return DEFAULT_CATEGORIES
-}
-
-function saveCategories(cats: Category[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cats))
-  } catch (err) {
-    console.warn('[useCategories] Could not persist:', err)
-  }
-}
-
+/** The rooms: on this device, and synced with the account */
 export function useCategories() {
-  const [categories, setCategories] = useState<Category[]>(loadCategories)
+  useState(migrateLegacyRooms) // before the first read below, once
+  const { value, update } = useCloudDoc(ROOMS_DOC_KEY, ROOMS_STORAGE_KEY, parseRooms, true, mergeRooms)
 
-  // Rooms change rarely and the list is tiny: save right away, so a room created just
-  // before the app is closed is not lost
-  useEffect(() => {
-    saveCategories(categories)
-  }, [categories])
+  const upsertCategory = useCallback((cat: Category) => update((prev) => putRoom(prev, cat, Date.now())), [update])
+  const deleteCategory = useCallback((id: string) => update((prev) => removeRoom(prev, id, Date.now())), [update])
+  const reorderCategories = useCallback(
+    (from: number, to: number) => update((prev) => moveRoom(prev, from, to, Date.now())),
+    [update],
+  )
 
-  const upsertCategory = useCallback((cat: Category) => {
-    setCategories((prev) => {
-      const idx = prev.findIndex((c) => c.id === cat.id)
-      if (idx >= 0) {
-        const next = [...prev]
-        next[idx] = cat
-        return next
-      }
-      return [...prev, cat]
-    })
-  }, [])
-
-  const deleteCategory = useCallback((id: string) => {
-    setCategories((prev) => prev.filter((c) => c.id !== id))
-  }, [])
-
-  const resetToDefault = useCallback(() => {
-    setCategories(DEFAULT_CATEGORIES)
-  }, [])
-
-  const reorderCategories = useCallback((fromIndex: number, toIndex: number) => {
-    setCategories((prev) => {
-      const next = [...prev]
-      const [moved] = next.splice(fromIndex, 1)
-      next.splice(toIndex, 0, moved)
-      return next
-    })
-  }, [])
-
-  return { categories, upsertCategory, deleteCategory, resetToDefault, reorderCategories }
+  return { categories: value.rooms as Category[], upsertCategory, deleteCategory, reorderCategories }
 }

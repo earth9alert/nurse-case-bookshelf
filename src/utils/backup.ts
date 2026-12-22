@@ -8,6 +8,7 @@ import { parseSurgeons, type SurgeonNote } from './surgeons'
 import { parseInstrumentSets, type InstrumentSet } from './instruments'
 import { DEFAULT_LICENSE, parseLicense, type LicenseDoc } from './license'
 import { DEFAULT_WORKOUT_DOC, parseWorkoutDoc, type WorkoutDoc } from './workout'
+import { collectDocs, readDocs, type BackupDocs } from './backupDocs'
 
 /** Shift schedule as stored in a backup file */
 export interface ScheduleBackup {
@@ -64,6 +65,8 @@ export interface BackupFile {
   instruments?: InstrumentSet[]
   license?: LicenseDoc
   workouts?: WorkoutDoc
+  /** Rooms, experience, handover, money… (added later; see backupDocs.ts) */
+  docs?: BackupDocs
 }
 
 // ── Export (without images for readability) ──────────────────────────────
@@ -110,13 +113,19 @@ export function exportBackupReadable(cases: SurgicalCase[], schedule?: ScheduleB
 
 // ── Export ───────────────────────────────────────────────────────────────────
 
-export function exportBackup(cases: SurgicalCase[], schedule?: ScheduleBackup): string {
-  const payload: BackupFile = {
+export function buildBackup(cases: SurgicalCase[], schedule?: ScheduleBackup, docs: BackupDocs = {}): BackupFile {
+  return {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     cases,
     ...scheduleFields(schedule),
+    ...(Object.keys(docs).length ? { docs } : {}),
   }
+}
+
+/** With the schedule: the full backup, with every synced document. Without it: the cases alone */
+export function exportBackup(cases: SurgicalCase[], schedule?: ScheduleBackup): string {
+  const payload = buildBackup(cases, schedule, schedule ? collectDocs() : {})
 
   const json = JSON.stringify(payload, null, 2)
   const blob = new Blob([json], { type: 'application/json' })
@@ -172,9 +181,10 @@ export interface ImportResult {
   ok: true
   cases: SurgicalCase[]
   skipped: number
-  /** Work schedule in the file, or null when it has none */
   /** Shift schedule in the file, or null when it has none */
   schedule: ScheduleBackup | null
+  /** Rooms, experience, handover, money… in the file */
+  docs: BackupDocs
 }
 
 export interface ImportError {
@@ -212,6 +222,7 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
   // Accept both the versioned backup format and a plain array of cases
   let rawCases: unknown[]
   let schedule: ScheduleBackup | null = null
+  let docs: BackupDocs = {}
   if (Array.isArray(parsed)) {
     rawCases = parsed
   } else if (
@@ -222,6 +233,7 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
   ) {
     rawCases = (parsed as BackupFile).cases
     const p = parsed as Record<string, unknown>
+    docs = readDocs(p.docs)
     const shifts = parseShiftMap(p.shifts)
     const extras = parseExtrasMap(p.shiftExtras)
     const settings = p.shiftSettings ? parseSettings(p.shiftSettings) : null
@@ -263,9 +275,9 @@ export async function importBackup(file: File): Promise<ImportResult | ImportErr
     }
   }
 
-  if (valid.length === 0 && !schedule) {
+  if (valid.length === 0 && !schedule && Object.keys(docs).length === 0) {
     return { ok: false, message: `ไม่พบเคสที่ถูกต้องในไฟล์ (ถูกข้าม ${skipped} รายการ)` }
   }
 
-  return { ok: true, cases: valid, skipped, schedule }
+  return { ok: true, cases: valid, skipped, schedule, docs }
 }

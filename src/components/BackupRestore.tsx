@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { SurgicalCase } from '../types/case'
 import { LOCAL_BACKUP_KEY, type SyncStatus } from '../hooks/useCases'
 import { exportBackup, exportBackupReadable, importBackup } from '../utils/backup'
@@ -8,6 +8,7 @@ import { ACCOUNT_SETTINGS_EVENT } from '../utils/account'
 import { SWEET_SETTINGS_EVENT } from '../utils/sweet'
 import { getCurrentUserId } from '../hooks/useSupabase'
 import type { ScheduleBackup } from '../utils/backup'
+import { applyDocs, docLabels, type BackupDocs } from '../utils/backupDocs'
 
 interface BackupRestoreProps {
   cases: SurgicalCase[]
@@ -23,9 +24,9 @@ interface BackupRestoreProps {
 
 type ImportState =
   | { status: 'idle' }
-  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; schedule: ScheduleBackup | null }
+  | { status: 'confirm'; cases: SurgicalCase[]; skipped: number; fileName: string; schedule: ScheduleBackup | null; docs: BackupDocs }
   | { status: 'error'; message: string }
-  | { status: 'success'; count: number; shiftDays: number }
+  | { status: 'success'; count: number; shiftDays: number; docs: string[]; left: string[] }
 
 type ExportState =
   | { status: 'idle' }
@@ -116,7 +117,7 @@ export function BackupRestore({
     }
 
     try {
-      // Only the case cache — categories, theme and reading settings live only on this device
+      // Only the case cache: theme and reading settings live only on this device
       localStorage.removeItem('nurse-case-bookshelf-cases')
       localStorage.removeItem('nurse-case-bookshelf-cases_minimal')
       console.log('[BackupRestore] ✓ Cleared all local storage')
@@ -145,6 +146,7 @@ export function BackupRestore({
       skipped: result.skipped,
       fileName: file.name,
       schedule: result.schedule,
+      docs: result.docs,
     })
   }
 
@@ -153,15 +155,31 @@ export function BackupRestore({
     ? Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length
     : 0
 
-  /** Cases and the work schedule from the file. A file without cases never wipes the cases here. */
+  /** What the file holds, for the import dialog */
+  const found: string[] = []
+  if (importState.status === 'confirm') {
+    const s = importState.schedule
+    found.push(`${importState.cases.length} เคส`)
+    if (fileShiftDays > 0) found.push(`ตารางเวร ${fileShiftDays} วัน`)
+    if (s?.surgeons?.length) found.push(`โน้ตหมอ ${s.surgeons.length} คน`)
+    if (s?.instruments?.length) found.push(`เซ็ตเครื่องมือ ${s.instruments.length} เซ็ต`)
+    if (s?.license) found.push(`ใบประกอบ / CNEU ${s.license.entries.length} รายการ`)
+    if (s?.workouts) found.push(`บันทึกวิ่งลู่ ${s.workouts.log.length} ครั้ง`)
+    found.push(...docLabels(importState.docs))
+  }
+
+  /** Everything from the file. A file without cases never wipes the cases here. */
   const applyImport = (merge: boolean) => {
     if (importState.status !== 'confirm') return
     if (importState.cases.length > 0) onImport(importState.cases, merge)
     if (importState.schedule) onImportSchedule(importState.schedule, merge)
+    const applied = applyDocs(importState.docs, merge)
     setImportState({
       status: 'success',
       count: importState.cases.length,
       shiftDays: importState.schedule ? Object.keys({ ...importState.schedule.shifts, ...importState.schedule.extras }).length : 0,
+      docs: docLabels(applied),
+      left: docLabels(importState.docs).filter((label) => !docLabels(applied).includes(label)),
     })
   }
 
@@ -171,7 +189,8 @@ export function BackupRestore({
     // Navigate to lobby after 1.5s
     setTimeout(() => {
       onNavigate?.('lobby')
-      setImportState({ status: 'idle' })
+      // A warning about something left out stays until it is closed
+      setImportState((s) => (s.status === 'success' && s.left.length > 0 ? s : { status: 'idle' }))
     }, 1500)
   }
 
@@ -181,7 +200,8 @@ export function BackupRestore({
     // Navigate to lobby after 1.5s
     setTimeout(() => {
       onNavigate?.('lobby')
-      setImportState({ status: 'idle' })
+      // A warning about something left out stays until it is closed
+      setImportState((s) => (s.status === 'success' && s.left.length > 0 ? s : { status: 'idle' }))
     }, 1500)
   }
 
@@ -222,7 +242,7 @@ export function BackupRestore({
             <div className="sheet__list">
               <button type="button" className="sheet__item" onClick={() => { handleExport(); onClose() }}>
                 <span className="sheet__item-icon" aria-hidden="true"><Icon name="download" /></span>
-                <span><strong>สำรองแบบเต็ม</strong><small>ไฟล์ JSON พร้อมรูปภาพและตารางเวร — ใช้กู้คืนได้ครบ</small></span>
+                <span><strong>สำรองแบบเต็ม</strong><small>เคสพร้อมรูป ห้อง ตารางเวร โน้ต และการเงิน ใช้กู้คืนได้ · มีข้อมูลส่วนตัว ไม่ควรส่งต่อ</small></span>
               </button>
               <button type="button" className="sheet__item" onClick={() => { handleExportReadable(); onClose() }}>
                 <span className="sheet__item-icon" aria-hidden="true"><Icon name="fileText" /></span>
@@ -375,14 +395,7 @@ export function BackupRestore({
             <h3 id="backup-confirm-title">นำเข้าข้อมูล</h3>
             <p className="backup-modal__file">📄 {importState.fileName}</p>
             <p>
-              พบ <strong>{importState.cases.length} เคส</strong>
-              {importState.schedule && (
-                <>{fileShiftDays > 0 && <> และ<strong>ตารางเวร {fileShiftDays} วัน</strong></>}
-                  {importState.schedule.surgeons?.length ? <> และ<strong>โน้ตหมอ {importState.schedule.surgeons.length} คน</strong></> : null}
-                  {importState.schedule.instruments?.length ? <> และ<strong>เซ็ตเครื่องมือ {importState.schedule.instruments.length} เซ็ต</strong></> : null}
-                  {importState.schedule.license ? <> และ<strong>ข้อมูลใบประกอบ / CNEU {importState.schedule.license.entries.length} รายการ</strong></> : null}
-                  {importState.schedule.workouts ? <> และ<strong>บันทึกวิ่งลู่ {importState.schedule.workouts.log.length} ครั้ง</strong></> : null}</>
-              )}
+              ในไฟล์มี {found.map((label, i) => <Fragment key={label}>{i > 0 && ' · '}<strong>{label}</strong></Fragment>)}
               {importState.skipped > 0 && (
                 <span className="backup-modal__skipped"> (ข้ามไป {importState.skipped} รายการที่ไม่ถูกต้อง)</span>
               )}
@@ -428,7 +441,9 @@ export function BackupRestore({
             ✅ นำเข้า {[
               importState.count > 0 ? `${importState.count} เคส` : '',
               importState.shiftDays > 0 ? `ตารางเวร ${importState.shiftDays} วัน` : '',
-            ].filter(Boolean).join(' และ ')} เรียบร้อยแล้ว
+              ...importState.docs,
+            ].filter(Boolean).join(' · ')} เรียบร้อยแล้ว
+            {importState.left.length > 0 && <> · ⚠️ พื้นที่ในเครื่องเต็ม ไม่ได้นำเข้า {importState.left.join(' · ')}</>}
           </span>
           <button type="button" onClick={handleDismiss} aria-label="ปิด">✕</button>
         </div>
