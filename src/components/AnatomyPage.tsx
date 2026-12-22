@@ -70,20 +70,26 @@ interface AnatomyPageProps {
   onStudy: (title: string, cards: Flashcard[]) => void
   /** Open on this system (and remember it), e.g. the colon guide from the scope helper */
   initialSystem?: SystemId
+  /** Structure or loop scenario to show on arrival (from a search result) */
+  initialOpenId?: string
   /** The colonoscopy helper: timer, Boston score, specimen jars */
   onOpenScope?: () => void
 }
 
 /** A tappable schematic body: pick a system, tap a structure, read what it is and why it matters */
-export function AnatomyPage({ onStudy, initialSystem, onOpenScope }: AnatomyPageProps) {
+export function AnatomyPage({ onStudy, initialSystem, initialOpenId, onOpenScope }: AnatomyPageProps) {
+  // Where a search result points, if it came from one
+  const startPart = initialOpenId ? PART_BY_ID.get(initialOpenId) : undefined
+  const startScenario = initialOpenId ? SCENARIO_BY_ID.get(initialOpenId) : undefined
   const [system, setSystemState] = useState<SystemId>(() => {
-    if (!initialSystem) return loadSystem()
-    try { localStorage.setItem(SYSTEM_KEY, initialSystem) } catch { /* ignore */ }
-    return initialSystem
+    const start = startPart?.system ?? (startScenario ? 'colon' : initialSystem)
+    if (!start) return loadSystem()
+    try { localStorage.setItem(SYSTEM_KEY, start) } catch { /* ignore */ }
+    return start
   })
-  const [view, setView] = useState<BodyView>(() => (hasView(loadSystem(), 'front') ? 'front' : 'back'))
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [scenarioId, setScenarioId] = useState<string | null>(null)
+  const [view, setView] = useState<BodyView>(() => (startPart ? firstView(startPart) : hasView(loadSystem(), 'front') ? 'front' : 'back'))
+  const [selectedId, setSelectedId] = useState<string | null>(startPart?.id ?? null)
+  const [scenarioId, setScenarioId] = useState<string | null>(startScenario?.id ?? null)
   const [depth, setDepth] = useState(0)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState(false)

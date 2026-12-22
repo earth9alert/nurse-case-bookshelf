@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { ToolArt } from './ToolArt'
 import { DocSyncStatus } from './DocSyncStatus'
@@ -20,19 +20,28 @@ const shortDay = (key: string) => keyDate(key).toLocaleDateString('th-TH', { day
 const monthLabel = (key: string) => keyDate(`${key.slice(0, 7)}-01`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
 
 /** Which operations she has been part of, and how many times in each role */
-export function ExperienceLog({ doc, status, onChange, caseOptions, extras, onOpenCase }: {
+export function ExperienceLog({ doc, status, onChange, caseOptions, extras, onOpenCase, initialEntryId }: {
   doc: ExperienceDoc
   status: CloudDocStatus
   onChange: (fn: (prev: ExperienceDoc) => ExperienceDoc) => void
   caseOptions: CaseOption[]
   extras: ExtrasMap
   onOpenCase: (id: string) => void
+  /** Entry to show on arrival (from a search result) */
+  initialEntryId?: string
 }) {
   const today = dayKey(new Date())
   const thisYear = Number(today.slice(0, 4))
-  const [year, setYear] = useState(thisYear)
+  const [year, setYear] = useState(() => {
+    const entry = doc.entries.find((e) => e.id === initialEntryId)
+    return entry ? Number(entry.date.slice(0, 4)) : thisYear
+  })
   const [draft, setDraft] = useState({ date: today, procedure: '', role: 'scrub' as ExperienceRole, note: '' })
   const [shown, setShown] = useState(PAGE)
+  const entryRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (initialEntryId) entryRef.current?.scrollIntoView({ block: 'center' })
+  }, [initialEntryId])
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -110,7 +119,8 @@ export function ExperienceLog({ doc, status, onChange, caseOptions, extras, onOp
     }
   }
 
-  const visible = yearEntries.slice(0, shown)
+  // As many as asked for, and at least down to the entry she came for
+  const visible = yearEntries.slice(0, Math.max(shown, yearEntries.findIndex((e) => e.id === initialEntryId) + 1))
   const top = tally[0]?.total ?? 0
 
   return (
@@ -241,7 +251,7 @@ export function ExperienceLog({ doc, status, onChange, caseOptions, extras, onOp
                 const newMonth = i === 0 || visible[i - 1].date.slice(0, 7) !== e.date.slice(0, 7)
                 const role = ROLES.find((r) => r.id === e.role)
                 return (
-                  <li key={e.id}>
+                  <li key={e.id} ref={e.id === initialEntryId ? entryRef : undefined} className={e.id === initialEntryId ? 'is-found' : undefined}>
                     {newMonth && <h3 className="xp__month">{monthLabel(e.date)}</h3>}
                     <div className="xp__entry">
                       <span className="xp__entry-date">{shortDay(e.date)}</span>
@@ -267,9 +277,9 @@ export function ExperienceLog({ doc, status, onChange, caseOptions, extras, onOp
                 )
               })}
             </ul>
-            {yearEntries.length > shown && (
-              <button type="button" className="shifts__action shifts__action--ghost xp__more" onClick={() => setShown((n) => n + PAGE)}>
-                ดูเพิ่ม ({yearEntries.length - shown})
+            {yearEntries.length > visible.length && (
+              <button type="button" className="shifts__action shifts__action--ghost xp__more" onClick={() => setShown(visible.length + PAGE)}>
+                ดูเพิ่ม ({yearEntries.length - visible.length})
               </button>
             )}
           </section>

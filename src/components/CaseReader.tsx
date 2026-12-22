@@ -34,6 +34,8 @@ interface CaseReaderProps {
   /** Instrument sets linked to this case */
   instrumentSets?: { id: string; name: string; items: number }[]
   onOpenSet?: (id: string) => void
+  /** Start at this section (from a search result) */
+  initialSection?: string
 }
 
 /** What read-aloud says for a section: its title, then its text (equipment: each list) */
@@ -403,10 +405,12 @@ function EquipmentList({
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays, instrumentSets, onOpenSet }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays, instrumentSets, onOpenSet, initialSection }: CaseReaderProps) {
   const readAloud = useReadAloud()
   const wakeLock = useWakeLock()
-  const [activeSection, setActiveSection] = useState<SectionKey>('dx')
+  const [activeSection, setActiveSection] = useState<SectionKey>(
+    () => SECTIONS.find((s) => s.key === initialSection)?.key ?? 'dx',
+  )
   const [readSections, setReadSections] = useState<Set<SectionKey>>(() => loadReadProgress(surgicalCase.id))
   const [readingSettings, setReadingSettings] = useState<ReadingSettings>(getInitialReadingSettings)
   const [isNotesOpen, setIsNotesOpen] = useState(false)

@@ -65,10 +65,12 @@ import './styles/anatomy.css'
 import './styles/art.css'
 import './styles/scope.css'
 import './styles/notes.css'
+import './styles/search.css'
 import './styles/touch.css'
 import { ToolArt } from './components/ToolArt'
 import { toolStyle, type ToolId } from './data/tools'
 import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
+import { matchesWords, queryWords, type SearchHit } from './utils/search'
 import type { SystemId } from './data/anatomy'
 
 // Heavy, rarely-opened screens are split out of the initial bundle, then fetched in idle moments
@@ -148,8 +150,6 @@ interface ConfirmState {
 
 const CLOSED_CONFIRM: ConfirmState = { isOpen: false, title: '', message: '', onConfirm: () => {} }
 
-const normalize = (s: string) => s.toLowerCase().trim()
-
 function loadSort(): SortMode {
   try {
     const v = localStorage.getItem(SORT_KEY)
@@ -170,6 +170,11 @@ function ReadBadge({ count }: { count: number }) {
       {done ? <><Icon name="check" size={13} /> อ่านครบ</> : `${count}/${TOTAL_SECTIONS}`}
     </span>
   )
+}
+
+/** Results show while typing, so Enter only puts the phone's keyboard away */
+const closeKeyboard = (e: React.KeyboardEvent) => {
+  if (e.key === 'Enter' && !e.nativeEvent.isComposing) (e.target as HTMLElement).blur()
 }
 
 function LoadingScreen() {
@@ -241,7 +246,6 @@ function App() {
   /** The day the prepare page opens at (yyyy-mm-dd); none: tomorrow */
   const [prepDay, setPrepDay] = useState<string | undefined>(undefined)
   const [countPreset, setCountPreset] = useState<CountPreset[] | undefined>(undefined)
-  const [openSetId, setOpenSetId] = useState<string | undefined>(undefined)
   const [reportMonth, setReportMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const surgeonNames = useMemo(
     () => [...new Set(surgeons.map((s) => s.name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')),
@@ -249,6 +253,8 @@ function App() {
   )
 
   const [view, setView] = useState<View>('lobby')
+  /** The item the current page opens at: a surgeon, a set, a section of the case… */
+  const [openId, setOpenId] = useState<string | undefined>()
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null)
   const [editingCase, setEditingCase] = useState<SurgicalCase | undefined>(undefined)
@@ -295,14 +301,15 @@ function App() {
     viewRef.current = view
   }, [view])
 
-  const navigate = useCallback((next: View) => {
+  const navigate = useCallback((next: View, itemId?: string) => {
     // Remember where this screen was scrolled to, so Back returns to the same place
     window.history.replaceState({ ...window.history.state, scrollY: window.scrollY }, '')
     const depth = (window.history.state?.depth ?? 0) + 1
-    window.history.pushState({ view: next, depth }, '')
+    window.history.pushState({ view: next, depth, itemId }, '')
     depthRef.current = depth
     runViewTransition(() => {
       setView(next)
+      setOpenId(itemId)
       window.scrollTo({ top: 0 })
     }, 'forward')
   }, [])
@@ -329,6 +336,7 @@ function App() {
       depthRef.current = depth
       const apply = () => {
         setView(next)
+        setOpenId(e.state?.itemId)
         if (next === 'lobby') {
           setActiveCategoryId(null)
           setRoomQuery('')
@@ -388,7 +396,7 @@ function App() {
 
   const activeCategory = categories.find((c) => c.id === activeCategoryId) ?? null
 
-  // Rooms are stored per device, so a case filed under a room made on another device has no
+  // Rooms are personal while cases are shared, so a case filed under someone else's room has no
   // room here. Show such cases in "ไม่ระบุหมวด" instead of hiding them.
   const knownCategoryIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories])
   const roomOf = useCallback(
@@ -407,9 +415,8 @@ function App() {
   }, [cases, activeCategoryId, sortMode, roomOf])
 
   const filteredRoomCases = useMemo(() => {
-    const q = normalize(roomQuery)
-    if (!q) return roomCases
-    return roomCases.filter((c) => normalize(c.title).includes(q) || normalize(c.subtitle).includes(q))
+    const words = queryWords(roomQuery)
+    return words.length ? roomCases.filter((c) => matchesWords(`${c.title} ${c.subtitle}`, words)) : roomCases
   }, [roomCases, roomQuery])
 
   const favoriteCases = useMemo(() => cases.filter((c) => c.isFavorite), [cases])
@@ -461,11 +468,12 @@ function App() {
     navigate('room')
   }
 
-  const openCase = (surgicalCase: SurgicalCase) => {
+  /** `section`: the part of the case to start at */
+  const openCase = (surgicalCase: SurgicalCase, section?: string) => {
     setSelectedCaseId(surgicalCase.id)
     setActiveCategoryId(roomOf(surgicalCase))
     addRecent(surgicalCase)
-    navigate('read')
+    navigate('read', section)
   }
 
   const openCaseById = (id: string) => {
@@ -481,9 +489,34 @@ function App() {
 
   const setsForCase = (caseId: string) => instrumentSets.filter((s) => s.caseIds.includes(caseId))
 
-  const openInstruments = (setId?: string) => {
-    setOpenSetId(setId)
-    navigate('instruments')
+  const openInstruments = (setId?: string) => navigate('instruments', setId)
+
+  /** Open a tool as from the home screen: at today, this month, nothing filled in */
+  const openTool = (id: ToolId) => {
+    if (id === 'count') return openCount()
+    if (id === 'prep') setPrepDay(undefined)
+    if (id === 'money') setMoneyMonth(undefined)
+    if (id === 'anatomy') setAnatomyStart(undefined)
+    navigate(id)
+  }
+
+  const openHit = ({ doc, target }: SearchHit) => {
+    switch (doc.kind) {
+      case 'tool': return openTool(doc.id as ToolId)
+      case 'room': return enterRoom(doc.id)
+      case 'case': {
+        const found = cases.find((c) => c.id === doc.id)
+        return found && openCase(found, target)
+      }
+      case 'surgeon': return navigate('surgeons', doc.id)
+      case 'instruments': return openInstruments(doc.id)
+      case 'suture': return navigate('sutures', doc.id)
+      case 'anatomy':
+        setAnatomyStart(undefined)
+        return navigate('anatomy', doc.id)
+      case 'handover': return navigate('handover', doc.id)
+      case 'experience': return navigate('experience', target ?? doc.id)
+    }
   }
 
   const openInstrumentQuiz = (sets: InstrumentSet[], title: string) => {
@@ -589,6 +622,7 @@ function App() {
       setView('lobby')
       setActiveCategoryId(null)
       setRoomQuery('')
+      setLobbyQuery('')
     }, 'back')
     depthRef.current = 0
     if (depth > 0) window.history.go(-depth)
@@ -679,9 +713,9 @@ function App() {
         {(view === 'lobby' || view === 'room') && (
           <div className="app-header__search">
             {view === 'lobby' ? (
-              <SearchBar query={lobbyQuery} onChange={setLobbyQuery} placeholder="ค้นหาเคส อุปกรณ์ ขั้นตอน… ทุกห้อง" id="lobby-search" />
+              <SearchBar query={lobbyQuery} onChange={setLobbyQuery} placeholder="ค้นหาทุกอย่างในแอป" id="lobby-search" onKeyDown={closeKeyboard} />
             ) : (
-              <SearchBar query={roomQuery} onChange={setRoomQuery} placeholder="ค้นหาในห้องนี้…" id="room-search" />
+              <SearchBar query={roomQuery} onChange={setRoomQuery} placeholder="ค้นหาในห้องนี้…" id="room-search" onKeyDown={closeKeyboard} />
             )}
             {view === 'room' && (
               <button type="button" className="btn-add-case" onClick={() => openEditor()}>
@@ -752,8 +786,12 @@ function App() {
               <SearchContent
                 query={lobbyQuery}
                 cases={cases}
-                categories={categories}
-                onSelectCase={openCase}
+                rooms={categories}
+                surgeons={surgeons}
+                sets={instrumentSets}
+                handover={handover}
+                experience={experience}
+                onOpen={openHit}
               />
 
               {!lobbyQuery.trim() && (
@@ -1027,6 +1065,7 @@ function App() {
         <CaseReader
           key={selectedCase.id}
           surgicalCase={selectedCase}
+          initialSection={openId}
           onUpdate={upsertCase}
           onToggleFavorite={() => toggleFavorite(selectedCase.id)}
           onEdit={() => openEditor(selectedCase)}
@@ -1072,7 +1111,7 @@ function App() {
           <YearSummary shifts={shifts} extras={shiftExtras} pay={shiftSettings.pay} caseOptions={caseOptions} onOpenCase={openCaseById} />
         )}
         {view === 'surgeons' && (
-          <SurgeonNotes surgeons={surgeons} status={surgeonsStatus} onChange={updateSurgeons} />
+          <SurgeonNotes surgeons={surgeons} status={surgeonsStatus} onChange={updateSurgeons} initialOpenId={openId} />
         )}
         {view === 'count' && <CountSheet initialCaseTitle={countCaseTitle} presetItems={countPreset} sets={instrumentSets} />}
         {view === 'instruments' && (
@@ -1084,7 +1123,7 @@ function App() {
             onOpenCase={openCaseById}
             onStudy={openInstrumentQuiz}
             onCount={(set) => openCount(set.name.trim() || 'เซ็ตเครื่องมือ', countItemsFrom([set]))}
-            initialOpenId={openSetId}
+            initialOpenId={openId}
           />
         )}
         {view === 'money' && (
@@ -1105,6 +1144,7 @@ function App() {
         {view === 'anatomy' && (
           <AnatomyPage
             initialSystem={anatomyStart}
+            initialOpenId={openId}
             onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
             onOpenScope={() => navigate('scope')}
           />
@@ -1134,6 +1174,7 @@ function App() {
             surgeons={surgeons}
             onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
             onOpenSurgeons={() => navigate('surgeons')}
+            initialOpenId={openId}
           />
         )}
         {view === 'experience' && (
@@ -1144,9 +1185,10 @@ function App() {
             caseOptions={caseOptions}
             extras={shiftExtras}
             onOpenCase={openCaseById}
+            initialEntryId={openId}
           />
         )}
-        {view === 'handover' && <HandoverNotes doc={handover} status={handoverStatus} onChange={updateHandover} shifts={shifts} />}
+        {view === 'handover' && <HandoverNotes doc={handover} status={handoverStatus} onChange={updateHandover} shifts={shifts} initialOpenId={openId} />}
         {view === 'scope' && <ScopeHelper onOpenGuide={() => { setAnatomyStart('colon'); navigate('anatomy') }} />}
         {view === 'report' && (
           <MonthReport

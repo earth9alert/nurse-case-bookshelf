@@ -15,6 +15,7 @@ export function SearchBar({ query, onChange, placeholder = 'ค้นหา...',
       <input
         id={id}
         type="search"
+        enterKeyHint="search"
         className="search-bar__input"
         value={query}
         onChange={(e) => onChange(e.target.value)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { ToolArt } from './ToolArt'
 import { matchesSurgeon, newSurgeon, type SurgeonNote } from '../utils/surgeons'
@@ -8,13 +8,16 @@ import { DocSyncStatus } from './DocSyncStatus'
 const isBlank = (s: SurgeonNote) => !s.name.trim() && !s.specialty.trim() && !s.gloves.trim() && !s.sutures.trim() && !s.notes.trim()
 
 /** Who likes what: one card per surgeon, tap to edit */
-export function SurgeonNotes({ surgeons, status, onChange }: {
+export function SurgeonNotes({ surgeons, status, onChange, initialOpenId }: {
   surgeons: SurgeonNote[]
   status: CloudDocStatus
   onChange: (fn: (prev: SurgeonNote[]) => SurgeonNote[]) => void
+  /** Card to open on arrival (from a search result) */
+  initialOpenId?: string
 }) {
   const [query, setQuery] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null)
+  const openRef = useRef<HTMLLIElement>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   const list = useMemo(
@@ -34,6 +37,10 @@ export function SurgeonNotes({ surgeons, status, onChange }: {
     setOpenId(null)
     setConfirmDelete(null)
   }
+
+  useEffect(() => {
+    if (initialOpenId) openRef.current?.scrollIntoView({ block: 'center' })
+  }, [initialOpenId])
 
   // Cards added but never filled in don't outlive the page (Back, Escape)
   useEffect(() => () => onChange((prev) => (prev.some(isBlank) ? prev.filter((s) => !isBlank(s)) : prev)), [onChange])
@@ -85,7 +92,7 @@ export function SurgeonNotes({ surgeons, status, onChange }: {
         {list.map((s) => {
           const open = s.id === openId
           return (
-            <li key={s.id} className={`surgeon${open ? ' is-open' : ''}`}>
+            <li key={s.id} ref={open ? openRef : undefined} className={`surgeon${open ? ' is-open' : ''}`}>
               {open ? (
                 <div className="surgeon__form">
                   <label>

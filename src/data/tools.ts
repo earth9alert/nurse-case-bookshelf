@@ -27,3 +27,39 @@ export const TOOL_TONE: Record<ToolId, string> = {
 
 /** Sets --tool for one tool's tile or page */
 export const toolStyle = (id: ToolId) => ({ '--tool': TOOL_TONE[id] }) as CSSProperties
+
+export interface ToolInfo {
+  /** Also the name of its page (View in App.tsx) */
+  id: ToolId
+  /** Short name under its picture */
+  label: string
+  /** Full name, for screen readers and search */
+  name: string
+  /** Other words it should be found by */
+  words: string
+}
+
+/** The tools on the home screen, in the order they are shown */
+export const HOME_TOOLS: ToolInfo[] = [
+  { id: 'prep', label: 'เตรียมเคส', name: 'เตรียมเคสวันที่จะเข้า', words: 'prepare พรุ่งนี้ จัดของ' },
+  { id: 'safety', label: 'เช็กลิสต์ผ่าตัด', name: 'เช็กลิสต์ผ่าตัดปลอดภัย WHO', words: 'checklist เช็คลิสต์ sign in time out sign out safety' },
+  { id: 'handover', label: 'ส่งเวร', name: 'โน้ตส่งเวร', words: 'handover รับเวร งานค้าง' },
+  { id: 'count', label: 'นับของ', name: 'นับของ', words: 'count gauze swab ผ้าซับ เข็ม เครื่องมือ' },
+  { id: 'instruments', label: 'เซ็ตเครื่องมือ', name: 'เซ็ตเครื่องมือ', words: 'instrument set เซต ถาด tray' },
+  { id: 'surgeons', label: 'โน้ตหมอ', name: 'โน้ตหมอ', words: 'surgeon ศัลยแพทย์ ถุงมือ preference' },
+  { id: 'sutures', label: 'ไหมและเข็ม', name: 'คู่มือไหมและเข็ม', words: 'suture needle ไหมเย็บ เบอร์ไหม' },
+  { id: 'experience', label: 'ประสบการณ์', name: 'สมุดบันทึกประสบการณ์', words: 'experience logbook จำนวนเคส' },
+  { id: 'license', label: 'ใบประกอบ', name: 'ใบประกอบ / CNEU', words: 'license ใบอนุญาต หน่วยคะแนน ต่ออายุ' },
+  { id: 'anatomy', label: 'กายวิภาค', name: 'กายวิภาค', words: 'anatomy ร่างกาย กระดูก กล้ามเนื้อ อวัยวะ' },
+  { id: 'scope', label: 'ส่องกล้อง', name: 'ช่วยส่องกล้อง', words: 'colonoscopy scope จับเวลา boston bbps ลำไส้' },
+  { id: 'workout', label: 'วิ่งลู่', name: 'วิ่งลู่', words: 'treadmill run workout ออกกำลังกาย ซ้อม' },
+  { id: 'money', label: 'การเงิน', name: 'การเงิน', words: 'money เงินเดือน รายได้ ภาษี เงินเก็บ ค่าเวร' },
+  { id: 'year', label: 'สรุปรายปี', name: 'สรุปรายปี', words: 'year ทั้งปี ชั่วโมง' },
+]
+
+/** Reached from a card on the home screen or from another page */
+export const MORE_TOOLS: ToolInfo[] = [
+  { id: 'shifts', label: 'ตารางเวร', name: 'ตารางเวร', words: 'roster shift ปฏิทิน เวรเช้า เวรบ่าย เวรดึก ot แจ้งเตือน' },
+  { id: 'weather', label: 'อากาศ', name: 'พยากรณ์อากาศ', words: 'weather ฝน ฝุ่น pm2.5 แดด' },
+  { id: 'report', label: 'ใบเบิก OT', name: 'ใบสรุปเบิก OT', words: 'report ค่าเวร เบิกเงิน พิมพ์' },
+]

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { NEEDLE_CODES, NEEDLE_POINTS, NEEDLE_SHAPES, SUTURE_SIZES, SUTURES, type NeedleFact, type Suture } from '../data/sutures'
 import type { SurgeonNote } from '../utils/surgeons'
@@ -56,15 +56,21 @@ function FactList({ title, facts }: { title: string; facts: NeedleFact[] }) {
 }
 
 /** Which suture is which, and which needle goes where */
-export function SutureGuide({ surgeons, onStudy, onOpenSurgeons }: {
+export function SutureGuide({ surgeons, onStudy, onOpenSurgeons, initialOpenId }: {
   surgeons: SurgeonNote[]
   onStudy: (title: string, cards: Flashcard[]) => void
   onOpenSurgeons: () => void
+  /** Suture to open on arrival, or 'needles' for that tab (from a search result) */
+  initialOpenId?: string
 }) {
-  const [tab, setTab] = useState<'sutures' | 'needles'>('sutures')
+  const [tab, setTab] = useState<'sutures' | 'needles'>(initialOpenId === 'needles' ? 'needles' : 'sutures')
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null)
+  const openRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (initialOpenId) openRef.current?.scrollIntoView({ block: 'center' })
+  }, [initialOpenId])
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -115,7 +121,7 @@ export function SutureGuide({ surgeons, onStudy, onOpenSurgeons }: {
               const open = s.id === openId
               const doctors = open ? surgeonsUsing(s, surgeons) : []
               return (
-                <li key={s.id} className={`suture${open ? ' is-open' : ''}${s.absorbable ? ' is-absorbable' : ''}`}>
+                <li key={s.id} ref={open ? openRef : undefined} className={`suture${open ? ' is-open' : ''}${s.absorbable ? ' is-absorbable' : ''}`}>
                   <button type="button" className="suture__head" aria-expanded={open} onClick={() => setOpenId(open ? null : s.id)}>
                     <span className="suture__kind">{s.absorbable ? 'ละลาย' : 'ไม่ละลาย'}</span>
                     <span className="suture__names">

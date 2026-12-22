@@ -24,13 +24,15 @@ function shiftNow(shifts: ShiftMap, today: string): HandoverShift {
 }
 
 /** What the next shift needs to know: work left, broken equipment, things to restock */
-export function HandoverNotes({ doc, status, onChange, shifts }: {
+export function HandoverNotes({ doc, status, onChange, shifts, initialOpenId }: {
   doc: HandoverDoc
   status: CloudDocStatus
   onChange: (fn: (prev: HandoverDoc) => HandoverDoc) => void
   shifts: ShiftMap
+  /** Note to open on arrival (from a search result) */
+  initialOpenId?: string
 }) {
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null)
   const [todoDraft, setTodoDraft] = useState('')
   const [copied, setCopied] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)

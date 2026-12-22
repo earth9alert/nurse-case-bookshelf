@@ -1,0 +1,110 @@
+/* ── Home search: results from the whole app ── */
+.search-results {
+  padding: 1rem;
+}
+
+.search-results__meta {
+  margin: 0 0 0.25rem;
+}
+
+.search-group + .search-group {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.search-group h2 {
+  margin: 0.25rem 0 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.search-group h2 span {
+  margin-left: 0.2rem;
+  font-weight: 500;
+}
+
+.search-hit {
+  align-items: flex-start;
+}
+
+.search-hit .case-list__dot {
+  flex: none;
+  align-self: stretch;
+  height: auto;
+  min-height: 36px;
+}
+
+.search-hit > svg {
+  flex: none;
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.search-hit__art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tool, var(--accent)) 13%, var(--surface));
+  font-size: 1.25rem;
+}
+
+.search-hit__text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.search-hit .search-hit__snippet {
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.search-hit__snippet b {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.search-hit mark {
+  border-radius: 4px;
+  background: color-mix(in srgb, #ffd54a 55%, transparent);
+  color: inherit;
+}
+
+[data-theme='dark'] .search-hit mark {
+  background: color-mix(in srgb, #ffd54a 32%, transparent);
+}
+
+[data-theme='dark'] .search-hit__snippet b {
+  color: var(--accent);
+}
+
+.search-group__more {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-theme='dark'] .search-group__more {
+  color: var(--accent);
+}
+
+/* The entry a search result opened */
+.xp__entries .is-found .xp__entry {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #ffd54a 22%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, #ffd54a 22%, transparent);
+}
