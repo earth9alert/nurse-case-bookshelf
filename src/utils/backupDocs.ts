@@ -5,6 +5,7 @@ import { EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './e
 import { HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
 import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney, type MoneyDoc } from './money'
 import { ROOMS_STORAGE_KEY, parseRooms, putRoom, removeRoom, type RoomsDoc } from './rooms'
+import { STUDY_STORAGE_KEY, mergeMemory, parseMemory, type StudyMemory } from './studyMemory'
 import { DEFAULT_SWEET, SWEET_STORAGE_KEY, parseSweet, type SweetDoc } from './sweet'
 
 /**
@@ -120,7 +121,15 @@ const sweet: DocSpec<SweetDoc> = {
   merge: (mine, file) => (sameAs(mine, DEFAULT_SWEET) ? file : mine),
 }
 
-const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet }
+const study: DocSpec<StudyMemory> = {
+  storageKey: STUDY_STORAGE_KEY,
+  parse: parseMemory,
+  has: (d) => Object.keys(d.cards).length > 0,
+  label: (d) => `ความจำแฟลชการ์ด ${Object.keys(d.cards).length} ใบ`,
+  merge: mergeMemory,
+}
+
+const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet, study }
 type DocName = keyof typeof SPECS
 const NAMES = Object.keys(SPECS) as DocName[]
 const specOf = (name: DocName) => SPECS[name] as unknown as DocSpec<unknown>

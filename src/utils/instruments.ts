@@ -142,17 +142,8 @@ export function starterSet(): InstrumentSet {
 
 const SET_COLOR = '#2b8fb3'
 
-function shuffle<T>(items: T[]): T[] {
-  const a = [...items]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
 /** Quiz cards: "what is this?" from each photo, and "what is it for?" from each use */
-export function instrumentCards(sets: InstrumentSet[], limit = 30): Flashcard[] {
+export function instrumentCards(sets: InstrumentSet[]): Flashcard[] {
   const cards: Flashcard[] = []
   for (const s of sets) {
     const base = { caseId: s.id, caseTitle: s.name.trim() || 'เซ็ตเครื่องมือ', color: SET_COLOR }
@@ -183,7 +174,7 @@ export function instrumentCards(sets: InstrumentSet[], limit = 30): Flashcard[] 
       }
     }
   }
-  return shuffle(cards).slice(0, limit)
+  return cards
 }
 
 /** Items for the count sheet from one or more sets; the same name across sets is added up */

@@ -713,3 +713,31 @@
 [data-theme='dark'] .editor-form__draft.is-warn {
   color: #f6b864;
 }
+
+/* ── Flashcards that remember: when the card comes back, on each button ── */
+.flashcards__btn > span {
+  display: grid;
+  justify-items: center;
+  line-height: 1.25;
+}
+
+.flashcards__btn small {
+  font-size: 0.78rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.flashcards__done .flashcards__next {
+  font-size: 0.92rem;
+}
+
+.lobby-hero__study.is-second {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--accent-dark);
+}
+
+[data-theme='dark'] .lobby-hero__study.is-second {
+  color: var(--accent);
+}

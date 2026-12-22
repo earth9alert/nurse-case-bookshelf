@@ -17,6 +17,7 @@ import { WEATHER_CACHE_KEY, WEATHER_SETTINGS_KEY } from './weather'
 import { SCOPE_LOG_KEY, SCOPE_STORAGE_KEY } from '../data/scopeLog'
 import { CASE_DRAFTS_KEY } from './caseDraft'
 import { LEGACY_ROOMS_KEY, ROOMS_STORAGE_KEY } from './rooms'
+import { STUDY_STORAGE_KEY } from './studyMemory'
 
 /** Which account this device's personal data belongs to */
 const ACCOUNT_KEY = 'nurse-bookshelf-account'
@@ -40,6 +41,7 @@ const PERSONAL_KEYS = [
   LICENSE_STORAGE_KEY, WORKOUT_STORAGE_KEY, WEIGHT_STORAGE_KEY, SWEET_STORAGE_KEY, WEATHER_SETTINGS_KEY, WEATHER_CACHE_KEY,
   MONEY_STORAGE_KEY, ANATOMY_NOTES_STORAGE_KEY, SCOPE_STORAGE_KEY, SCOPE_LOG_KEY,
   EXPERIENCE_STORAGE_KEY, HANDOVER_STORAGE_KEY, CASE_DRAFTS_KEY, ROOMS_STORAGE_KEY, LEGACY_ROOMS_KEY,
+  STUDY_STORAGE_KEY,
 ]
 
 /** Cache Storage name for case and instrument photos (see vite.config.ts) */

@@ -10,6 +10,9 @@ interface LobbyHeroProps {
   /** Sections read per case id */
   readCounts: Map<string, number>
   streak: StudyStreak
+  /** Flashcards due today */
+  dueCount: number
+  onStudyDue: () => void
   onStudyAll: () => void
   onOpenCase: (c: SurgicalCase) => void
   /** Most recently opened case that still exists, for a one-tap "continue reading" */
@@ -24,7 +27,7 @@ function greeting(hour: number): string {
 }
 
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
-export function LobbyHero({ cases, readCounts, streak, onStudyAll, onOpenCase, continueCase }: LobbyHeroProps) {
+export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onStudyAll, onOpenCase, continueCase }: LobbyHeroProps) {
   const now = new Date()
   const sweet = useSweet()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -62,9 +65,14 @@ export function LobbyHero({ cases, readCounts, streak, onStudyAll, onOpenCase, c
               {!streak.studiedToday && <small> · วันนี้ยังไม่ได้ทบทวน</small>}
             </span>
           )}
+          {dueCount > 0 && (
+            <button type="button" className="lobby-hero__study" onClick={onStudyDue}>
+              <Icon name="cards" size={17} /> ทบทวนวันนี้ {dueCount} ใบ
+            </button>
+          )}
           {cases.length > 0 && (
-            <button type="button" className="lobby-hero__study" onClick={onStudyAll}>
-              <Icon name="cards" size={17} /> ทบทวนด้วยแฟลชการ์ด
+            <button type="button" className={`lobby-hero__study${dueCount > 0 ? ' is-second' : ''}`} onClick={onStudyAll}>
+              {dueCount > 0 ? 'การ์ดอื่น' : <><Icon name="cards" size={17} /> ทบทวนด้วยแฟลชการ์ด</>}
             </button>
           )}
         </div>

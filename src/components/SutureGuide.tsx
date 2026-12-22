@@ -3,6 +3,7 @@ import { Icon } from './Icon'
 import { NEEDLE_CODES, NEEDLE_POINTS, NEEDLE_SHAPES, SUTURE_SIZES, SUTURES, type NeedleFact, type Suture } from '../data/sutures'
 import type { SurgeonNote } from '../utils/surgeons'
 import type { Flashcard } from '../utils/flashcardDeck'
+import { sutureCards } from '../utils/sutureCards'
 
 type Filter = 'all' | 'absorbable' | 'permanent'
 
@@ -21,23 +22,6 @@ const surgeonsUsing = (s: Suture, surgeons: SurgeonNote[]) =>
     const text = `${d.sutures} ${d.notes}`.toLowerCase()
     return s.keywords.some((k) => text.includes(k))
   })
-
-function suturesDeck(list: Suture[]): Flashcard[] {
-  return list.map((s) => ({
-    id: `suture-${s.id}`,
-    caseId: '',
-    caseTitle: 'คู่มือไหมและเข็ม',
-    color: s.absorbable ? '#7b5cc4' : '#3b6f9e',
-    label: s.absorbable ? 'ไหมละลาย' : 'ไหมไม่ละลาย',
-    question: `${s.brands} (${s.name}) เป็นไหมแบบไหน ใช้ทำอะไร?`,
-    answer: [
-      `${s.absorbable ? 'ละลาย' : 'ไม่ละลาย'} · ${s.structure} · ${s.origin}`,
-      s.strength,
-      `ใช้: ${s.uses.join(', ')}`,
-    ],
-    kind: 'suture',
-  }))
-}
 
 function FactList({ title, facts }: { title: string; facts: NeedleFact[] }) {
   return (
@@ -109,7 +93,7 @@ export function SutureGuide({ surgeons, onStudy, onOpenSurgeons, initialOpenId }
                 </button>
               ))}
             </div>
-            <button type="button" className="shifts__action shifts__action--ghost" disabled={list.length === 0} onClick={() => onStudy('ทวนจำไหม', suturesDeck(list))}>
+            <button type="button" className="shifts__action shifts__action--ghost" disabled={list.length === 0} onClick={() => onStudy('ทวนจำไหม', sutureCards(list))}>
               <Icon name="cards" size={18} /> ทวนจำด้วยแฟลชการ์ด ({list.length})
             </button>
           </div>

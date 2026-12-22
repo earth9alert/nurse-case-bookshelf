@@ -1,0 +1,84 @@
+/**
+ * What the flashcards remember: when each card should come back. A missed card returns tomorrow;
+ * each time a due card is known, it waits longer. Kept on the device and with the account
+ * (user_docs 'study'); copies are merged card by card, the newest answer counts.
+ */
+import type { Flashcard } from './flashcardDeck'
+
+export const STUDY_STORAGE_KEY = 'nurse-bookshelf-study'
+export const STUDY_DOC_KEY = 'study'
+
+export interface CardMemory {
+  /** How many times in a row it was known when due (0 = missed last time) */
+  box: number
+  /** The day it comes back (see dayNumber) */
+  due: number
+  /** When it was last answered (ms) */
+  at: number
+}
+
+export interface StudyMemory {
+  cards: Record<string, CardMemory>
+}
+
+/** Days until a card returns, by box */
+const GAPS = [1, 2, 5, 12, 30, 75]
+/** The cards answered longest ago are forgotten first */
+const MAX_CARDS = 3000
+
+export const EMPTY_MEMORY: StudyMemory = { cards: {} }
+
+/** Days counted at local midnight */
+export const dayNumber = (d: Date): number => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
+
+function tidy(entries: [string, CardMemory][]): StudyMemory {
+  const kept = entries.length > MAX_CARDS ? [...entries].sort(([, a], [, b]) => b.at - a.at).slice(0, MAX_CARDS) : [...entries]
+  kept.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return { cards: Object.fromEntries(kept.map(([id, { box, due, at }]) => [id, { box, due, at }])) }
+}
+
+const whole = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max
+
+export function parseMemory(raw: unknown): StudyMemory {
+  const cards = raw && typeof raw === 'object' ? (raw as { cards?: unknown }).cards : null
+  if (!cards || typeof cards !== 'object' || Array.isArray(cards)) return EMPTY_MEMORY
+  return tidy(Object.entries(cards as Record<string, unknown>).filter((e): e is [string, CardMemory] => {
+    const c = e[1] as Partial<CardMemory> | null
+    return Boolean(e[0]) && e[0].length <= 200 && Boolean(c) && typeof c === 'object'
+      && whole(c!.box, GAPS.length - 1) && whole(c!.due, 1_000_000) && whole(c!.at, Number.MAX_SAFE_INTEGER)
+  }))
+}
+
+export const isDue = (m: StudyMemory, id: string, today: number): boolean => (m.cards[id]?.due ?? Infinity) <= today
+
+export const dueIds = (m: StudyMemory, today: number): string[] => Object.keys(m.cards).filter((id) => isDue(m, id, today))
+
+/** After an answer. Knowing a card again before it is due changes nothing */
+export function answered(m: StudyMemory, id: string, known: boolean, now: Date): StudyMemory {
+  const today = dayNumber(now)
+  const before = m.cards[id]
+  if (known && before && before.due > today) return m
+  const box = known ? Math.min((before?.box ?? 0) + 1, GAPS.length - 1) : 0
+  return tidy([...Object.entries(m.cards).filter(([k]) => k !== id), [id, { box, due: today + GAPS[box], at: now.getTime() }]])
+}
+
+/** Days until the card would return after this answer */
+export const nextIn = (m: StudyMemory, id: string, known: boolean, now: Date): number =>
+  answered(m, id, known, now).cards[id].due - dayNumber(now)
+
+export function mergeMemory(local: StudyMemory, remote: StudyMemory): StudyMemory {
+  const all = new Map(Object.entries(remote.cards))
+  for (const [id, c] of Object.entries(local.cards)) {
+    const other = all.get(id)
+    if (!other || c.at > other.at) all.set(id, c)
+  }
+  return tidy([...all])
+}
+
+/** Cards to go over now: due ones, then ones never seen, then those coming up soonest */
+export function pickCards(cards: Flashcard[], m: StudyMemory, today: number, limit = cards.length): Flashcard[] {
+  const due = cards.filter((c) => isDue(m, c.id, today))
+  const fresh = cards.filter((c) => !m.cards[c.id])
+  const rest = cards.filter((c) => m.cards[c.id] && !isDue(m, c.id, today)).sort((a, b) => m.cards[a.id].due - m.cards[b.id].due)
+  return [...due, ...fresh, ...rest].slice(0, limit)
+}

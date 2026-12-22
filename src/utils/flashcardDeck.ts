@@ -1,5 +1,7 @@
 import type { SurgicalCase } from '../types/case'
 import { highlightClozes, sectionLines } from './caseText'
+import { hashText } from './hash'
+import { isDue, pickCards, type StudyMemory } from './studyMemory'
 
 export interface Flashcard {
   id: string
@@ -35,10 +37,12 @@ const EQUIPMENT_QUESTIONS: { key: 'store' | 'room' | 'basket'; label: string; qu
 ]
 
 const MAX_ANSWER_LINES = 12
+/** "What comes next?" cards from one case in a deck, besides those that are due */
+const STEP_CARDS = 2
 
 const stripNumber = (line: string) => line.replace(/^\s*(\d+[.)]|[①-⑳])\s*/, '').trim()
 
-function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[]): T[] {
   const a = [...items]
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -47,7 +51,10 @@ function shuffle<T>(items: T[]): T[] {
   return a
 }
 
-/** Every card that can be made from one case's content */
+/**
+ * Every card that can be made from one case's content. A card's id is what the study memory knows
+ * it by, so cards about a line of text are named after the text, not its place in the list.
+ */
 export function cardsForCase(c: SurgicalCase): Flashcard[] {
   const base = { caseId: c.id, caseTitle: c.title, color: c.color }
   const cards: Flashcard[] = []
@@ -80,12 +87,10 @@ export function cardsForCase(c: SurgicalCase): Flashcard[] {
     })
   }
   if (steps.length >= 3) {
-    // "What comes next?" for a couple of random points in the procedure
-    const picks = shuffle(steps.slice(0, -1).map((_, i) => i)).slice(0, 2)
-    for (const i of picks) {
+    for (let i = 0; i < steps.length - 1; i++) {
       cards.push({
         ...base,
-        id: `${c.id}:next-${i}`,
+        id: `${c.id}:next-${hashText(`${steps[i]}\n${steps[i + 1]}`)}`,
         label: 'Step',
         question: `หลังจาก “${steps[i]}” ขั้นตอนถัดไปคืออะไร?`,
         answer: [steps[i + 1]],
@@ -97,10 +102,10 @@ export function cardsForCase(c: SurgicalCase): Flashcard[] {
   // The reader's own highlights become fill-in-the-blank cards
   const textKeys: (TextKey | 'steps')[] = [...SECTION_QUESTIONS.map((q) => q.key), 'steps']
   for (const key of textKeys) {
-    highlightClozes(c[key]).forEach((cloze, i) => {
+    highlightClozes(c[key]).forEach((cloze) => {
       cards.push({
         ...base,
-        id: `${c.id}:hl-${key}-${i}`,
+        id: `${c.id}:hl-${key}-${hashText(`${cloze.prompt}\n${cloze.answer}`)}`,
         label: 'จุดที่ไฮไลต์',
         question: cloze.prompt,
         answer: [cloze.answer],
@@ -109,10 +114,19 @@ export function cardsForCase(c: SurgicalCase): Flashcard[] {
     })
   }
 
-  return cards
+  // The same line twice in a case is one card
+  const seen = new Set<string>()
+  return cards.filter((card) => !seen.has(card.id) && seen.add(card.id))
 }
 
-/** A shuffled study deck; several cases are mixed and capped so a session stays short */
-export function buildDeck(cases: SurgicalCase[], limit = cases.length > 1 ? 20 : 30): Flashcard[] {
-  return shuffle(cases.flatMap(cardsForCase)).slice(0, limit)
+/**
+ * A study deck, shuffled: cards due today first, then new ones. Several cases are mixed and
+ * capped so a session stays short.
+ */
+export function buildDeck(cases: SurgicalCase[], memory: StudyMemory, today: number, limit = cases.length > 1 ? 20 : 30): Flashcard[] {
+  const cards = cases.flatMap((c) => {
+    let steps = 0
+    return shuffle(cardsForCase(c)).filter((card) => card.kind !== 'step' || isDue(memory, card.id, today) || steps++ < STEP_CARDS)
+  })
+  return pickCards(shuffle(cards), memory, today, limit)
 }

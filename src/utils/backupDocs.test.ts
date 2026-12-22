@@ -9,6 +9,7 @@ import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney } from './money'
 import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes } from './anatomyNotes'
 import { SCOPE_LOG_KEY, parseScopeLog, removeEntry } from '../data/scopeLog'
 import { SWEET_STORAGE_KEY } from './sweet'
+import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered } from './studyMemory'
 
 const put = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
 const get = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? 'null')
@@ -26,6 +27,7 @@ const fill = () => {
   put(MONEY_STORAGE_KEY, { ...DEFAULT_MONEY, payday: 25, actual: { '2026-11': 30000 } })
   put(ANATOMY_NOTES_STORAGE_KEY, { notes: { liver: 'โน้ตตับ' } })
   put(SCOPE_LOG_KEY, { entries: [scope('s1')], deleted: [] })
+  put(STUDY_STORAGE_KEY, answered(EMPTY_MEMORY, 'c1:dx', true, new Date(2026, 11, 1)))
   put(SWEET_STORAGE_KEY, { on: true, name: 'ก', from: 'ข', note: 'ค' })
 }
 
@@ -41,7 +43,7 @@ beforeEach(() => { globalThis.localStorage = fakeStorage() })
 describe('the full backup', () => {
   test('brings every document back on an empty device', async () => {
     fill()
-    const before = Object.fromEntries([EXPERIENCE_STORAGE_KEY, HANDOVER_STORAGE_KEY, MONEY_STORAGE_KEY, ANATOMY_NOTES_STORAGE_KEY, SCOPE_LOG_KEY, SWEET_STORAGE_KEY].map((k) => [k, get(k)]))
+    const before = Object.fromEntries([EXPERIENCE_STORAGE_KEY, HANDOVER_STORAGE_KEY, MONEY_STORAGE_KEY, ANATOMY_NOTES_STORAGE_KEY, SCOPE_LOG_KEY, SWEET_STORAGE_KEY, STUDY_STORAGE_KEY].map((k) => [k, get(k)]))
     const { docs } = await throughFile()
     globalThis.localStorage = fakeStorage()
     applyDocs(docs, false)

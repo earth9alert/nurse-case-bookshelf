@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Flashcard } from '../utils/flashcardDeck'
 import { recordStudyDay } from '../utils/studyStreak'
+import { nextIn, type StudyMemory } from '../utils/studyMemory'
 import { Icon } from './Icon'
 import { CloudImg } from './CloudImg'
 
 interface FlashcardsProps {
   title: string
   cards: Flashcard[]
+  /** When each card comes back; every answer goes to onAnswer */
+  memory: StudyMemory
+  onAnswer: (id: string, known: boolean) => void
   onClose: () => void
 }
 
 type Verdict = 'known' | 'again'
 
+const dayText = (days: number) => (days <= 1 ? 'พรุ่งนี้' : `อีก ${days} วัน`)
+
 const CONFETTI_COLORS = ['#f19bb0', '#c4536f', '#f6c453', '#7fd19b', '#5bb0e6', '#a77be0']
 
 /**
  * Flashcard review: tap to flip, then "จำได้" / "ยังไม่แม่น" (or swipe right / left).
- * Missed cards come back at the end of the round; a summary shows the score.
+ * Missed cards come back at the end of the round; a summary shows the score. Each answer also
+ * decides which day the card returns (utils/studyMemory).
  */
-export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsProps) {
+export function Flashcards({ title, cards: initialCards, memory, onAnswer, onClose }: FlashcardsProps) {
   const [cards, setCards] = useState(initialCards)
   const [queue, setQueue] = useState<string[]>(() => initialCards.map((c) => c.id))
   const [flipped, setFlipped] = useState(false)
@@ -42,6 +49,7 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
   const answer = useCallback((verdict: Verdict) => {
     if (!current || leaving) return
     setLeaving(verdict)
+    onAnswer(current.id, verdict === 'known')
     window.setTimeout(() => {
       setFirstTry((prev) => (prev.has(current.id) ? prev : new Map(prev).set(current.id, verdict)))
       setQueue((prev) => {
@@ -52,7 +60,7 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
       setLeaving(null)
       setDragX(0)
     }, 260)
-  }, [current, leaving])
+  }, [current, leaving, onAnswer])
 
   const restart = (subset: Flashcard[]) => {
     setCards(subset)
@@ -146,6 +154,9 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
           </div>
           <h2>{score >= 80 ? 'เยี่ยมมาก พร้อมเข้าเคส!' : score >= 50 ? 'ดีขึ้นเรื่อยๆ นะ' : 'ทบทวนอีกสักรอบดีไหม'}</h2>
           <p>จำได้ตั้งแต่ครั้งแรก {knownFirst} จาก {total} ใบ</p>
+          <p className="flashcards__next">
+            {missed.length > 0 ? `ใบที่พลาด ${missed.length} ใบจะกลับมาพรุ่งนี้ ที่เหลือเว้นนานขึ้น` : 'ใบที่จำได้จะกลับมาถามใหม่ เว้นนานขึ้นทุกครั้ง'}
+          </p>
           <div className="flashcards__done-actions">
             {missed.length > 0 && (
               <button type="button" className="btn-primary" onClick={() => restart(missed)}>
@@ -219,10 +230,10 @@ export function Flashcards({ title, cards: initialCards, onClose }: FlashcardsPr
             {flipped ? (
               <>
                 <button type="button" className="flashcards__btn is-again" onClick={() => answer('again')}>
-                  <Icon name="rotate" size={20} /> ยังไม่แม่น
+                  <Icon name="rotate" size={20} /> <span>ยังไม่แม่น<small>{dayText(nextIn(memory, current.id, false, new Date()))}</small></span>
                 </button>
                 <button type="button" className="flashcards__btn is-known" onClick={() => answer('known')}>
-                  <Icon name="check" size={20} /> จำได้แล้ว
+                  <Icon name="check" size={20} /> <span>จำได้แล้ว<small>{dayText(nextIn(memory, current.id, true, new Date()))}</small></span>
                 </button>
               </>
             ) : (

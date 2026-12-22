@@ -27,7 +27,9 @@ import { lazyPage, preloadWhenIdle } from './utils/lazyPage'
 import { LobbyHero } from './components/LobbyHero'
 import { AppLogo, Icon } from './components/Icon'
 import { loadReadCounts, TOTAL_SECTIONS } from './utils/readProgress'
-import { buildDeck, type Flashcard } from './utils/flashcardDeck'
+import { buildDeck, shuffle, type Flashcard } from './utils/flashcardDeck'
+import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, answered, dayNumber, mergeMemory, parseMemory, pickCards } from './utils/studyMemory'
+import { useDueCards } from './hooks/useDueCards'
 import { loadStudyStreak } from './utils/studyStreak'
 import { Flashcards } from './components/Flashcards'
 import { ShiftTodayCard } from './components/ShiftTodayCard'
@@ -146,6 +148,9 @@ type SortMode = 'manual' | 'updated' | 'title'
 
 const SORT_KEY = 'nurse-bookshelf-room-sort'
 
+/** Flashcards in one sitting; the rest stay due */
+const MAX_SESSION = 30
+
 interface ConfirmState {
   isOpen: boolean
   title: string
@@ -222,6 +227,8 @@ function App() {
     useCloudDoc(EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, true)
   const { value: handover, update: updateHandover, status: handoverStatus } =
     useCloudDoc(HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, true)
+  const { value: memory, update: updateMemory } =
+    useCloudDoc(STUDY_DOC_KEY, STUDY_STORAGE_KEY, parseMemory, true, mergeMemory)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
   /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
   const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
@@ -465,9 +472,16 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- view is a refresh trigger
   }, [workouts, shifts, shiftExtras, view])
 
-  const openStudy = (source: SurgicalCase[], title: string) => {
-    setStudy({ title, cards: buildDeck(source), key: Date.now() })
-  }
+  // Flashcards: due ones first, whichever deck they are studied from
+  const today = dayNumber(new Date())
+  const dueCards = useDueCards(memory, today, cases, instrumentSets)
+  const startStudy = (title: string, cards: Flashcard[]) => setStudy({ title, cards, key: Date.now() })
+  const openStudy = (source: SurgicalCase[], title: string) => startStudy(title, buildDeck(source, memory, today))
+  const openDeck = (title: string, cards: Flashcard[]) => startStudy(title, pickCards(cards, memory, today))
+  const answerCard = useCallback(
+    (id: string, known: boolean) => updateMemory((prev) => answered(prev, id, known, new Date())),
+    [updateMemory],
+  )
 
   // Newest recently-opened case that still exists, for the "continue reading" button
   const continueCase = useMemo(() => {
@@ -557,7 +571,7 @@ function App() {
   }
 
   const openInstrumentQuiz = (sets: InstrumentSet[], title: string) => {
-    setStudy({ title, cards: instrumentCards(sets), key: Date.now() })
+    startStudy(title, pickCards(shuffle(instrumentCards(sets)), memory, today, MAX_SESSION))
   }
 
   /** The case being edited (or NEW_CASE), until it is saved or cancelled */
@@ -870,7 +884,9 @@ function App() {
                     cases={cases}
                     readCounts={readCounts}
                     streak={streak}
-                    onStudyAll={() => openStudy(favoriteCases.length >= 2 ? favoriteCases : cases, favoriteCases.length >= 2 ? 'สุ่มจากเคสโปรด' : 'สุ่มจากทุกเคส')}
+                    dueCount={dueCards.length}
+                    onStudyDue={() => startStudy('ครบกำหนดวันนี้', shuffle(dueCards).slice(0, MAX_SESSION))}
+                    onStudyAll={() => openStudy(favoriteCases.length >= 2 ? favoriteCases : cases, favoriteCases.length >= 2 ? 'เคสโปรด' : 'ทุกเคส')}
                     continueCase={continueCase}
                     onOpenCase={openCase}
                   />
@@ -1172,7 +1188,7 @@ function App() {
           <AnatomyPage
             initialSystem={anatomyStart}
             initialOpenId={openId}
-            onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
+            onStudy={openDeck}
             onOpenScope={() => navigate('scope')}
           />
         )}
@@ -1199,7 +1215,7 @@ function App() {
         {view === 'sutures' && (
           <SutureGuide
             surgeons={surgeons}
-            onStudy={(title, cards) => setStudy({ title, cards, key: Date.now() })}
+            onStudy={openDeck}
             onOpenSurgeons={() => navigate('surgeons')}
             initialOpenId={openId}
           />
@@ -1245,7 +1261,7 @@ function App() {
       />
 
       {study && (
-        <Flashcards key={study.key} title={study.title} cards={study.cards} onClose={() => setStudy(null)} />
+        <Flashcards key={study.key} title={study.title} cards={study.cards} memory={memory} onAnswer={answerCard} onClose={() => setStudy(null)} />
       )}
 
       {showNav && <BottomNav current={currentTab} onSelect={selectTab} />}

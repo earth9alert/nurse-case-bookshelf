@@ -1,4 +1,5 @@
 import type { Equipment, SectionImages, SurgicalCase } from '../types/case'
+import { hashText } from './hash'
 
 /**
  * What is being typed in the case editor, kept on this device until it is saved or thrown away:
@@ -38,10 +39,7 @@ export function editableFields(c: SurgicalCase): DraftFields {
 /** A short code for the content, to compare two versions of a case */
 export function fingerprint(fields: DraftFields): string {
   const images = Object.entries(fields.images).filter(([, list]) => list?.length).sort(([a], [b]) => a.localeCompare(b))
-  const text = JSON.stringify([...TEXT_FIELDS.map((f) => fields[f]), fields.equipment.store, fields.equipment.room, fields.equipment.basket, images])
-  let h = 5381
-  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0
-  return `${text.length}-${h.toString(36)}`
+  return hashText(JSON.stringify([...TEXT_FIELDS.map((f) => fields[f]), fields.equipment.store, fields.equipment.room, fields.equipment.basket, images]))
 }
 
 function parseDraft(key: string, raw: unknown): CaseDraft | null {
