@@ -5,6 +5,7 @@ import {
   ACCOUNT_SETTINGS_EVENT, MIN_PASSWORD,
   adoptAccount, changePassword, hasUnsyncedChanges, isDeviceAccount, sendPasswordReset, signIn, signOutAndClear,
 } from '../utils/account'
+import { listDrafts } from '../utils/caseDraft'
 
 type GateState = 'checking' | 'out' | 'in'
 
@@ -176,6 +177,8 @@ function AccountDialog({ email, onClose }: { email: string; onClose: () => void 
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const unsynced = step === 'sign-out' && hasUnsyncedChanges()
+  /** Cases typed but never saved: these are only on this device */
+  const drafts = step === 'sign-out' ? listDrafts().length : 0
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,6 +221,7 @@ function AccountDialog({ email, onClose }: { email: string; onClose: () => void 
                 ออกจากระบบแล้วข้อมูลของแอปในเครื่องนี้จะถูกลบ (ข้อมูลบน cloud ยังอยู่ครบ เข้าสู่ระบบใหม่แล้วโหลดกลับมา) · ใช้เมื่อคืนเครื่องหรือเครื่องนี้ใช้ร่วมกับคนอื่น
               </p>
               {unsynced && <p className="auth__error" role="alert">⚠️ มีการแก้ไขที่ยังไม่ได้ขึ้น cloud — ต่อเน็ตแล้วรอให้ซิงก์เสร็จก่อน ไม่อย่างนั้นส่วนนั้นจะหาย</p>}
+              {drafts > 0 && <p className="auth__error" role="alert">⚠️ มีร่างเคสที่ยังไม่ได้บันทึก {drafts} เคส ออกจากระบบแล้วร่างจะหาย</p>}
               <div className="pinset__actions">
                 <button
                   type="button"

@@ -68,6 +68,7 @@ import './styles/notes.css'
 import './styles/touch.css'
 import { ToolArt } from './components/ToolArt'
 import { toolStyle, type ToolId } from './data/tools'
+import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
 import type { SystemId } from './data/anatomy'
 
 // Heavy, rarely-opened screens are split out of the initial bundle, then fetched in idle moments
@@ -489,10 +490,43 @@ function App() {
     setStudy({ title, cards: instrumentCards(sets), key: Date.now() })
   }
 
+  /** The case being edited (or NEW_CASE), until it is saved or cancelled */
+  const editingKey = useRef<string | null>(null)
   const openEditor = (surgicalCase?: SurgicalCase) => {
     setEditingCase(surgicalCase)
+    editingKey.current = surgicalCase?.id ?? NEW_CASE
     navigate('edit')
   }
+
+  // Left the editor with the Back button: say that what was typed is kept
+  useEffect(() => {
+    const key = editingKey.current
+    if (view === 'edit' || !key) return
+    editingKey.current = null
+    const draft = loadDraft(key)
+    if (!draft) return
+    const name = draft.fields.title.trim()
+    showToast({
+      message: name ? `เก็บร่าง "${name}" ไว้แล้ว` : 'เก็บร่างไว้แล้ว',
+      tone: 'success',
+      actionLabel: 'เขียนต่อ',
+      onAction: () => openEditorRef.current(key === NEW_CASE ? undefined : casesRef.current.find((c) => c.id === key)),
+      duration: 7000,
+    })
+  }, [view, showToast])
+
+  const openEditorRef = useRef(openEditor)
+  const casesRef = useRef(cases)
+  useEffect(() => {
+    openEditorRef.current = openEditor
+    casesRef.current = cases
+  })
+
+  // Drafts left behind, for the home screen (view: refresh trigger, as above)
+  const drafts = useMemo(
+    () => (view === 'lobby' ? listDrafts().filter((d) => d.key === NEW_CASE || cases.some((c) => c.id === d.key)) : []),
+    [view, cases],
+  )
 
   const openPrint = (surgicalCase: SurgicalCase) => {
     setPrintCase(surgicalCase)
@@ -501,6 +535,7 @@ function App() {
 
   const handleSave = (surgicalCase: SurgicalCase) => {
     const isNew = !editingCase
+    editingKey.current = null
     upsertCase(surgicalCase)
     setActiveCategoryId(roomOf(surgicalCase))
     setEditingCase(undefined)
@@ -731,6 +766,19 @@ function App() {
                     continueCase={continueCase}
                     onOpenCase={openCase}
                   />
+
+                  {drafts.map((d) => (
+                    <button
+                      key={d.key}
+                      type="button"
+                      className="license-alert draft-row"
+                      onClick={() => openEditor(d.key === NEW_CASE ? undefined : cases.find((c) => c.id === d.key))}
+                    >
+                      <Icon name="pencil" size={20} />
+                      <span>เขียนค้างไว้: {d.fields.title.trim() || 'เคสใหม่ยังไม่ได้ตั้งชื่อ'}</span>
+                      <Icon name="chevronRight" size={18} />
+                    </button>
+                  ))}
 
                   <ShiftTodayCard
                     shifts={shifts}
@@ -1000,7 +1048,7 @@ function App() {
             categories={categories}
             defaultCategoryId={activeCategoryId ?? UNCATEGORIZED_ID}
             onSave={handleSave}
-            onCancel={() => { setEditingCase(undefined); goBack() }}
+            onCancel={() => { editingKey.current = null; setEditingCase(undefined); goBack() }}
           />
         )}
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnatomyImageUpload } from './AnatomyImageUpload'
 import { RichTextEditor } from './RichTextEditor'
 import { TemplateSelector } from './TemplateSelector'
@@ -6,12 +6,16 @@ import type { AnatomyImage, Category, SectionKey, SurgicalCase } from '../types/
 import { UNCATEGORIZED_ID } from '../types/case'
 import { Icon } from './Icon'
 import { ColorSwatchPicker } from './ColorSwatchPicker'
+import {
+  NEW_CASE, applyDraft, clearDraft, editableFields, fingerprint, loadDraft, saveDraft, type CaseDraft, type DraftFields,
+} from '../utils/caseDraft'
 
 interface CaseEditorProps {
   initial?: SurgicalCase
   categories: Category[]
   defaultCategoryId?: string
   onSave: (surgicalCase: SurgicalCase) => void
+  /** Leave without saving. A draft kept from before stays unless it was thrown away here */
   onCancel: () => void
 }
 
@@ -36,6 +40,7 @@ const emptyCase = (categoryId: string): SurgicalCase => ({
 const MAX_SHORT_TEXT = 200
 const MAX_LONG_TEXT = 5000
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
+const DRAFT_DELAY_MS = 500
 
 function linesToArray(text: string) {
   return text === '' ? [] : text.split('\n')
@@ -48,12 +53,70 @@ function arrayToLines(arr: string[]) {
 /** The eight parts of a case, for the jump bar under the editor's title */
 const JUMPS = ['Dx', 'Op', 'Anatomy', 'จัดห้อง', 'อุปกรณ์', 'จัดท่า', 'ปูผ้า', 'Step']
 
-export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onCancel }: CaseEditorProps) {
-  const [form, setForm] = useState<SurgicalCase>(initial ?? emptyCase(defaultCategoryId ?? UNCATEGORIZED_ID))
-  const [storeText, setStoreText] = useState(arrayToLines(initial?.equipment.store ?? []))
-  const [roomText, setRoomText] = useState(arrayToLines(initial?.equipment.room ?? []))
-  const [basketText, setBasketText] = useState(arrayToLines(initial?.equipment.basket ?? []))
-  const [showTemplates, setShowTemplates] = useState(!initial) // show templates only for new case
+const draftTime = (iso: string) =>
+  new Date(iso).toLocaleString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** Adds or edits a case. Something left unsaved last time is offered back before the form opens */
+export function CaseEditor(props: CaseEditorProps) {
+  const { initial, onCancel } = props
+  const draftKey = initial?.id ?? NEW_CASE
+  const [offer, setOffer] = useState<CaseDraft | null>(() => loadDraft(draftKey))
+  const [resumed, setResumed] = useState<CaseDraft | null>(null)
+
+  if (!offer) return <EditorForm {...props} draftKey={draftKey} resumed={resumed} />
+
+  const changedSince = Boolean(initial) && offer.base !== fingerprint(editableFields(initial!))
+  return (
+    <div className="editor-overlay" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div className="editor-form editor-form--ask">
+        <header className="editor-form__header">
+          <h2 id="editor-title">{initial ? 'แก้ไขเคส' : 'เพิ่มเคสใหม่'}</h2>
+          <button type="button" className="btn-close" onClick={onCancel} aria-label="ปิด">
+            <Icon name="x" size={20} />
+          </button>
+        </header>
+        <section className="draft-ask">
+          <span className="draft-ask__icon" aria-hidden="true"><Icon name="pencil" size={28} /></span>
+          <h3>มีร่างที่เขียนค้างไว้</h3>
+          <p className="draft-ask__name">{offer.fields.title.trim() || 'ยังไม่ได้ตั้งชื่อ'}</p>
+          <p>เก็บไว้เมื่อ {draftTime(offer.savedAt)}</p>
+          {changedSince && (
+            <p className="draft-ask__warn">
+              <Icon name="alert" size={18} /> เคสนี้ถูกแก้หลังจากเขียนร่าง ถ้าเขียนต่อแล้วบันทึก เนื้อหาจะเป็นตามร่าง
+            </p>
+          )}
+          {offer.photosDropped && (
+            <p className="draft-ask__warn">
+              <Icon name="image" size={18} /> รูปที่เพิ่มไว้ใหญ่เกินไป จึงไม่ได้เก็บในร่าง ต้องเพิ่มใหม่
+            </p>
+          )}
+          <div className="draft-ask__actions">
+            <button type="button" className="btn-primary" autoFocus onClick={() => { setResumed(offer); setOffer(null) }}>
+              เขียนต่อ
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => { clearDraft(draftKey); setOffer(null) }}>
+              {initial ? 'ทิ้งร่าง ใช้ฉบับที่บันทึกไว้' : 'ทิ้งร่าง เริ่มใหม่'}
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function EditorForm({ initial, categories, defaultCategoryId, onSave, onCancel, draftKey, resumed }: CaseEditorProps & {
+  draftKey: string
+  /** The draft to go on with, or null to start from the saved case */
+  resumed: CaseDraft | null
+}) {
+  const [form, setForm] = useState<SurgicalCase>(() => {
+    const saved = initial ?? emptyCase(defaultCategoryId ?? UNCATEGORIZED_ID)
+    return resumed ? applyDraft(saved, resumed) : saved
+  })
+  const [storeText, setStoreText] = useState(() => arrayToLines(form.equipment.store))
+  const [roomText, setRoomText] = useState(() => arrayToLines(form.equipment.room))
+  const [basketText, setBasketText] = useState(() => arrayToLines(form.equipment.basket))
+  const [showTemplates, setShowTemplates] = useState(!initial && !resumed) // show templates only for new case
   const [uploadsRunning, setUploadsRunning] = useState(0)
   const handleBusyChange = useCallback((busy: boolean) => {
     setUploadsRunning((n) => Math.max(0, n + (busy ? 1 : -1)))
@@ -67,8 +130,9 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
     basket: arrayToLines(initial?.equipment.basket ?? []),
   }))
   const isDirty = useMemo(() => {
+    // The equipment lists live in their own text boxes, compared below
     const now = JSON.stringify({
-      form: initial ? form : null,
+      form: initial ? { ...form, equipment: initial.equipment } : null,
       store: storeText,
       room: roomText,
       basket: basketText,
@@ -82,8 +146,61 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
     )
   }, [initial, form, storeText, roomText, basketText, startSnapshot])
 
+  // ── Draft: kept shortly after each change, and at once when the page is hidden or left ──
+  const [base] = useState(() => (initial ? fingerprint(editableFields(initial)) : ''))
+  const [kept, setKept] = useState<'no' | 'yes' | 'no-photos' | 'full'>('no')
+  const latest = useRef<{ dirty: boolean; fields: DraftFields } | null>(null)
+  /** Saved or thrown away: nothing more to keep */
+  const finished = useRef(false)
+  useEffect(() => {
+    latest.current = {
+      dirty: isDirty,
+      fields: {
+        ...editableFields(form),
+        equipment: { store: linesToArray(storeText), room: linesToArray(roomText), basket: linesToArray(basketText) },
+      },
+    }
+  }, [isDirty, form, storeText, roomText, basketText])
+
+  const keepDraft = useCallback(() => {
+    const now = latest.current
+    if (!now?.dirty || finished.current) return
+    const draft = saveDraft(draftKey, now.fields, base)
+    setKept(!draft ? 'full' : draft.photosDropped ? 'no-photos' : 'yes')
+  }, [draftKey, base])
+
+  useEffect(() => {
+    if (!isDirty) {
+      // Everything typed was taken back out
+      clearDraft(draftKey)
+      setKept('no')
+      return
+    }
+    const timer = window.setTimeout(keepDraft, DRAFT_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [isDirty, form, storeText, roomText, basketText, draftKey, keepDraft])
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') keepDraft()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', keepDraft)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', keepDraft)
+      keepDraft() // the phone's Back button leaves without asking
+    }
+  }, [keepDraft])
+
+  const finish = () => {
+    finished.current = true
+    clearDraft(draftKey)
+  }
+
   const handleCancel = () => {
     if (isDirty && !window.confirm('ยังไม่ได้บันทึกการแก้ไข — ออกโดยไม่บันทึกใช่ไหม?')) return
+    finish()
     onCancel()
   }
 
@@ -114,6 +231,7 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
     e.preventDefault()
     if (uploadsRunning > 0) return // wait for photos, or they would be left out of the case
     const color = HEX_COLOR_RE.test(form.color) ? form.color : '#c2607a'
+    finish()
     onSave({
       ...form,
       color,
@@ -264,6 +382,12 @@ export function CaseEditor({ initial, categories, defaultCategoryId, onSave, onC
         </fieldset>
 
         <footer className="editor-form__footer">
+          {kept !== 'no' && (
+            <span className={`editor-form__draft${kept === 'yes' ? '' : ' is-warn'}`} role="status">
+              {kept === 'yes' ? <><Icon name="check" size={15} /> เก็บร่างแล้ว</>
+                : kept === 'no-photos' ? 'เก็บร่างแล้ว ยกเว้นรูป' : 'พื้นที่เต็ม เก็บร่างไม่ได้'}
+            </span>
+          )}
           <button type="button" className="btn-secondary" onClick={handleCancel}>ยกเลิก</button>
           <button type="submit" className="btn-primary" disabled={uploadsRunning > 0}>
             {uploadsRunning > 0 ? 'รอรูปอัปโหลด…' : 'บันทึก'}
