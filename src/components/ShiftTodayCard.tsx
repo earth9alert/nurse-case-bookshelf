@@ -6,7 +6,7 @@ import { careNotes } from '../utils/wellbeing'
 import { sweetShiftLine } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
 import {
-  addDays, baht, dayKey, OFF_DAY, ratesFor, shiftHours, shiftName, shiftOn, dayStandbyPay, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
+  addDays, baht, dayKey, ratesFor, shiftHours, shiftName, shiftOn, dayStandbyPay, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -242,7 +242,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
             const st = statuses[i]
             return (
               <li key={`${s.info.code}-${s.carried}`} className={`is-${st}`} style={{ '--shift-color': s.info.color } as React.CSSProperties}>
-                <span className="shift-pill">{s.info.short}</span>
+                <span className={`shift-pill tone-${s.info.code}`}>{s.info.short}</span>
                 <span className="shift-today__name">
                   <strong>เวร{s.info.label}{s.carried ? ' (ต่อจากเมื่อคืน)' : ''}</strong>
                   <small>{s.info.time}</small>
@@ -330,12 +330,12 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
               {codes.length === 0 ? (
                 <span className="shift-today__off">–</span>
               ) : codes.includes('off') ? (
-                <span className="shift-pill shift-pill--xs shift-pill--off" style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>
+                <span className="shift-pill shift-pill--xs shift-pill--off tone-off">
                   OFF
                 </span>
               ) : (
                 SHIFTS.filter((s) => codes.includes(s.code)).map((s) => (
-                  <span key={s.code} className="shift-pill shift-pill--xs" style={{ '--shift-color': s.color } as React.CSSProperties}>
+                  <span key={s.code} className={`shift-pill shift-pill--xs tone-${s.code}`}>
                     {s.short}
                   </span>
                 ))

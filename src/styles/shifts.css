@@ -1,15 +1,14 @@
 /* ── Shift schedule (ตารางเวร) ── */
 
 .shift-pill {
-  --shift-color: var(--accent);
   display: inline-grid;
   place-items: center;
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
   border-radius: 6px;
-  background: var(--shift-color);
-  color: #fff;
+  background: var(--fill);
+  color: var(--ink);
   font-size: 0.7rem;
   font-weight: 800;
   line-height: 1;
@@ -282,8 +281,7 @@
 }
 
 /* ── Schedule screen ── */
-.shifts__card,
-.shifts__summary {
+.shifts__card {
   margin-bottom: var(--space-2);
   padding: 1rem;
   border: 1px solid var(--line);
@@ -322,140 +320,10 @@
   color: var(--accent-dark);
 }
 
-.shifts__today-btn {
-  min-height: var(--tap);
-  padding: 0 0.85rem;
-  border: 0;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-dark);
-  font-weight: 700;
-}
-
-.shifts__brushes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.85rem;
-}
-
-.shifts__brush {
-  --shift-color: var(--accent);
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 42px;
-  padding: 0 0.9rem;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.92rem;
-  font-weight: 700;
-  transition: background 0.15s, border-color 0.15s, transform 0.15s var(--ease-out);
-}
-
-.shifts__brush:active {
-  transform: scale(0.96);
-}
-
-.shifts__brush.is-active {
-  border-color: var(--shift-color);
-  background: var(--shift-color);
-  color: #fff;
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--shift-color) 35%, transparent);
-}
-
-.shifts__brush--clear {
-  --shift-color: #738094;
-}
-
 .shifts__hint {
   margin: 0.55rem 0 0.75rem;
   color: var(--text-muted);
   font-size: 0.84rem;
-}
-
-.shifts__grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.shifts__weekday {
-  padding: 0.2rem 0;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.shifts__weekday.is-weekend {
-  color: var(--accent-dark);
-}
-
-.shifts__day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  min-height: 66px;
-  padding: 6px 2px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  transition: transform 0.12s var(--ease-out), background 0.15s;
-}
-
-.shifts__day:hover {
-  background: var(--accent-soft);
-}
-
-.shifts__day:active {
-  transform: scale(0.94);
-}
-
-.shifts__day.has-shift {
-  background: var(--surface);
-}
-
-.shifts__day.is-off {
-  background: color-mix(in srgb, #3fa77a 9%, var(--surface));
-}
-
-.shifts__day.is-outside {
-  opacity: 0.38;
-}
-
-.shifts__day.is-today {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.shifts__date {
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.shifts__day.is-today .shifts__date {
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-}
-
-.shifts__pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
 }
 
 .shifts__sync {
@@ -474,53 +342,6 @@
 .shifts__sync.is-error,
 .shifts__sync.is-missing-table {
   color: var(--warning);
-}
-
-.shifts__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  margin-top: 0.85rem;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.shifts__legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.shifts__summary h2 {
-  margin: 0 0 0.7rem;
-  font-size: 1rem;
-}
-
-.shifts__summary dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.shifts__summary dl > div {
-  --shift-color: var(--accent);
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--shift-color) 10%, var(--surface-2));
-}
-
-.shifts__summary dt {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.shifts__summary dd {
-  margin: 0.1rem 0 0;
-  color: color-mix(in srgb, var(--shift-color) 60%, var(--text));
-  font-size: 1.45rem;
-  font-weight: 800;
 }
 
 /* ── Day sheet ── */
@@ -682,18 +503,8 @@
 }
 
 @media (max-width: 420px) {
-  .shifts__card,
-  .shifts__summary {
+  .shifts__card {
     padding: 0.75rem;
-  }
-
-  .shifts__grid {
-    gap: 3px;
-  }
-
-  .shifts__day {
-    min-height: 58px;
-    border-radius: 10px;
   }
 
   .shift-today__list li {
@@ -716,49 +527,6 @@
 }
 
 /* ── OT case, PR, team ── */
-.shifts__extras {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
-}
-
-.extra-tag {
-  display: inline-grid;
-  place-items: center;
-  min-width: 16px;
-  height: 14px;
-  padding: 0 3px;
-  border: 1px solid color-mix(in srgb, var(--text-muted) 45%, transparent);
-  border-radius: 4px;
-  color: var(--text-muted);
-  font-size: 0.56rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.extra-tag--ot {
-  border-color: #c4536f;
-  background: #c4536f;
-  color: #fff;
-}
-
-.extra-tag--pr {
-  border-color: #b8691c;
-  background: #b8691c;
-  color: #fff;
-}
-
-.extra-tag--standby {
-  border-color: var(--standby-color);
-  background: var(--standby-color);
-  color: #fff;
-}
-
-.extra-tag--end {
-  border-color: #b4532f;
-  color: #b4532f;
-}
 
 /* End time of a shift on one day */
 .end-time {
@@ -1266,13 +1034,6 @@
 /* ── Schedule screen, phone pass ──
    The month reads as colored bars: each shift on a day is a bar across its cell. The six
    modes sit in one row, and the key to the symbols folds away under the calendar. */
-.shifts__pills {
-  flex-direction: column;
-  align-self: stretch;
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding-inline: 2px;
-}
 
 .shifts__pills .shift-pill {
   width: 100%;
@@ -1323,49 +1084,4 @@
 
 .shifts__legend-box .shifts__legend {
   margin-top: 0.3rem;
-}
-
-@media (max-width: 600px) {
-  .shifts__brushes {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
-    border-radius: 18px;
-    background: var(--surface-2);
-  }
-
-  .shifts__brush {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-width: 0;
-    min-height: 54px;
-    padding: 4px 2px;
-    border: 0;
-    border-radius: 14px;
-    background: none;
-    font-size: 0.74rem;
-    line-height: 1.2;
-  }
-
-  .shifts__brush > span:first-child {
-    font-size: 1.05rem;
-  }
-
-  .shifts__brush.is-active {
-    box-shadow: 0 4px 10px color-mix(in srgb, var(--shift-color) 35%, transparent);
-  }
-
-  .shifts__summary dl {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .shifts__summary dl > div {
-    padding: 0.5rem 0.65rem;
-  }
-
-  .shifts__summary dd {
-    font-size: 1.3rem;
-  }
 }

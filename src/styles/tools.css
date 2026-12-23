@@ -82,17 +82,6 @@
 }
 
 /* ── Calendar tags ── */
-.extra-tag--swap {
-  border-color: #2b8fb3;
-  color: #2b8fb3;
-}
-
-.extra-tag--case {
-  border-color: #6b5bd6;
-  background: #6b5bd6;
-  color: #fff;
-}
-
 .extra-chip--swap { background: color-mix(in srgb, #2b8fb3 14%, var(--surface)); color: #23799a; }
 
 /* ── Day sheet ── */
@@ -995,13 +984,6 @@
 }
 
 /* ── Leave ── */
-.extra-tag--leave {
-  --leave-color: #2b8fb3;
-  border-color: var(--leave-color);
-  background: var(--leave-color);
-  color: #fff;
-}
-
 .leave-list {
   display: grid;
   gap: 0.6rem;

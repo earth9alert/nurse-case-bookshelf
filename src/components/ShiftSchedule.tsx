@@ -4,11 +4,12 @@ import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import { NumberInput } from './NumberInput'
 import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection, WidgetSend } from './ShiftMore'
+import { RosterGrid, RosterKey } from './RosterGrid'
 import { ShiftReminders } from './ShiftReminders'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
-  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyNotes, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
+  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -43,8 +44,6 @@ const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
 
 /** What a tap on a day does: open the day's sheet, or "paint" one shift onto many days */
 type Brush = 'edit' | ShiftCode | 'clear'
-
-const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 
 function monthLabel(d: Date) {
   return d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
@@ -102,152 +101,76 @@ export function ShiftSchedule({
 
   const isThisMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
 
+  const painting = brush !== 'edit'
   const tapDay = (key: string) => {
     if (brush === 'edit') setOpenKey(key)
     else if (brush === 'clear') onSetDay(key, [])
     else onToggleShift(key, brush)
   }
 
-  const brushHint =
-    brush === 'edit'
-      ? 'แตะวันที่เพื่อเลือกเวร'
-      : brush === 'clear'
-        ? 'แตะวันที่เพื่อล้างให้ว่าง'
-        : brush === 'off'
-          ? 'แตะวันที่เพื่อใส่/เอาออก OFF — แตะได้ต่อเนื่องหลายวัน'
-          : `แตะวันที่เพื่อเพิ่ม/เอาออก เวร${SHIFT_BY_CODE[brush].label} — แตะได้ต่อเนื่องหลายวัน`
+  const facts: [label: string, value: number, unit: string][] = [
+    ['วันทำงาน', summary.workDays, 'วัน'],
+    ['รวมชั่วโมง', summary.hours, 'ชม.'],
+    ...([
+      ['OT case', summary.otCases, 'เคส'],
+      ['PR รับคนไข้', summary.pr, 'วัน'],
+      ...STANDBYS.map(({ id, label, unit }) => [label, summary.standby[id].count, unit]),
+    ] as [string, number, string][]).filter(([, value]) => value > 0),
+  ]
 
   return (
     <main className="app-main shifts" id="main">
       <div className="shifts__card">
-        <div className="shifts__month">
-          <button type="button" className="shifts__nav" onClick={() => shiftMonth(-1)} aria-label="เดือนก่อน">
-            <Icon name="arrowLeft" size={20} />
-          </button>
-          <h2 aria-live="polite">{monthLabel(month)}</h2>
-          <button type="button" className="shifts__nav" onClick={() => shiftMonth(1)} aria-label="เดือนถัดไป">
-            <Icon name="arrowRight" size={20} />
-          </button>
-          {!isThisMonth && (
-            <button
-              type="button"
-              className="shifts__today-btn"
-              onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
-            >
-              วันนี้
-            </button>
-          )}
-        </div>
-
-        <div className="shifts__brushes" role="radiogroup" aria-label="โหมดการเพิ่มเวร">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={brush === 'edit'}
-            className={`shifts__brush${brush === 'edit' ? ' is-active' : ''}`}
-            onClick={() => setBrush('edit')}
-          >
-            <Icon name="pencil" size={16} /> <span>ทีละวัน</span>
-          </button>
-          {SHIFTS.map((s) => (
-            <button
-              key={s.code}
-              type="button"
-              role="radio"
-              aria-checked={brush === s.code}
-              className={`shifts__brush shifts__brush--shift${brush === s.code ? ' is-active' : ''}`}
-              style={{ '--shift-color': s.color } as React.CSSProperties}
-              onClick={() => setBrush(s.code)}
-            >
-              <span aria-hidden="true">{s.emoji}</span> <span>{s.label}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={brush === 'off'}
-            className={`shifts__brush shifts__brush--shift${brush === 'off' ? ' is-active' : ''}`}
-            style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}
-            onClick={() => setBrush('off')}
-          >
-            <span aria-hidden="true">{OFF_DAY.emoji}</span> <span>OFF</span>
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={brush === 'clear'}
-            className={`shifts__brush shifts__brush--clear${brush === 'clear' ? ' is-active' : ''}`}
-            onClick={() => setBrush('clear')}
-          >
-            <Icon name="broom" size={16} /> <span>ล้าง</span>
-          </button>
-        </div>
-        <p className="shifts__hint">{brushHint}</p>
-
-        <div className="shifts__grid" role="grid" aria-label={`ตารางเวร ${monthLabel(month)}`}>
-          {WEEKDAYS.map((w, i) => (
-            <span key={w} className={`shifts__weekday${i === 0 || i === 6 ? ' is-weekend' : ''}`} role="columnheader">{w}</span>
-          ))}
-          {cells.map(({ date, key, inMonth }) => {
-            const codes = shifts[key] ?? []
-            const ex = extras[key]
-            const isToday = key === todayKey
-            const label = [
-              `${longDate(date)}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`,
-              ex?.ot ? `OT case ${ex.ot}` : '',
-              ex?.team ? teamLabel(ex.team) : '',
-              ex?.swap ? 'แลกเวร' : '',
-              ...standbyNotes(ex),
-              ...codes.filter((c) => c !== 'off' && ex?.ends?.[c]).map((c) => `${shiftName(c)} ${shiftOn(c, ex).time}`),
-              ex?.leave && codes.includes('off') ? LEAVE_BY_ID[ex.leave].label : '',
-              ex?.cases?.length ? `${ex.cases.length} เคส` : '',
-            ].filter(Boolean).join(', ')
-            return (
-              <button
-                key={key}
-                type="button"
-                role="gridcell"
-                className={[
-                  'shifts__day',
-                  inMonth ? '' : 'is-outside',
-                  isToday ? 'is-today' : '',
-                  codes.length || ex ? 'has-shift' : '',
-                  codes.includes('off') ? 'is-off' : '',
-                ].filter(Boolean).join(' ')}
-                onClick={() => tapDay(key)}
-                aria-label={label}
-                aria-current={isToday ? 'date' : undefined}
-              >
-                <span className="shifts__date">{date.getDate()}</span>
-                <span className="shifts__pills">
-                  {codes.map((c) => (
-                    <span key={c} className={`shift-pill${c === 'off' ? ' shift-pill--off' : ''}`} style={{ '--shift-color': SHIFT_BY_CODE[c].color } as React.CSSProperties}>
-                      {SHIFT_BY_CODE[c].short}
-                    </span>
-                  ))}
-                </span>
-                {ex && (
-                  <span className="shifts__extras" aria-hidden="true">
-                    {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
-                    {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
-                    {ex.swap ? <span className="extra-tag extra-tag--swap">⇄</span> : null}
-                    {STANDBYS.map(({ id, short, color }) => {
-                      const sb = ex[id]
-                      return sb ? <span key={id} className="extra-tag extra-tag--standby" style={{ '--standby-color': color } as React.CSSProperties}>{short}{sb.order}{sb.calls ? `·${sb.calls}` : ''}</span> : null
-                    })}
-                    {codes.some((c) => c !== 'off' && ex.ends?.[c]) ? <span className="extra-tag extra-tag--end">⏱</span> : null}
-                    {ex.leave && codes.includes('off') ? (
-                      <span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_BY_ID[ex.leave].color } as React.CSSProperties}>
-                        {LEAVE_BY_ID[ex.leave].short}
-                      </span>
-                    ) : null}
-                    {ex.cases?.length ? <span className="extra-tag extra-tag--case">{ex.cases.length}</span> : null}
-                  </span>
-                )}
+        <div className="roster-head">
+          <div className="roster-head__title">
+            <h2 aria-live="polite">
+              {month.toLocaleDateString('th-TH', { month: 'long' })} <span>{month.getFullYear() + 543}</span>
+            </h2>
+            {!isThisMonth && (
+              <button type="button" onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}>
+                กลับเดือนนี้
               </button>
-            )
-          })}
+            )}
+          </div>
+          <button
+            type="button"
+            className={`roster-head__fill${painting ? ' is-on' : ''}`}
+            aria-expanded={painting}
+            onClick={() => setBrush(painting ? 'edit' : 'morning')}
+          >
+            <Icon name={painting ? 'check' : 'pencil'} size={16} /> {painting ? 'เสร็จ' : 'ใส่หลายวัน'}
+          </button>
+          <div className="roster-head__nav">
+            <button type="button" onClick={() => shiftMonth(-1)} aria-label="เดือนก่อน"><Icon name="arrowLeft" size={19} /></button>
+            <button type="button" onClick={() => shiftMonth(1)} aria-label="เดือนถัดไป"><Icon name="arrowRight" size={19} /></button>
+          </div>
         </div>
+
+        {painting && (
+          <div className="roster-paint">
+            <div className="roster-paint__set" role="radiogroup" aria-label="เวรที่จะใส่">
+              {[...SHIFTS, OFF_DAY].map((s) => (
+                <button key={s.code} type="button" role="radio" aria-checked={brush === s.code} className={`tone-${s.code}`} onClick={() => setBrush(s.code)}>
+                  {s.label}
+                </button>
+              ))}
+              <button type="button" role="radio" aria-checked={brush === 'clear'} className="tone-clear" onClick={() => setBrush('clear')}>
+                ล้าง
+              </button>
+            </div>
+            <p>{brush === 'clear' ? 'แตะวันที่จะล้างให้ว่าง แตะต่อกันได้หลายวัน' : `แตะวันที่จะใส่${brush === 'off' ? ' OFF' : shiftName(brush as ShiftCode)} แตะซ้ำเพื่อเอาออก`}</p>
+          </div>
+        )}
+
+        <RosterGrid
+          cells={cells}
+          shifts={shifts}
+          extras={extras}
+          todayKey={todayKey}
+          label={`ตารางเวร ${monthLabel(month)}`}
+          painting={painting}
+          onTap={tapDay}
+        />
 
         <p className={`shifts__sync is-${syncStatus}`} role="status">
           <Icon
@@ -257,66 +180,24 @@ export function ShiftSchedule({
           {SYNC_TEXT[syncStatus]}
         </p>
 
-        <details className="shifts__legend-box">
-          <summary>ความหมายของสัญลักษณ์</summary>
-        <div className="shifts__legend" aria-hidden="true">
-          {SHIFTS.map((s) => (
-            <span key={s.code}>
-              <span className="shift-pill" style={{ '--shift-color': s.color } as React.CSSProperties}>{s.short}</span>
-              {s.label} {s.time}
-            </span>
-          ))}
-          <span>
-            <span className="shift-pill shift-pill--off" style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>OFF</span>
-            วันหยุด
-          </span>
-          <span><span className="extra-tag extra-tag--ot">OT</span> OT case</span>
-          <span><span className="extra-tag">T1</span> ทีม</span>
-          <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
-          <span><span className="extra-tag extra-tag--swap">⇄</span> แลกเวร</span>
-          {STANDBYS.map(({ id, label, short, color }) => (
-            <span key={id}><span className="extra-tag extra-tag--standby" style={{ '--standby-color': color } as React.CSSProperties}>{short}1</span> {label} ลำดับ (·จำนวนเคสที่โดนเรียก)</span>
-          ))}
-          <span><span className="extra-tag extra-tag--end">⏱</span> ลงเวรไม่ตรงเวลาปกติ</span>
-          <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
-          <span><span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_TYPES[0].color } as React.CSSProperties}>พร</span> วันลา</span>
-        </div>
-        </details>
+        <RosterKey />
       </div>
 
-      <section className="shifts__summary" aria-label="สรุปเดือนนี้">
+      <section className="shifts__card roster-sum" aria-label={`สรุป${monthLabel(month)}`}>
         <h2>สรุป{monthLabel(month)}</h2>
-        <dl>
-          {SHIFTS.map((s) => (
-            <div key={s.code} style={{ '--shift-color': s.color } as React.CSSProperties}>
-              <dt><span aria-hidden="true">{s.emoji}</span> เวร{s.label}</dt>
+        <dl className="roster-sum__shifts">
+          {[...SHIFTS, OFF_DAY].map((s) => (
+            <div key={s.code} className={`tone-${s.code}`}>
+              <dt>{s.label}</dt>
               <dd>{summary.counts[s.code]}</dd>
             </div>
           ))}
-          <div style={{ '--shift-color': OFF_DAY.color } as React.CSSProperties}>
-            <dt><span aria-hidden="true">{OFF_DAY.emoji}</span> OFF</dt>
-            <dd>{summary.counts.off}</dd>
-          </div>
-          <div>
-            <dt>วันทำงาน</dt>
-            <dd>{summary.workDays}</dd>
-          </div>
-          <div>
-            <dt>รวมชั่วโมง</dt>
-            <dd>{summary.hours}</dd>
-          </div>
-          <div style={{ '--shift-color': '#c4536f' } as React.CSSProperties}>
-            <dt>OT case</dt>
-            <dd>{summary.otCases}</dd>
-          </div>
-          <div style={{ '--shift-color': '#b8691c' } as React.CSSProperties}>
-            <dt>PR (วัน)</dt>
-            <dd>{summary.pr}</dd>
-          </div>
-          {STANDBYS.filter(({ id }) => summary.standby[id].count > 0).map(({ id, label, unit, color }) => (
-            <div key={id} style={{ '--shift-color': color } as React.CSSProperties}>
-              <dt>{label} ({unit})</dt>
-              <dd>{summary.standby[id].count}</dd>
+        </dl>
+        <dl className="roster-sum__facts">
+          {facts.map(([label, value, unit]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd><strong>{value.toLocaleString('th-TH')}</strong> {unit}</dd>
             </div>
           ))}
         </dl>

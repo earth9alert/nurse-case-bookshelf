@@ -1,0 +1,433 @@
+/* ── Roster calendar (ตารางเวร) ──
+   Shifts take the light of their hours: morning gold, evening coral, night indigo. */
+.tone-morning { --fill: #ffd37d; --ink: #573800; --edge: #b97d0b; }
+.tone-afternoon { --fill: #f4957a; --ink: #4b1507; --edge: #c04e2e; }
+.tone-night { --fill: #4853ad; --ink: #fff; --edge: #4853ad; }
+.tone-off { --fill: #d3ecdf; --ink: #1d6143; --edge: #3fa77a; }
+.tone-clear { --fill: #738094; --ink: #fff; --edge: #738094; }
+
+[data-theme='dark'] .tone-morning { --fill: #ecbb5d; --edge: #ecbb5d; }
+[data-theme='dark'] .tone-afternoon { --fill: #e58468; --edge: #f09a80; }
+[data-theme='dark'] .tone-night { --fill: #5a66c6; --edge: #9aa4f2; }
+[data-theme='dark'] .tone-off { --fill: #23453a; --ink: #a5dcc2; }
+
+/* Month, and what can be done with it */
+.roster-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 48px;
+}
+
+/* Month on the first line; its year, and the way back to this month, on the second */
+.roster-head__title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.roster-head h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.roster-head h2 span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.roster-head__title button {
+  position: absolute;
+  bottom: -10px;
+  left: 2.35rem;
+  min-height: 40px;
+  padding: 0 0.4rem;
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.roster-head__fill,
+.roster-head__nav button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 40px;
+  height: var(--tap);
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.roster-head__fill {
+  padding: 0 0.7rem;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+[data-theme='dark'] .roster-head__fill,
+[data-theme='dark'] .roster-head__title button {
+  color: var(--accent);
+}
+
+.roster-head__fill.is-on,
+[data-theme='dark'] .roster-head__fill.is-on {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+.roster-head__nav {
+  display: flex;
+}
+
+.roster-head__nav button:hover {
+  background: var(--surface-2);
+}
+
+/* Put one shift on many days */
+.roster-paint {
+  margin-top: 0.5rem;
+}
+
+.roster-paint__set {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.roster-paint__set button {
+  min-height: var(--tap);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fill) 32%, var(--surface));
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.roster-paint__set button[aria-checked='true'] {
+  border-color: var(--edge);
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.roster-paint p {
+  margin: 0.45rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+/* The month: weeks ruled off like the paper roster, no box around each day */
+.roster {
+  --line-h: 19px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0.5rem -0.25rem 0;
+}
+
+.roster__weekday {
+  padding-bottom: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.roster__weekday.is-weekend {
+  color: var(--accent-dark);
+}
+
+.roster-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 2px 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  text-align: center;
+}
+
+.roster-day:active .roster-day__lines {
+  transform: scale(0.95);
+}
+
+.roster-day:focus-visible {
+  z-index: 1;
+  border-radius: 10px;
+}
+
+.roster-day.is-outside {
+  opacity: 0.3;
+}
+
+.roster-day__top {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 23px;
+}
+
+.roster-day__top > svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #1c7f98;
+}
+
+.roster-day__date {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 23px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.roster-day.is-past .roster-day__date {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.roster-day.is-today {
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.roster-day.is-today .roster-day__date {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+.roster-day__lines {
+  display: grid;
+  grid-template-rows: repeat(3, var(--line-h));
+  transition: transform 0.12s var(--ease-out);
+}
+
+.roster-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.roster-line.is-work {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.roster-line.joins-up {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.roster-line.joins-down {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.roster-line.is-standby {
+  margin: 1px 0;
+  border: 1.5px solid var(--edge);
+  color: color-mix(in srgb, var(--edge) 78%, var(--text));
+  font-size: 0.7rem;
+}
+
+.roster.is-painting .roster-line:not(.is-work, .is-standby) {
+  margin: 1px 0;
+  background: color-mix(in srgb, var(--text-muted) 9%, transparent);
+}
+
+/* Working and on standby for the same hours: both have to fit */
+.roster-line.is-both {
+  font-size: 0.6rem;
+}
+
+.roster-off {
+  --off-color: #3fa77a;
+  display: grid;
+  align-content: center;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--off-color) 15%, transparent);
+  color: color-mix(in srgb, var(--off-color) 62%, var(--text));
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.roster-off.is-one-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 0.62rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.roster-day__marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 5px;
+  min-height: 15px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.roster-mark--ot { color: #b8405f; }
+.roster-mark--pr { color: #9a5510; }
+.roster-mark--case { color: #6b46b8; }
+.roster-mark--swap { color: #1c7f98; }
+
+[data-theme='dark'] .roster-mark--ot { color: #f39ab0; }
+[data-theme='dark'] .roster-mark--pr { color: #efb277; }
+[data-theme='dark'] .roster-mark--case { color: #c3abf5; }
+[data-theme='dark'] .roster-mark--swap,
+[data-theme='dark'] .roster-day__top > svg { color: #74c8dd; }
+
+.roster .is-roomy {
+  display: none;
+}
+
+/* iPad: room for words and larger lines */
+@media (min-width: 700px) {
+  .roster { --line-h: 25px; }
+  .roster-day { padding: 7px 5px 8px; }
+  .roster-line, .roster-line.is-both { font-size: 0.92rem; }
+  .roster-line.is-standby, .roster-off, .roster-off.is-one-line { font-size: 0.86rem; }
+  .roster-day__date { min-width: 28px; height: 27px; font-size: 1.08rem; }
+  .roster-day__top { height: 27px; }
+  .roster-day__marks { min-height: 18px; font-size: 0.82rem; line-height: 18px; }
+  .roster .is-roomy { display: inline; white-space: pre; }
+  .roster .is-tight { display: none; }
+}
+
+/* What the marks mean */
+.roster-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 0.45rem 1rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.86rem;
+}
+
+.roster-key > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.roster-key dt {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.roster-key .roster-line {
+  width: 100%;
+  height: 19px;
+}
+
+.roster-key {
+  color: var(--text-muted);
+}
+
+.roster-key dd {
+  color: var(--text);
+  margin: 0;
+}
+
+/* The month added up: the counts sit on the same colours as the calendar */
+.roster-sum h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.roster-sum__shifts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.roster-sum__shifts > div {
+  padding: 0.5rem 0.3rem 0.55rem;
+  background: var(--fill);
+  color: var(--ink);
+  text-align: center;
+}
+
+.roster-sum__shifts dt {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.roster-sum__shifts dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.roster-sum__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 0 1.5rem;
+  margin: 0.5rem 0 0;
+}
+
+.roster-sum__facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.45rem 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.roster-sum__facts > div:last-child {
+  border-bottom: 0;
+}
+
+.roster-sum__facts dd {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.roster-sum__facts strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}

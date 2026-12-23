@@ -286,10 +286,10 @@ export function WeatherPage({ weather, shifts }: { weather: WeatherState; shifts
                     <strong>{dayLabel(date.getTime(), now)}</strong>
                     <span className="wx-day__shifts">
                       {codes.includes('off') ? (
-                        <span className="shift-pill shift-pill--xs shift-pill--off" style={{ '--shift-color': '#3fa77a' } as React.CSSProperties}>OFF</span>
+                        <span className="shift-pill shift-pill--xs shift-pill--off tone-off">OFF</span>
                       ) : (
                         SHIFTS.filter((s) => codes.includes(s.code)).map((s) => (
-                          <span key={s.code} className="shift-pill shift-pill--xs" style={{ '--shift-color': s.color } as React.CSSProperties} title={`เวร${s.label}`}>
+                          <span key={s.code} className={`shift-pill shift-pill--xs tone-${s.code}`} title={`เวร${s.label}`}>
                             {s.short}
                           </span>
                         ))
