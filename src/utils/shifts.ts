@@ -117,11 +117,13 @@ export interface DayExtras {
   ends?: Partial<Record<WorkCode, string>>
   /** On night standby that day: place in the call order, and cases called in for */
   standby?: Standby
+  /** The same for afternoon standby; a day can have both */
+  standbyPm?: Standby
 }
 
 export type WorkCode = Exclude<ShiftCode, 'off'>
 
-/** Night standby (สแตนบายดึก): called in order 1, 2, 3, 4 */
+/** On standby (สแตนบาย) for the afternoon or the night: called in order 1, 2, 3, 4 */
 export type StandbyOrder = 1 | 2 | 3 | 4
 export const STANDBY_ORDERS: StandbyOrder[] = [1, 2, 3, 4]
 export interface Standby {
@@ -129,6 +131,25 @@ export interface Standby {
   /** Cases called in for; 0 = not called */
   calls: number
 }
+
+export type StandbyId = 'standbyPm' | 'standby'
+export interface StandbyKind {
+  id: StandbyId
+  /** The shift it covers: it is over when that shift is */
+  shift: WorkCode
+  label: string
+  /** Mark for the calendar, followed by the call order */
+  short: string
+  /** What one of them is counted in */
+  unit: string
+  color: string
+  rate: PayRate
+  callRate: PayRate
+}
+export const STANDBYS: StandbyKind[] = [
+  { id: 'standbyPm', shift: 'afternoon', label: 'สแตนบายบ่าย', short: 'Sบ', unit: 'เวร', color: '#a8432b', rate: 'standbyPmRate', callRate: 'standbyPmCallRate' },
+  { id: 'standby', shift: 'night', label: 'สแตนบายดึก', short: 'S', unit: 'คืน', color: '#3f4fae', rate: 'standbyRate', callRate: 'standbyCallRate' },
+]
 
 /** One OT case: times as "HH:MM" (end before start = past midnight), free-text room, surgeon, procedure */
 export interface OtEntry {
@@ -195,9 +216,20 @@ export function shiftOn(code: ShiftCode, ex?: DayExtras): ShiftInfo {
   return { ...s, end, time: `${s.start === 24 ? '24.00' : dotted(s.start)}–${dotted(end)}` }
 }
 
-/** Pay for one night on standby: each case called in, or the standby rate if none */
-export const standbyPayOf = (sb: Standby, rates: Pick<PaySettings, 'standbyRate' | 'standbyCallRate'>) =>
-  sb.calls > 0 ? sb.calls * rates.standbyCallRate : rates.standbyRate
+/** Pay for one standby: each case called in, or the standby rate if none */
+export const standbyPayOf = (kind: StandbyKind, sb: Standby, rates: PayRates) =>
+  sb.calls > 0 ? sb.calls * rates[kind.callRate] : rates[kind.rate]
+
+/** Pay for all standby noted on a day */
+export const dayStandbyPay = (ex: DayExtras | undefined, rates: PayRates) =>
+  STANDBYS.reduce((sum, kind) => sum + (ex?.[kind.id] ? standbyPayOf(kind, ex[kind.id]!, rates) : 0), 0)
+
+/** "สแตนบายดึก ลำดับ 1 · โดนเรียก 2 เคส" for each standby noted on a day */
+export const standbyNotes = (ex: DayExtras | undefined): string[] =>
+  STANDBYS.flatMap(({ id, label }) => {
+    const sb = ex?.[id]
+    return sb ? [`${label} ลำดับ ${sb.order}${sb.calls ? ` · โดนเรียก ${sb.calls} เคส` : ''}`] : []
+  })
 
 /** Minutes of an OT case, or null without both times; an end before the start runs past midnight */
 export function otMinutes(e: OtEntry): number | null {
@@ -267,9 +299,11 @@ export function cleanExtras(raw: unknown): DayExtras | null {
     }
     if (Object.keys(ends).length) out.ends = ends
   }
-  const sb = r.standby as Record<string, unknown> | undefined
-  if (sb && typeof sb === 'object' && STANDBY_ORDERS.includes(sb.order as StandbyOrder)) {
-    out.standby = { order: sb.order as StandbyOrder, calls: toCount(sb.calls) ?? 0 }
+  for (const { id } of STANDBYS) {
+    const sb = r[id] as Record<string, unknown> | undefined
+    if (sb && typeof sb === 'object' && STANDBY_ORDERS.includes(sb.order as StandbyOrder)) {
+      out[id] = { order: sb.order as StandbyOrder, calls: toCount(sb.calls) ?? 0 }
+    }
   }
   return Object.keys(out).length ? out : null
 }
@@ -335,13 +369,16 @@ export interface PaySettings {
   standbyRate: number
   /** Per case when called in on standby (instead of the standby rate) */
   standbyCallRate: number
+  /** The same for afternoon standby */
+  standbyPmRate: number
+  standbyPmCallRate: number
 }
 
 /** The pay rates edited as single numbers */
 export type PayRate = Exclude<keyof PaySettings, 'monthHours' | 'changes'>
 export type PayRates = Pick<PaySettings, PayRate>
 
-const RATE_KEYS: PayRate[] = ['baseSalary', 'baseHours', 'otHourly', 'afternoonBonus', 'nightBonus', 'otCaseRate', 'prRate', 'standbyRate', 'standbyCallRate']
+const RATE_KEYS: PayRate[] = ['baseSalary', 'baseHours', 'otHourly', 'afternoonBonus', 'nightBonus', 'otCaseRate', 'prRate', 'standbyRate', 'standbyCallRate', 'standbyPmRate', 'standbyPmCallRate']
 const isMonthKey = (k: string) => /^\d{4}-\d{2}$/.test(k)
 
 /** The rates in force in a month ('2026-12'); `before` leaves out changes from that month itself */
@@ -382,6 +419,14 @@ export const DEFAULT_PAY: PaySettings = {
   prRate: 0,
   standbyRate: 300,
   standbyCallRate: 1500,
+  standbyPmRate: 300,
+  standbyPmCallRate: 1500,
+}
+
+/** Rates saved before afternoon standby existed: it starts out paid as the night is, raises included */
+function withAfternoonStandby(rates: Record<string, unknown>): Record<string, unknown> {
+  const { standbyRate, standbyCallRate } = rates
+  return { standbyPmRate: standbyRate, standbyPmCallRate: standbyCallRate, ...rates }
 }
 
 /** Days of leave allowed per leave year, and the month (1–12) a leave year starts */
@@ -423,8 +468,10 @@ export function parseSettings(raw: unknown): ShiftSettings {
     profile?: Record<string, unknown>
   }
   const pay: PaySettings = { ...DEFAULT_PAY }
+  const older = r.pay?.standbyPmRate === undefined
+  const savedPay = older ? withAfternoonStandby(r.pay ?? {}) : r.pay!
   for (const k of Object.keys(DEFAULT_PAY) as PayRate[]) {
-    const v = r.pay?.[k]
+    const v = savedPay[k]
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) pay[k] = v
   }
   // Every month is kept: these are her pay records
@@ -442,8 +489,9 @@ export function parseSettings(raw: unknown): ShiftSettings {
     for (const [k, v] of Object.entries(ch as Record<string, unknown>)) {
       if (!isMonthKey(k) || !v || typeof v !== 'object') continue
       const entry: Partial<PayRates> = {}
+      const saved = older ? withAfternoonStandby(v as Record<string, unknown>) : (v as Record<string, unknown>)
       for (const f of RATE_KEYS) {
-        const n = (v as Record<string, unknown>)[f]
+        const n = saved[f]
         if (typeof n === 'number' && Number.isFinite(n) && n >= 0) entry[f] = n
       }
       if (Object.keys(entry).length) changes[k] = entry
@@ -498,9 +546,8 @@ export interface MonthPay {
   otCases: number
   /** Days on PR */
   pr: number
-  /** Nights on standby, and cases called in for */
-  standby: number
-  standbyCalls: number
+  /** Times on standby, cases called in for, and their pay */
+  standby: Record<StandbyId, { count: number; calls: number; pay: number }>
   /** The contracted hours used for this month */
   baseHours: number
   /** The rates in force that month */
@@ -515,6 +562,7 @@ export interface MonthPay {
   nightPay: number
   otCasePay: number
   prPay: number
+  /** All standby together */
   standbyPay: number
   total: number
 }
@@ -543,9 +591,7 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   let workDays = 0
   let otCases = 0
   let pr = 0
-  let standby = 0
-  let standbyCalls = 0
-  let standbyPay = 0
+  const standby: MonthPay['standby'] = { standbyPm: { count: 0, calls: 0, pay: 0 }, standby: { count: 0, calls: 0, pay: 0 } }
   for (const k of keys) {
     const codes = shifts[k] ?? []
     const ex = extras[k]
@@ -558,11 +604,13 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
       counts[c] += 1
       hours += shiftHours(shiftOn(c, ex))
     }
-    // Standby covers the night, so it counts once that night is over (07.00 next day)
-    if (ex?.standby && (!until || atHour(k, SHIFT_BY_CODE.night.end) <= until)) {
-      standby += 1
-      standbyCalls += ex.standby.calls
-      standbyPay += standbyPayOf(ex.standby, rates)
+    // Standby counts once the shift it covers is over (the night: 07.00 next day)
+    for (const kind of STANDBYS) {
+      const sb = ex?.[kind.id]
+      if (!sb || (until && atHour(k, SHIFT_BY_CODE[kind.shift].end) > until)) continue
+      standby[kind.id].count += 1
+      standby[kind.id].calls += sb.calls
+      standby[kind.id].pay += standbyPayOf(kind, sb, rates)
     }
     if (!dayDone) continue
     if (codes.includes('off')) counts.off += 1
@@ -579,8 +627,9 @@ export function computeMonthPay(keys: string[], shifts: ShiftMap, extras: Extras
   const nightPay = counts.night * rates.nightBonus
   const otCasePay = otCases * rates.otCaseRate
   const prPay = pr * rates.prRate
+  const standbyPay = STANDBYS.reduce((sum, { id }) => sum + standby[id].pay, 0)
   return {
-    counts, hours, workDays, otCases, pr, standby, standbyCalls, baseHours, rates,
+    counts, hours, workDays, otCases, pr, standby, baseHours, rates,
     base,
     otHours, otHoursPay,
     hoursShort: Math.max(0, baseHours - hours),

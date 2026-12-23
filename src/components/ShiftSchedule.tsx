@@ -8,7 +8,7 @@ import { ShiftReminders } from './ShiftReminders'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
   addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
-  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
+  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyNotes, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -197,7 +197,7 @@ export function ShiftSchedule({
               ex?.ot ? `OT case ${ex.ot}` : '',
               ex?.team ? teamLabel(ex.team) : '',
               ex?.swap ? 'แลกเวร' : '',
-              ex?.standby ? `สแตนบายดึกลำดับ ${ex.standby.order}${ex.standby.calls ? ` โดนเรียก ${ex.standby.calls} เคส` : ''}` : '',
+              ...standbyNotes(ex),
               ...codes.filter((c) => c !== 'off' && ex?.ends?.[c]).map((c) => `${shiftName(c)} ${shiftOn(c, ex).time}`),
               ex?.leave && codes.includes('off') ? LEAVE_BY_ID[ex.leave].label : '',
               ex?.cases?.length ? `${ex.cases.length} เคส` : '',
@@ -231,7 +231,10 @@ export function ShiftSchedule({
                     {ex.ot ? <span className="extra-tag extra-tag--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
                     {ex.team === 'pr' ? <span className="extra-tag extra-tag--pr">PR</span> : ex.team ? <span className="extra-tag">T{ex.team}</span> : null}
                     {ex.swap ? <span className="extra-tag extra-tag--swap">⇄</span> : null}
-                    {ex.standby ? <span className="extra-tag extra-tag--standby">S{ex.standby.order}{ex.standby.calls ? `·${ex.standby.calls}` : ''}</span> : null}
+                    {STANDBYS.map(({ id, short, color }) => {
+                      const sb = ex[id]
+                      return sb ? <span key={id} className="extra-tag extra-tag--standby" style={{ '--standby-color': color } as React.CSSProperties}>{short}{sb.order}{sb.calls ? `·${sb.calls}` : ''}</span> : null
+                    })}
                     {codes.some((c) => c !== 'off' && ex.ends?.[c]) ? <span className="extra-tag extra-tag--end">⏱</span> : null}
                     {ex.leave && codes.includes('off') ? (
                       <span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_BY_ID[ex.leave].color } as React.CSSProperties}>
@@ -271,7 +274,9 @@ export function ShiftSchedule({
           <span><span className="extra-tag">T1</span> ทีม</span>
           <span><span className="extra-tag extra-tag--pr">PR</span> รับคนไข้</span>
           <span><span className="extra-tag extra-tag--swap">⇄</span> แลกเวร</span>
-          <span><span className="extra-tag extra-tag--standby">S1</span> สแตนบายดึก ลำดับ (·จำนวนเคสที่โดนเรียก)</span>
+          {STANDBYS.map(({ id, label, short, color }) => (
+            <span key={id}><span className="extra-tag extra-tag--standby" style={{ '--standby-color': color } as React.CSSProperties}>{short}1</span> {label} ลำดับ (·จำนวนเคสที่โดนเรียก)</span>
+          ))}
           <span><span className="extra-tag extra-tag--end">⏱</span> ลงเวรไม่ตรงเวลาปกติ</span>
           <span><span className="extra-tag extra-tag--case">2</span> เคสที่เข้า</span>
           <span><span className="extra-tag extra-tag--leave" style={{ '--leave-color': LEAVE_TYPES[0].color } as React.CSSProperties}>พร</span> วันลา</span>
@@ -308,12 +313,12 @@ export function ShiftSchedule({
             <dt>PR (วัน)</dt>
             <dd>{summary.pr}</dd>
           </div>
-          {summary.standby > 0 && (
-            <div style={{ '--shift-color': '#4a5bb8' } as React.CSSProperties}>
-              <dt>สแตนบาย (คืน)</dt>
-              <dd>{summary.standby}</dd>
+          {STANDBYS.filter(({ id }) => summary.standby[id].count > 0).map(({ id, label, unit, color }) => (
+            <div key={id} style={{ '--shift-color': color } as React.CSSProperties}>
+              <dt>{label} ({unit})</dt>
+              <dd>{summary.standby[id].count}</dd>
             </div>
-          )}
+          ))}
         </dl>
       </section>
 
@@ -411,13 +416,12 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
   const work = codes.filter((c): c is WorkCode => c !== 'off')
   const ot = extras?.ot ?? 0
   const team = extras?.team
-  const standby = extras?.standby
   const dayExtraPay =
     (codes.includes('afternoon') ? pay.afternoonBonus : 0) +
     (codes.includes('night') ? pay.nightBonus : 0) +
     ot * pay.otCaseRate +
     (team === 'pr' ? pay.prRate : 0) +
-    (standby ? standbyPayOf(standby, pay) : 0)
+    dayStandbyPay(extras, pay)
   const setEnd = (code: WorkCode, time: string | undefined) =>
     onSetExtras({ ends: { ...extras?.ends, [code]: time && time !== usualEnd(code) ? time : undefined } })
 
@@ -505,47 +509,9 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
             </div>
           )}
 
-          <div className={`day-extra${standby ? ' is-on' : ''}`}>
-            <label className="day-extra__check">
-              <input
-                type="checkbox"
-                checked={Boolean(standby)}
-                onChange={(e) => onSetExtras({ standby: e.target.checked ? { order: 1, calls: 0 } : undefined })}
-              />
-              <span>
-                <strong>สแตนบายดึก</strong>
-                <small>ไม่โดนเรียก {baht(pay.standbyRate)} · โดนเรียกเคสละ {baht(pay.standbyCallRate)}</small>
-              </span>
-            </label>
-            {standby && (
-              <>
-                <div className="team-picker" role="radiogroup" aria-label="ลำดับสแตนบาย">
-                  {STANDBY_ORDERS.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      role="radio"
-                      aria-checked={standby.order === n}
-                      className={standby.order === n ? 'is-active' : ''}
-                      onClick={() => onSetExtras({ standby: { ...standby, order: n } })}
-                    >
-                      ลำดับ {n}
-                    </button>
-                  ))}
-                </div>
-                <div className="standby-calls">
-                  <span>โดนเรียก</span>
-                  <Stepper label="จำนวนเคสที่โดนเรียก" value={standby.calls} onChange={(v) => onSetExtras({ standby: { ...standby, calls: v } })} />
-                  <span>เคส</span>
-                </div>
-                <p className="standby-calls__pay">
-                  {standby.calls
-                    ? `${standby.calls} เคส × ${baht(pay.standbyCallRate)} = ${baht(standbyPayOf(standby, pay))}`
-                    : `ไม่โดนเรียก ได้ ${baht(pay.standbyRate)}`}
-                </p>
-              </>
-            )}
-          </div>
+          {STANDBYS.map((kind) => (
+            <StandbyRow key={kind.id} kind={kind} value={extras?.[kind.id]} pay={pay} onChange={(sb) => onSetExtras({ [kind.id]: sb })} />
+          ))}
 
           {isOff && (
             <div className="day-extra">
@@ -734,6 +700,54 @@ function EndTimeRow({ code, value, onChange }: { code: WorkCode; value: string; 
   )
 }
 
+/** On standby for the afternoon or the night: place in the call order, and cases called in for */
+function StandbyRow({ kind, value, pay, onChange }: {
+  kind: StandbyKind
+  value: Standby | undefined
+  pay: PayRates
+  onChange: (value: Standby | undefined) => void
+}) {
+  return (
+    <div className={`day-extra${value ? ' is-on' : ''}`}>
+      <label className="day-extra__check">
+        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked ? { order: 1, calls: 0 } : undefined)} />
+        <span>
+          <strong>{kind.label}</strong>
+          <small>ไม่โดนเรียก {baht(pay[kind.rate])} · โดนเรียกเคสละ {baht(pay[kind.callRate])}</small>
+        </span>
+      </label>
+      {value && (
+        <>
+          <div className="team-picker" role="radiogroup" aria-label={`ลำดับ${kind.label}`}>
+            {STANDBY_ORDERS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={value.order === n}
+                className={value.order === n ? 'is-active' : ''}
+                onClick={() => onChange({ ...value, order: n })}
+              >
+                ลำดับ {n}
+              </button>
+            ))}
+          </div>
+          <div className="standby-calls">
+            <span>โดนเรียก</span>
+            <Stepper label={`จำนวนเคสที่โดนเรียก ${kind.label}`} value={value.calls} onChange={(v) => onChange({ ...value, calls: v })} />
+            <span>เคส</span>
+          </div>
+          <p className="standby-calls__pay">
+            {value.calls
+              ? `${value.calls} เคส × ${baht(pay[kind.callRate])} = ${baht(standbyPayOf(kind, value, pay))}`
+              : `ไม่โดนเรียก ได้ ${baht(pay[kind.rate])}`}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function Stepper({ label, value, onChange, min = 0 }: { label: string; value: number; onChange: (v: number) => void; min?: number }) {
   return (
     <div className="stepper" role="group" aria-label={label}>
@@ -752,8 +766,10 @@ const PAY_FIELDS: { key: PayRate; label: string; unit: string }[] = [
   { key: 'nightBonus', label: 'เพิ่มเวรดึก', unit: 'บาท/เวร' },
   { key: 'otCaseRate', label: 'OT case', unit: 'บาท/เคส' },
   { key: 'prRate', label: 'PR รับคนไข้', unit: 'บาท/วัน' },
-  { key: 'standbyRate', label: 'สแตนบายดึก (ไม่โดนเรียก)', unit: 'บาท/คืน' },
-  { key: 'standbyCallRate', label: 'สแตนบายดึก โดนเรียก', unit: 'บาท/เคส' },
+  ...STANDBYS.flatMap(({ label, unit, rate, callRate }) => [
+    { key: rate, label: `${label} (ไม่โดนเรียก)`, unit: `บาท/${unit}` },
+    { key: callRate, label: `${label} โดนเรียก`, unit: 'บาท/เคส' },
+  ]),
 ]
 
 const num = (n: number) => n.toLocaleString('th-TH')
@@ -884,7 +900,8 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
     { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${summary.rates.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
     { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${summary.rates.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
     { label: 'PR รับคนไข้', detail: `${earned.pr} / ${summary.pr} วัน × ${summary.rates.prRate}`, got: earned.prPay, amount: summary.prPay, show: summary.rates.prRate > 0 },
-    { label: 'สแตนบายดึก', detail: `${earned.standby} / ${summary.standby} คืน · โดนเรียก ${summary.standbyCalls} เคส`, got: earned.standbyPay, amount: summary.standbyPay, show: summary.standby > 0 },
+    ...STANDBYS.map(({ id, label, unit }) => (
+      { label, detail: `${earned.standby[id].count} / ${summary.standby[id].count} ${unit} · โดนเรียก ${summary.standby[id].calls} เคส`, got: earned.standby[id].pay, amount: summary.standby[id].pay, show: summary.standby[id].count > 0 })),
   ]
   const percent = summary.total > 0 ? Math.min(100, Math.round((earned.total / summary.total) * 100)) : 0
   return (

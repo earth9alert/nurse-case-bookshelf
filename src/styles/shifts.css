@@ -750,8 +750,8 @@
 }
 
 .extra-tag--standby {
-  border-color: #3f4fae;
-  background: #3f4fae;
+  border-color: var(--standby-color);
+  background: var(--standby-color);
   color: #fff;
 }
 
@@ -811,7 +811,7 @@
   font-size: 0.88rem;
 }
 
-/* Night standby: cases called in */
+/* Standby: cases called in */
 .standby-calls {
   display: flex;
   align-items: center;

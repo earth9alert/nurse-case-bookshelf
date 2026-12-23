@@ -4,6 +4,7 @@ import {
   addDays, baht, computeMonthPay, dayKey, formatMinutes, LEAVE_BY_ID, LEAVE_TYPES, leaveDays, otMinutes,
   SHIFT_BY_CODE, shiftHours, shiftOn, swapLabel, teamLabel,
   type ExtrasMap, type Profile, type ShiftMap, type ShiftSettings,
+  STANDBYS, standbyNotes,
 } from '../utils/shifts'
 
 const monthLabel = (d: Date) => d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
@@ -59,7 +60,8 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
     { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(r.nightBonus)}`, amount: summary.nightPay },
     { label: `OT case ${summary.otCases} เคส × ${rate(r.otCaseRate)}`, amount: summary.otCasePay },
     ...(r.prRate > 0 ? [{ label: `PR รับคนไข้ ${summary.pr} วัน × ${rate(r.prRate)}`, amount: summary.prPay }] : []),
-    ...(summary.standby > 0 ? [{ label: `สแตนบายดึก ${summary.standby} คืน · โดนเรียก ${summary.standbyCalls} เคส`, amount: summary.standbyPay }] : []),
+    ...STANDBYS.filter(({ id }) => summary.standby[id].count > 0).map(({ id, label, unit }) => (
+      { label: `${label} ${summary.standby[id].count} ${unit} · โดนเรียก ${summary.standby[id].calls} เคส`, amount: summary.standby[id].pay })),
   ]
 
   const stamp = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
@@ -158,7 +160,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                     const notes = [
                       ex?.team ? teamLabel(ex.team) : '',
                       ex?.swap ? `แลกเวร: ${swapLabel(ex.swap)}` : '',
-                      ex?.standby ? `สแตนบายดึก ลำดับ ${ex.standby.order}${ex.standby.calls ? ` · โดนเรียก ${ex.standby.calls} เคส` : ''}` : '',
+                      ...standbyNotes(ex),
                     ].filter(Boolean)
                     return (
                       <tr key={k} className={weekend ? 'is-weekend' : ''}>

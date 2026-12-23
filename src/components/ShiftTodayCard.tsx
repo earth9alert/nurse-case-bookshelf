@@ -6,7 +6,7 @@ import { careNotes } from '../utils/wellbeing'
 import { sweetShiftLine } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
 import {
-  addDays, baht, dayKey, OFF_DAY, ratesFor, shiftHours, shiftName, shiftOn, standbyPayOf, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
+  addDays, baht, dayKey, OFF_DAY, ratesFor, shiftHours, shiftName, shiftOn, dayStandbyPay, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -130,7 +130,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
     (todayCodes.includes('night') ? pay.nightBonus : 0) +
     (todayExtras?.ot ?? 0) * pay.otCaseRate +
     (todayExtras?.team === 'pr' ? pay.prRate : 0) +
-    (todayExtras?.standby ? standbyPayOf(todayExtras.standby, pay) : 0)
+    dayStandbyPay(todayExtras, pay)
   const teamNames = todayExtras?.team && todayExtras.team !== 'pr' ? teamMembers(todayExtras.mates ?? '') : []
   for (const code of shifts[todayKey] ?? []) {
     if (code === 'off') continue
