@@ -37,6 +37,8 @@ import { ShiftTodayCard } from './components/ShiftTodayCard'
 import { ShiftSchedule } from './components/ShiftSchedule'
 import { WeatherCard } from './components/WeatherCard'
 import { PaydayCard } from './components/PaydayCard'
+import { AquariumCard } from './components/AquariumCard'
+import { AQUARIUM_DOC_KEY, AQUARIUM_STORAGE_KEY, mergeAquarium, parseAquarium } from './utils/aquarium'
 import { useWeather } from './hooks/useWeather'
 import { MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney } from './utils/money'
 import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience } from './utils/experience'
@@ -65,6 +67,7 @@ import './styles/roster.css'
 import './styles/tools.css'
 import './styles/weather.css'
 import './styles/money.css'
+import './styles/aquarium.css'
 import './styles/anatomy.css'
 import './styles/art.css'
 import './styles/scope.css'
@@ -103,19 +106,20 @@ const SafetyChecklist = lazyPage(() => import('./components/SafetyChecklist').th
 const SutureGuide = lazyPage(() => import('./components/SutureGuide').then((m) => m.SutureGuide))
 const ExperienceLog = lazyPage(() => import('./components/ExperienceLog').then((m) => m.ExperienceLog))
 const HandoverNotes = lazyPage(() => import('./components/HandoverNotes').then((m) => m.HandoverNotes))
+const AquariumPage = lazyPage(() => import('./components/AquariumPage').then((m) => m.AquariumPage))
 /** Fetch order: the tools on the home screen first, the editors last */
 const PRELOAD_PAGES = [
   CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
-  MoneyPage, WeatherPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
+  MoneyPage, WeatherPage, AquariumPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
 ]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
   | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope' | 'safety' | 'prep'
-  | 'sutures' | 'experience' | 'handover'
+  | 'sutures' | 'experience' | 'handover' | 'aquarium'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover', 'aquarium']
 
 /** Full-screen work: no bottom bar */
 const NO_NAV: View[] = ['read', 'edit', 'editCategory', 'print']
@@ -139,6 +143,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   sutures: 'ไหมและเข็ม',
   experience: 'ประสบการณ์',
   handover: 'ส่งเวร',
+  aquarium: 'ตู้ปลา',
 }
 
 /** The picture and colour each tool screen wears */
@@ -146,7 +151,7 @@ const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
   money: 'money', anatomy: 'anatomy', scope: 'scope', safety: 'safety', prep: 'prep',
-  sutures: 'sutures', experience: 'experience', handover: 'handover',
+  sutures: 'sutures', experience: 'experience', handover: 'handover', aquarium: 'aquarium',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -236,6 +241,8 @@ function App() {
     useCloudDoc(HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, true)
   const { value: memory, update: updateMemory } =
     useCloudDoc(STUDY_DOC_KEY, STUDY_STORAGE_KEY, parseMemory, true, mergeMemory)
+  const { value: aquarium, update: updateAquarium, status: aquariumStatus } =
+    useCloudDoc(AQUARIUM_DOC_KEY, AQUARIUM_STORAGE_KEY, parseAquarium, true, mergeAquarium)
   // Held here and not by their pages, so a backup has them and an import is uploaded
   const { value: anatomyNotes, update: updateAnatomyNotes } =
     useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
@@ -747,6 +754,7 @@ function App() {
       case 'sutures': return 'ชนิด เบอร์ เข็ม'
       case 'experience': return `${experience.entries.length} เคส`
       case 'handover': return 'งานค้าง ของ เครื่อง'
+      case 'aquarium': return aquarium.fish.length ? `ปลา ${aquarium.fish.length} ตัว` : 'ยังไม่มีปลา'
     }
   })()
 
@@ -929,6 +937,8 @@ function App() {
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
                     onPrep={(date) => { setPrepDay(dayKey(date)); navigate('prep') }}
                   />
+
+                  {aquarium.home && <AquariumCard doc={aquarium} onChange={updateAquarium} onOpen={() => navigate('aquarium')} />}
 
                   <PaydayCard
                     doc={money}
@@ -1198,6 +1208,7 @@ function App() {
             onOpenSchedule={() => navigate('shifts')}
           />
         )}
+        {view === 'aquarium' && <AquariumPage doc={aquarium} status={aquariumStatus} onChange={updateAquarium} />}
         {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
         {view === 'anatomy' && (
           <AnatomyPage

@@ -248,6 +248,23 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
         {lit('M34.5 25 L37 30.2 L42.6 31 L38.6 34.8 L39.6 40.4 L34.5 37.7 L29.4 40.4 L30.4 34.8 L26.4 31 L32 30.2Z', gold, '#c08510')}
       </>
     ),
+    aquarium: (
+      <>
+        <path d="M13 11 C4 18 4 36 14 42 H34 C44 36 44 18 35 11 Z" fill="#e6f7fc" stroke="#7fb9cf" strokeWidth="0.8" />
+        <path d="M7.4 22 Q12 19.6 17 22 T27 22 T36 22 T40.6 22 C41.6 30 39 38.6 33.6 41.2 H14.4 C9 38.6 6.4 30 7.4 22Z" fill="#5cc4e2" />
+        <path d="M10 36.4 Q24 32.6 38 36.4 Q36.6 39.8 33.6 41.2 H14.4 Q11.4 39.8 10 36.4Z" fill="#f3d391" />
+        <path d="M34 36 Q30.6 31 34 27 Q37.4 31 34 36Z" fill="#4fb878" />
+        {lit('M12.5 28.5 L7.8 24.6 Q9.6 28.8 7.8 33 L12.5 29.6Z', '#ff9d3f')}
+        {lit('M12 29 C14 22.6 24.6 21.6 28 29 C24.6 36 14 35.2 12 29Z', '#ff9d3f', '#e0661a')}
+        <circle cx="23.4" cy="27.6" r="2.3" fill="#fff" />
+        <circle cx="23.8" cy="27.7" r="1.5" fill="#2b2740" />
+        <circle cx="23.3" cy="27.1" r="0.55" fill="#fff" />
+        <circle cx="30.6" cy="24.6" r="1.3" fill="#fff" opacity="0.8" />
+        <circle cx="32.4" cy="20.6" r="0.9" fill="#fff" opacity="0.8" />
+        {lit('M12 8 H36 Q38 8 38 9.8 Q38 11.6 36 11.6 H12 Q10 11.6 10 9.8 Q10 8 12 8Z', '#cfeaf3', '#7fb9cf')}
+        <path d="M11.6 19 Q9 25 10.4 31" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="1.8" strokeLinecap="round" />
+      </>
+    ),
     handover: (
       <>
         {lit('M10 9 Q10 7 12 7 H36 Q38 7 38 9 V41 Q38 43 36 43 H12 Q10 43 10 41Z', '#8a6a45', '#5f4628')}

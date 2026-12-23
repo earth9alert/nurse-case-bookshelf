@@ -1,5 +1,6 @@
 import { fetchCloudDoc, writeCloudDoc } from '../hooks/useCloudDoc'
 import { SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, type ScopeLogDoc } from '../data/scopeLog'
+import { AQUARIUM_DOC_KEY, AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM, arrange, mergeAquarium, parseAquarium, type AquariumDoc } from './aquarium'
 import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, type AnatomyNotes } from './anatomyNotes'
 import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './experience'
 import { HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
@@ -139,7 +140,18 @@ const study: DocSpec<StudyMemory> = {
   replace: (mine, file) => replaceMemory(mine, file, Date.now()),
 }
 
-const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet, study }
+const aquarium: DocSpec<AquariumDoc> = {
+  docKey: AQUARIUM_DOC_KEY,
+  storageKey: AQUARIUM_STORAGE_KEY,
+  parse: parseAquarium,
+  has: (d) => !sameAs(d, DEFAULT_AQUARIUM),
+  label: (d) => `ตู้ปลา ${d.fish.length} ตัว`,
+  // A tank she has arranged stays as it is; the tank arranged last wins, so the file's counts as now
+  merge: (mine, file) => (mine.at ? mine : mergeAquarium(mine, arrange(file, {}))),
+  replace: (mine, file) => arrange({ ...file, at: Math.max(mine.at, file.at) }, {}),
+}
+
+const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet, study, aquarium }
 export type DocName = keyof typeof SPECS
 const NAMES = Object.keys(SPECS) as DocName[]
 const specOf = (name: DocName) => SPECS[name] as unknown as DocSpec<unknown>
@@ -180,7 +192,7 @@ export const docNames = (docs: BackupDocs): DocName[] => NAMES.filter((name) => 
 
 const TITLES: Record<DocName, string> = {
   rooms: 'ห้อง', experience: 'ประสบการณ์', handover: 'โน้ตส่งเวร', money: 'การเงิน', scopeLog: 'สถิติส่องกล้อง',
-  anatomyNotes: 'โน้ตกายวิภาค', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด',
+  anatomyNotes: 'โน้ตกายวิภาค', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด', aquarium: 'ตู้ปลา',
 }
 export const docTitles = (names: DocName[]): string[] => names.map((name) => TITLES[name])
 

@@ -9,6 +9,7 @@ import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney } from './money'
 import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, withNote } from './anatomyNotes'
 import { SCOPE_LOG_KEY, parseScopeLog, removeEntry } from '../data/scopeLog'
 import { SWEET_STORAGE_KEY } from './sweet'
+import { AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM, arrange, mergeAquarium, parseAquarium } from './aquarium'
 import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered, mergeMemory, parseMemory } from './studyMemory'
 
 const put = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
@@ -51,7 +52,25 @@ describe('the full backup', () => {
     expect(parseRooms(get(ROOMS_STORAGE_KEY)).rooms.map((r) => r.id)).toContain('mine')
   })
 
+  test('brings the fish tank back, and other devices do not undo it', async () => {
+    put(AQUARIUM_STORAGE_KEY, arrange(DEFAULT_AQUARIUM, { scene: 'candy' }, 1000))
+    const { docs } = await throughFile()
+    const later = arrange(DEFAULT_AQUARIUM, { scene: 'deep' }, 2000)
+    // Added to a tank she arranged: hers stays. To one never touched: the file's.
+    put(AQUARIUM_STORAGE_KEY, later)
+    applyDocs(docs, true)
+    expect(get(AQUARIUM_STORAGE_KEY)).toEqual(later)
+    put(AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM)
+    applyDocs(docs, true)
+    expect(get(AQUARIUM_STORAGE_KEY)).toMatchObject({ scene: 'candy' })
+    // Replaced: the cloud still has the later tank, and must not win when they meet
+    put(AQUARIUM_STORAGE_KEY, later)
+    applyDocs(docs, false)
+    expect(mergeAquarium(parseAquarium(get(AQUARIUM_STORAGE_KEY)), later).scene).toBe('candy')
+  })
+
   test('leaves out what was never used', () => {
+    put(AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM)
     put(MONEY_STORAGE_KEY, DEFAULT_MONEY)
     put(EXPERIENCE_STORAGE_KEY, { entries: [], skipped: [] })
     expect(collectDocs()).toEqual({})

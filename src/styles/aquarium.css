@@ -1,0 +1,488 @@
+/* ── Fish tank: home card and its page ── */
+
+.aqua-card,
+.aqua {
+  --sea: #1f86ab;
+  --sea-ink: #14637f;
+  --rim: #ffffff;
+}
+
+[data-theme='dark'] .aqua-card,
+[data-theme='dark'] .aqua {
+  --sea: #2f93b8;
+  --sea-ink: #8fd6ee;
+  --rim: #33475a;
+}
+
+/* The glass: a thick pale rim, with the light caught on its inner edge */
+.aqua-glass {
+  position: relative;
+  overflow: hidden;
+  border: 5px solid var(--rim);
+  border-radius: 26px;
+  background: #5cc8e4;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sea) 26%, var(--line)), 0 10px 26px color-mix(in srgb, var(--sea) 20%, transparent);
+}
+
+.aqua-glass::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.5), inset 7px 0 12px -8px rgb(255 255 255 / 0.85), inset 0 -10px 18px -12px rgb(20 50 80 / 0.5);
+  content: '';
+  pointer-events: none;
+}
+
+.tank {
+  position: relative;
+  width: 100%;
+  height: clamp(210px, 26vw, 330px);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.tank canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: inherit;
+}
+
+/* The water is there at once; the 3D picture comes up in it when ready */
+.tank canvas:first-child {
+  opacity: 0;
+}
+
+.tank.is-ready canvas:first-child {
+  opacity: 1;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.tank p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem 2rem;
+  color: #0d3c52;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tank.is-feed,
+.tank.is-play,
+.tank.is-arrange {
+  touch-action: none;
+}
+
+.tank.is-play { cursor: pointer; }
+.tank.is-arrange { cursor: grab; }
+
+.tank-thumb {
+  display: block;
+  opacity: 0;
+}
+
+.tank-thumb.is-ready {
+  opacity: 1;
+  transition: opacity 0.25s var(--ease-out);
+}
+
+/* Home card */
+.aqua-card {
+  margin-bottom: var(--space-3);
+}
+
+.aqua-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 0.35rem 0;
+}
+
+.aqua-card__foot p {
+  flex: 1 1 190px;
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.aqua-card__acts {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 0.5rem;
+}
+
+.aqua-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--sea) 34%, var(--border));
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--sea-ink);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-out);
+}
+
+.aqua-btn:active {
+  transform: scale(0.96);
+}
+
+.aqua-btn.is-main {
+  border-color: transparent;
+  background: var(--sea);
+  color: #fff;
+}
+
+.aqua-btn.is-icon {
+  width: var(--tap);
+  padding: 0;
+}
+
+.aqua-btn.is-danger {
+  border-color: color-mix(in srgb, #d14f5e 40%, var(--border));
+  color: #b93a4a;
+}
+
+[data-theme='dark'] .aqua-btn.is-danger {
+  color: #f0919b;
+}
+
+@media (max-width: 480px) {
+  .aqua-card__acts {
+    flex: 1 1 100%;
+  }
+
+  .aqua-card__acts .aqua-btn {
+    flex: 1;
+  }
+}
+
+/* The page */
+.aqua-top .tank {
+  height: clamp(250px, 41vh, 560px);
+}
+
+/* Where the screen is tall enough, the tank stays in view while choosing what goes in it */
+@media (min-height: 700px) {
+  .aqua-top {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 66px);
+    z-index: 2;
+    margin: -0.7rem -1.25rem 0;
+    padding: 0.7rem 1.25rem 0.5rem;
+    background: var(--bg);
+    box-shadow: 0 -1rem 0 var(--bg);
+  }
+}
+
+.aqua-tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.5rem 0 var(--space-2);
+  padding: 0.25rem;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--sea) 13%, var(--surface));
+}
+
+.aqua-tabs button {
+  flex: 1;
+  min-height: var(--tap);
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: color-mix(in srgb, var(--sea-ink) 72%, var(--text));
+  font: inherit;
+  font-size: 0.96rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.aqua-tabs button.is-active {
+  background: var(--sea);
+  color: #fff;
+}
+
+.aqua-tabs.is-small {
+  max-width: 420px;
+  margin: 0 0 var(--space-2);
+}
+
+.aqua-panel h2 {
+  margin: 1.4rem 0 0.6rem;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.aqua-panel h2 small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.aqua-lead,
+.aqua-row,
+.aqua-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.aqua-lead p {
+  flex: 1 1 190px;
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.aqua-hint {
+  margin: 0 0 0.8rem;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.aqua-count {
+  color: var(--sea-ink);
+  font-weight: 800;
+}
+
+.aqua-tool strong {
+  flex: 1 1 calc(100% - 7rem);
+  color: var(--text);
+}
+
+.aqua-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0 1.5rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aqua-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.aqua-list__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.aqua-list__text strong {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aqua-list__text small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.aqua-grow {
+  height: 6px;
+  margin-top: 0.35rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sea) 18%, var(--surface));
+}
+
+.aqua-grow i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--sea);
+}
+
+.aqua-mood {
+  color: #2f8a5f;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.aqua-mood.is-hungry {
+  color: #b8631a;
+}
+
+[data-theme='dark'] .aqua-mood { color: #7fd6a8; }
+[data-theme='dark'] .aqua-mood.is-hungry { color: #f3b26d; }
+
+/* Things to put in: the picture is the button */
+.aqua-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 0.5rem;
+}
+
+.aqua-picks button,
+.aqua-school button,
+.aqua-swatches button {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.55rem 0.2rem;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--sea) 9%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aqua-picks button:active {
+  transform: scale(0.95);
+}
+
+.aqua-picks button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.aqua-school {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 2px var(--space-2) 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aqua-school::-webkit-scrollbar {
+  display: none;
+}
+
+.aqua-school button {
+  flex: 0 0 82px;
+}
+
+.aqua-school span {
+  max-width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aqua-school button[aria-pressed='true'],
+.aqua-swatches button[aria-pressed='true'],
+.aqua-colors button[aria-pressed='true'] {
+  border-color: var(--sea);
+}
+
+.aqua-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 520px;
+}
+
+.aqua-swatches i {
+  width: calc(100% - 0.6rem);
+  height: 38px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(20 50 80 / 0.14);
+}
+
+.aqua-edit {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  margin-top: 0.4rem;
+  padding: 1rem;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--sea) 9%, var(--surface));
+}
+
+.aqua-edit label {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 360px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.aqua-edit input {
+  min-height: var(--tap);
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.aqua-edit p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.aqua-colors {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.aqua-colors button {
+  padding: 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.aqua-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--tap);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.aqua-switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--sea);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aqua-btn,
+  .aqua-btn:active,
+  .aqua-picks button:active {
+    transition: none;
+    transform: none;
+  }
+}

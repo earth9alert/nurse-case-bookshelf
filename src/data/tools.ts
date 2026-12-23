@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 
 export type ToolId =
   | 'count' | 'instruments' | 'surgeons' | 'license' | 'anatomy' | 'workout' | 'money' | 'year'
-  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover'
+  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover' | 'aquarium'
 
 /** Each tool's colour, taken from its picture: tints its tile, its page and its empty state */
 export const TOOL_TONE: Record<ToolId, string> = {
@@ -23,6 +23,7 @@ export const TOOL_TONE: Record<ToolId, string> = {
   sutures: '#a0569c',
   experience: '#b8862f',
   handover: '#4f8a3c',
+  aquarium: '#1f86ab',
 }
 
 /** Sets --tool for one tool's tile or page */
@@ -61,5 +62,6 @@ export const HOME_TOOLS: ToolInfo[] = [
 export const MORE_TOOLS: ToolInfo[] = [
   { id: 'shifts', label: 'ตารางเวร', name: 'ตารางเวร', words: 'roster shift ปฏิทิน เวรเช้า เวรบ่าย เวรดึก ot แจ้งเตือน' },
   { id: 'weather', label: 'อากาศ', name: 'พยากรณ์อากาศ', words: 'weather ฝน ฝุ่น pm2.5 แดด' },
+  { id: 'aquarium', label: 'ตู้ปลา', name: 'ตู้ปลา', words: 'aquarium fish tank เลี้ยงปลา ให้อาหารปลา เกม เล่น พัก' },
   { id: 'report', label: 'ใบเบิก OT', name: 'ใบสรุปเบิก OT', words: 'report ค่าเวร เบิกเงิน พิมพ์' },
 ]
