@@ -18,6 +18,7 @@ const GROUPS: { kind: SearchKind; label: string; art?: ToolId }[] = [
   { kind: 'surgeon', label: 'โน้ตหมอ', art: 'surgeons' },
   { kind: 'instruments', label: 'เซ็ตเครื่องมือ', art: 'instruments' },
   { kind: 'suture', label: 'ไหมและเข็ม', art: 'sutures' },
+  { kind: 'position', label: 'จัดท่าผู้ป่วย', art: 'positions' },
   { kind: 'anatomy', label: 'กายวิภาค', art: 'anatomy' },
   { kind: 'handover', label: 'ส่งเวร', art: 'handover' },
   { kind: 'experience', label: 'ประสบการณ์', art: 'experience' },

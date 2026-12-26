@@ -5,6 +5,7 @@ import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, ty
 import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './experience'
 import { HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
 import { DEFAULT_MONEY, MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, type MoneyDoc } from './money'
+import { POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes, type PositionNotes } from './positionNotes'
 import { ROOMS_DOC_KEY, ROOMS_STORAGE_KEY, parseRooms, putRoom, removeRoom, type RoomsDoc } from './rooms'
 import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, addMemory, parseMemory, replaceMemory, type StudyMemory } from './studyMemory'
 import { DEFAULT_SWEET, SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, type SweetDoc } from './sweet'
@@ -107,6 +108,15 @@ const anatomyNotes: DocSpec<AnatomyNotes> = {
   merge: (mine, file) => ({ notes: { ...mine.notes, ...file.notes }, v: 2 }),
 }
 
+const positionNotes: DocSpec<PositionNotes> = {
+  docKey: POSITION_NOTES_DOC_KEY,
+  storageKey: POSITION_NOTES_STORAGE_KEY,
+  parse: parsePositionNotes,
+  has: (d) => Object.keys(d.notes).length > 0,
+  label: (d) => `โน้ตจัดท่า ${Object.keys(d.notes).length} ท่า`,
+  merge: (mine, file) => ({ notes: { ...mine.notes, ...file.notes } }),
+}
+
 const scopeLog: DocSpec<ScopeLogDoc> = {
   docKey: SCOPE_LOG_DOC_KEY,
   storageKey: SCOPE_LOG_KEY,
@@ -151,7 +161,7 @@ const aquarium: DocSpec<AquariumDoc> = {
   replace: (mine, file) => arrange({ ...file, at: Math.max(mine.at, file.at) }, {}),
 }
 
-const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, sweet, study, aquarium }
+const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, positionNotes, sweet, study, aquarium }
 export type DocName = keyof typeof SPECS
 const NAMES = Object.keys(SPECS) as DocName[]
 const specOf = (name: DocName) => SPECS[name] as unknown as DocSpec<unknown>
@@ -192,7 +202,7 @@ export const docNames = (docs: BackupDocs): DocName[] => NAMES.filter((name) => 
 
 const TITLES: Record<DocName, string> = {
   rooms: 'ห้อง', experience: 'ประสบการณ์', handover: 'โน้ตส่งเวร', money: 'การเงิน', scopeLog: 'สถิติส่องกล้อง',
-  anatomyNotes: 'โน้ตกายวิภาค', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด', aquarium: 'ตู้ปลา',
+  anatomyNotes: 'โน้ตกายวิภาค', positionNotes: 'โน้ตจัดท่า', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด', aquarium: 'ตู้ปลา',
 }
 export const docTitles = (names: DocName[]): string[] => names.map((name) => TITLES[name])
 

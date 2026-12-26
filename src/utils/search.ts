@@ -1,6 +1,6 @@
 /** Search over everything in the app: words in any order, all of them needed */
 
-export type SearchKind = 'tool' | 'room' | 'case' | 'surgeon' | 'instruments' | 'suture' | 'anatomy' | 'handover' | 'experience'
+export type SearchKind = 'tool' | 'room' | 'case' | 'surgeon' | 'instruments' | 'suture' | 'position' | 'anatomy' | 'handover' | 'experience'
 
 export interface SearchField {
   /** Name of the part, e.g. "ขั้นตอน" */

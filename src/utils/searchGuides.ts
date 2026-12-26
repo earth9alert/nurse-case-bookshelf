@@ -1,6 +1,7 @@
 import { BODY_PARTS, SYSTEM_BY_ID } from '../data/anatomy'
 import { LOOP_SCENARIOS } from '../data/colon'
 import { NEEDLE_CODES, NEEDLE_POINTS, NEEDLE_SHAPES, SUTURES, SUTURE_SIZES } from '../data/sutures'
+import { POSITIONS } from '../data/positions'
 import { searchDoc, type SearchDoc } from './search'
 
 /** The result that opens the needle tab of the suture guide */
@@ -27,6 +28,14 @@ export const guideDocs: SearchDoc[] = [
       { label: 'รหัสเข็ม', facts: NEEDLE_CODES }, { label: 'เบอร์ไหม', facts: SUTURE_SIZES },
     ].flatMap(({ label, facts }) => facts.map((f) => ({ label, text: `${f.name} · ${f.detail}` }))),
   }),
+  ...POSITIONS.map((p) => searchDoc({
+    kind: 'position', id: p.id, title: p.name, subtitle: p.en, words: `${p.short} position ท่า`,
+    fields: [
+      { label: 'ใช้กับ', text: p.use },
+      ...p.points.map((x) => ({ label: x.name, text: `${x.name} · ${x.how}` })),
+      { label: 'ลำดับการจัดท่า', text: p.steps.join(' · ') },
+    ],
+  })),
   ...BODY_PARTS.map((p) => searchDoc({
     kind: 'anatomy', id: p.id, title: p.th, subtitle: `${p.en} · ${SYSTEM_BY_ID.get(p.system)?.label ?? ''}`,
     fields: [

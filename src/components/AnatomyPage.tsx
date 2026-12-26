@@ -4,8 +4,9 @@ import { ToolArt } from './ToolArt'
 import { toolStyle } from '../data/tools'
 import { AnatomyFigure } from './AnatomyFigure'
 import {
-  ColonBackdrop, ColonFacts, ColonOverlay, ColonTips, MyNote, ScenarioCard, ScenarioPicker, ScopeSlider,
+  ColonBackdrop, ColonFacts, ColonOverlay, ColonTips, ScenarioCard, ScenarioPicker, ScopeSlider,
 } from './ColonGuide'
+import { MyNote } from './MyNote'
 import type { Flashcard } from '../utils/flashcardDeck'
 import { cardsForSystem } from '../utils/anatomyCards'
 import { withNote, type AnatomyNotes } from '../utils/anatomyNotes'

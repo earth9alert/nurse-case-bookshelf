@@ -8,6 +8,8 @@ import { recordStudyDay } from '../utils/studyStreak'
 import { useReadAloud } from '../hooks/useReadAloud'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { AnatomyGallery } from './AnatomyGallery'
+import { PositionLinks } from './PositionLinks'
+import type { PositionId } from '../data/positionNames'
 import { SECTIONS, type SectionKey, type SectionNote, type SurgicalCase } from '../types/case'
 
 const READING_SETTINGS_KEY = 'nurse-bookshelf-reading-settings'
@@ -34,6 +36,8 @@ interface CaseReaderProps {
   /** Instrument sets linked to this case */
   instrumentSets?: { id: string; name: string; items: number }[]
   onOpenSet?: (id: string) => void
+  /** See one of the positions this case speaks of on the 3D patient */
+  onOpenPosition?: (id: PositionId) => void
   /** Start at this section (from a search result) */
   initialSection?: string
 }
@@ -107,12 +111,15 @@ function SectionContent({
   surgicalCase,
   onUpdateCase,
   equipmentExtra,
+  positioningExtra,
 }: {
   sectionKey: SectionKey
   surgicalCase: SurgicalCase
   onUpdateCase: (surgicalCase: SurgicalCase) => void
   /** Shown under the equipment checklist (the case's instrument sets) */
   equipmentExtra?: React.ReactNode
+  /** Shown under the positioning text (ways into the 3D positions) */
+  positioningExtra?: React.ReactNode
 }) {
   // Highlights made while reading are saved straight back into the section text
   const text = (field: TextSectionKey) => (
@@ -160,7 +167,7 @@ function SectionContent({
         </>
       )
     case 'positioning':
-      return <>{text('positioning')}{gallery}</>
+      return <>{text('positioning')}{positioningExtra}{gallery}</>
     case 'draping':
       return <>{text('draping')}{gallery}</>
     case 'steps':
@@ -405,7 +412,7 @@ function EquipmentList({
   )
 }
 
-export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays, instrumentSets, onOpenSet, initialSection }: CaseReaderProps) {
+export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, onEdit, onPrint, onStudy, onCount, scrubDays, instrumentSets, onOpenSet, onOpenPosition, initialSection }: CaseReaderProps) {
   const readAloud = useReadAloud()
   const wakeLock = useWakeLock()
   const [activeSection, setActiveSection] = useState<SectionKey>(
@@ -841,6 +848,7 @@ export function CaseReader({ surgicalCase, onUpdate, onClose, onToggleFavorite, 
                   </div>
                 </div>
               ) : null}
+              positioningExtra={onOpenPosition && <PositionLinks text={surgicalCase.positioning} onOpen={onOpenPosition} />}
             />
           </div>
         </main>

@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from 'react'
 import { Icon } from './Icon'
+import { MyNote } from './MyNote'
 import { PART_BY_ID, type BodyPart } from '../data/anatomy'
 import {
   COLON_DISCLAIMER, LOOP_SCENARIOS, LOOP_SIGNS, MAX_DEPTH, POSITION_RULES, PRESS_TIPS, scopeRoute, segmentAt,
   type LoopScenario, type ScopeViewKind,
 } from '../data/colon'
-import { MAX_NOTE } from '../utils/anatomyNotes'
 import { polylineD, samplePath, type Point } from '../utils/pathGeom'
 
 /* ── Inside the body picture ── */
@@ -242,26 +242,6 @@ export function ScopeView({ kind }: { kind: ScopeViewKind }) {
       </svg>
       <figcaption>ภาพวาดจำลอง</figcaption>
     </figure>
-  )
-}
-
-/** "My note" under a structure or a scenario: kept in her own synced document */
-export function MyNote({ value, onChange, placeholder }: { value: string; onChange: (text: string) => void; placeholder: string }) {
-  const id = useId()
-  return (
-    <div className="anat-mynote">
-      <label htmlFor={id}>
-        <Icon name="pencil" size={15} /> โน้ตของฉัน
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        maxLength={MAX_NOTE}
-        rows={value ? 3 : 2}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
   )
 }
 

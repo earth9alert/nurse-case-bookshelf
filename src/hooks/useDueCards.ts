@@ -4,7 +4,7 @@ import { cardsForCase, type Flashcard } from '../utils/flashcardDeck'
 import { instrumentCards, type InstrumentSet } from '../utils/instruments'
 import { dueIds, type StudyMemory } from '../utils/studyMemory'
 
-const isGuide = (id: string) => id.startsWith('anatomy-') || id.startsWith('suture-')
+const isGuide = (id: string) => /^(anatomy|suture|position)-/.test(id)
 
 /**
  * The cards due today, from every deck. A card whose text was changed or deleted since is not

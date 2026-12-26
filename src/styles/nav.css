@@ -74,6 +74,7 @@
     bottom: calc(var(--nav-space) + 0.75rem);
   }
 
+  .app--nav .recheck-pill,
   .app--nav .backup-toast {
     bottom: calc(var(--nav-space) + 0.75rem);
   }

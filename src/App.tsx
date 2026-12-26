@@ -68,6 +68,7 @@ import './styles/tools.css'
 import './styles/weather.css'
 import './styles/money.css'
 import './styles/aquarium.css'
+import './styles/positions.css'
 import './styles/anatomy.css'
 import './styles/art.css'
 import './styles/scope.css'
@@ -83,6 +84,8 @@ import { HOME_TOOLS, toolStyle, type ToolId } from './data/tools'
 import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
 import { matchesWords, queryWords, type SearchHit } from './utils/search'
 import type { SystemId } from './data/anatomy'
+import { RecheckPill } from './components/RecheckPill'
+import { POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes } from './utils/positionNotes'
 import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes } from './utils/anatomyNotes'
 import { SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, mergeScopeLog, parseScopeLog } from './data/scopeLog'
 
@@ -104,22 +107,23 @@ const ScopeHelper = lazyPage(() => import('./components/ScopeHelper').then((m) =
 const CasePrep = lazyPage(() => import('./components/CasePrep').then((m) => m.CasePrep))
 const SafetyChecklist = lazyPage(() => import('./components/SafetyChecklist').then((m) => m.SafetyChecklist))
 const SutureGuide = lazyPage(() => import('./components/SutureGuide').then((m) => m.SutureGuide))
+const PositionGuide = lazyPage(() => import('./components/PositionGuide').then((m) => m.PositionGuide))
 const ExperienceLog = lazyPage(() => import('./components/ExperienceLog').then((m) => m.ExperienceLog))
 const HandoverNotes = lazyPage(() => import('./components/HandoverNotes').then((m) => m.HandoverNotes))
 const AquariumPage = lazyPage(() => import('./components/AquariumPage').then((m) => m.AquariumPage))
 /** Fetch order: the tools on the home screen first, the editors last */
 const PRELOAD_PAGES = [
-  CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
+  CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, PositionGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
   MoneyPage, WeatherPage, AquariumPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
 ]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
   | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope' | 'safety' | 'prep'
-  | 'sutures' | 'experience' | 'handover' | 'aquarium'
+  | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover', 'aquarium']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover', 'aquarium', 'positions']
 
 /** Full-screen work: no bottom bar */
 const NO_NAV: View[] = ['read', 'edit', 'editCategory', 'print']
@@ -144,6 +148,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   experience: 'ประสบการณ์',
   handover: 'ส่งเวร',
   aquarium: 'ตู้ปลา',
+  positions: 'จัดท่าผู้ป่วย',
 }
 
 /** The picture and colour each tool screen wears */
@@ -151,7 +156,7 @@ const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
   money: 'money', anatomy: 'anatomy', scope: 'scope', safety: 'safety', prep: 'prep',
-  sutures: 'sutures', experience: 'experience', handover: 'handover', aquarium: 'aquarium',
+  sutures: 'sutures', experience: 'experience', handover: 'handover', aquarium: 'aquarium', positions: 'positions',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -246,6 +251,8 @@ function App() {
   // Held here and not by their pages, so a backup has them and an import is uploaded
   const { value: anatomyNotes, update: updateAnatomyNotes } =
     useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
+  const { value: positionNotes, update: updatePositionNotes } =
+    useCloudDoc(POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes, true)
   const { value: scopeLog, update: updateScopeLog, status: scopeLogStatus } =
     useCloudDoc(SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, true, mergeScopeLog)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
@@ -583,6 +590,7 @@ function App() {
       case 'surgeon': return navigate('surgeons', doc.id)
       case 'instruments': return openInstruments(doc.id)
       case 'suture': return navigate('sutures', doc.id)
+      case 'position': return navigate('positions', doc.id)
       case 'anatomy':
         setAnatomyStart(undefined)
         return navigate('anatomy', doc.id)
@@ -752,6 +760,7 @@ function App() {
       case 'prep': return 'เคส เซ็ต และหมอ'
       case 'safety': return 'ตามแบบ WHO'
       case 'sutures': return 'ชนิด เบอร์ เข็ม'
+      case 'positions': return 'จุดกดทับ และวิธีรอง'
       case 'experience': return `${experience.entries.length} เคส`
       case 'handover': return 'งานค้าง ของ เครื่อง'
       case 'aquarium': return aquarium.fish.length ? `ปลา ${aquarium.fish.length} ตัว` : 'ยังไม่มีปลา'
@@ -1143,6 +1152,7 @@ function App() {
           scrubDays={scrubDaysByCase.get(selectedCase.id)}
           instrumentSets={setsForCase(selectedCase.id).map((s) => ({ id: s.id, name: s.name, items: s.items.filter((i) => i.name.trim()).length }))}
           onOpenSet={openInstruments}
+          onOpenPosition={(id) => navigate('positions', id)}
           onClose={goBack}
         />
       )}
@@ -1237,6 +1247,7 @@ function App() {
             onCount={(title, sets) => openCount(title, countItemsFrom(sets))}
             onOpenSafety={() => navigate('safety')}
             onOpenSurgeons={() => navigate('surgeons')}
+            onOpenPosition={(id) => navigate('positions', id)}
           />
         )}
         {view === 'safety' && <SafetyChecklist onOpenCount={() => openCount()} />}
@@ -1248,6 +1259,7 @@ function App() {
             initialOpenId={openId}
           />
         )}
+        {view === 'positions' && <PositionGuide notes={positionNotes} onNotesChange={updatePositionNotes} onStudy={openDeck} initialOpenId={openId} />}
         {view === 'experience' && (
           <ExperienceLog
             doc={experience}
@@ -1295,6 +1307,7 @@ function App() {
       {showNav && <BottomNav current={currentTab} onSelect={selectTab} />}
       {toolsOpen && <ToolsSheet onClose={closeTools} onOpen={(id) => { closeTools(); openTool(id, switchTo) }} />}
 
+      <RecheckPill away={view !== 'positions'} onOpen={(id) => navigate('positions', id)} />
       <Toast toast={toast} onDismiss={dismissToast} />
 
       {sweetOpen && <SweetSettings value={sweet} onChange={(next) => updateSweet(() => next)} onClose={() => setSweetOpen(false)} />}

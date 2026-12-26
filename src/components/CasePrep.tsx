@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icon'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
+import { PositionLinks } from './PositionLinks'
+import type { PositionId } from '../data/positionNames'
 import type { SurgicalCase } from '../types/case'
 import type { InstrumentSet } from '../utils/instruments'
 import type { SurgeonNote } from '../utils/surgeons'
@@ -63,7 +65,7 @@ function Fact({ label, text }: { label: string; text: string }) {
 
 export function CasePrep({
   startDay, shifts, extras, cases, caseOptions, instrumentSets, surgeons,
-  onSetCases, onOpenCase, onStudyCases, onStudySets, onCount, onOpenSafety, onOpenSurgeons,
+  onSetCases, onOpenCase, onStudyCases, onStudySets, onCount, onOpenSafety, onOpenSurgeons, onOpenPosition,
 }: {
   /** yyyy-mm-dd to open at; none: tomorrow */
   startDay?: string
@@ -80,6 +82,7 @@ export function CasePrep({
   onCount: (caseTitle: string, sets: InstrumentSet[]) => void
   onOpenSafety: () => void
   onOpenSurgeons: () => void
+  onOpenPosition: (id: PositionId) => void
 }) {
   const today = useMemo(() => new Date(), [])
   const [offset, setOffset] = useState(() => {
@@ -184,6 +187,7 @@ export function CasePrep({
               </div>
               <Fact label="ผ่าตัด" text={c.operation} />
               <Fact label="ท่า" text={c.positioning} />
+              <PositionLinks text={c.positioning} onOpen={onOpenPosition} />
               <Fact label="ปูผ้า" text={c.draping} />
               <Fact label="จัดห้อง" text={c.roomSetup} />
               {eq.length > 0 && (

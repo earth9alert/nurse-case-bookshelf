@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 
 export type ToolId =
   | 'count' | 'instruments' | 'surgeons' | 'license' | 'anatomy' | 'workout' | 'money' | 'year'
-  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover' | 'aquarium'
+  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions'
 
 /** Each tool's colour, taken from its picture: tints its tile, its page and its empty state */
 export const TOOL_TONE: Record<ToolId, string> = {
@@ -24,6 +24,7 @@ export const TOOL_TONE: Record<ToolId, string> = {
   experience: '#b8862f',
   handover: '#4f8a3c',
   aquarium: '#1f86ab',
+  positions: '#2c8496',
 }
 
 /** Sets --tool for one tool's tile or page */
@@ -49,6 +50,7 @@ export const HOME_TOOLS: ToolInfo[] = [
   { id: 'instruments', label: 'เซ็ตเครื่องมือ', name: 'เซ็ตเครื่องมือ', words: 'instrument set เซต ถาด tray' },
   { id: 'surgeons', label: 'โน้ตหมอ', name: 'โน้ตหมอ', words: 'surgeon ศัลยแพทย์ ถุงมือ preference' },
   { id: 'sutures', label: 'ไหมและเข็ม', name: 'คู่มือไหมและเข็ม', words: 'suture needle ไหมเย็บ เบอร์ไหม' },
+  { id: 'positions', label: 'จัดท่า', name: 'จัดท่าผู้ป่วย 3 มิติ', words: 'position positioning ท่าผ่าตัด นอนหงาย คว่ำ ตะแคง ขาหยั่ง จุดกดทับ pressure supine prone lateral lithotomy trendelenburg' },
   { id: 'experience', label: 'ประสบการณ์', name: 'สมุดบันทึกประสบการณ์', words: 'experience logbook จำนวนเคส' },
   { id: 'license', label: 'ใบประกอบ', name: 'ใบประกอบ / CNEU', words: 'license ใบอนุญาต หน่วยคะแนน ต่ออายุ' },
   { id: 'anatomy', label: 'กายวิภาค', name: 'กายวิภาค', words: 'anatomy ร่างกาย กระดูก กล้ามเนื้อ อวัยวะ' },

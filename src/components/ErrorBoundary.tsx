@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
           }}
         >
           <span style={{ fontSize: '3rem' }}>⚠️</span>
-          <h1 style={{ margin: 0, fontSize: '1.4rem' }}>เกิดข้อผิดพลาดที่ไม่คาดคิด</h1>
+          <h1 style={{ margin: 0, fontSize: '1.4rem', color: '#3a332b' }}>เกิดข้อผิดพลาดที่ไม่คาดคิด</h1>
           <p style={{ color: '#5c5347', margin: 0, maxWidth: 480 }}>
             {this.state.message || 'กรุณาลองโหลดหน้าใหม่ หากปัญหายังคงอยู่ให้ล้างข้อมูลแล้วเริ่มใหม่'}
           </p>

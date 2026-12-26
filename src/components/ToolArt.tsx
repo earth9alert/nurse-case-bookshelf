@@ -235,6 +235,19 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
         <circle cx="14.5" cy="30.4" r="1.2" fill="#5d6873" />
       </>
     ),
+    positions: (
+      <>
+        {lit('M6 29 H42 Q43.5 29 43.5 30.5 V33 Q43.5 34.5 42 34.5 H6 Q4.5 34.5 4.5 33 V30.5 Q4.5 29 6 29Z', '#4a5d78', '#2f3e55')}
+        <path d="M21 34.5 H27 V41 H21Z" fill={steel} />
+        <path d="M14 41 H34 Q35 41 35 42.2 V43.4 H13 V42.2 Q13 41 14 41Z" fill={steel} stroke="#5d6873" strokeWidth="0.5" strokeOpacity="0.5" />
+        {lit('M15 21.5 C17.5 19.6 21 19.4 24 20.4 L30 22 C34 22.6 37.6 22.8 40.4 23.4 L41.4 19.2 Q41.8 18 42.8 18.4 Q43.6 18.8 43.3 20 L42.2 26.4 Q41.9 28.4 40 28.4 H16.5 Q13 28.4 13 25.2 Q13 23 15 21.5Z', '#e2ae90', '#b97c5d')}
+        <path d="M22.4 20 C24.8 20.6 27.6 21.4 30.4 22 L30 28.4 H22Z" fill="#53b3c4" />
+        <circle cx="9.6" cy="23.6" r="4.7" fill="#e2ae90" />
+        <path d="M10.4 18.9 A4.8 4.8 0 1 0 8.4 28.2 C6.6 25 7.4 21 10.4 18.9Z" fill="#53b3c4" />
+        <circle cx="26" cy="27" r="6.4" fill="#d1303a" opacity="0.22" />
+        <circle cx="26" cy="27" r="3.3" fill="#d1303a" stroke="#fff" strokeWidth="1.1" />
+      </>
+    ),
     experience: (
       <>
         {lit('M10 7 H35 Q38 7 38 10 V41 H13 Q10 41 10 38Z', '#d9a441', '#a87a24')}
