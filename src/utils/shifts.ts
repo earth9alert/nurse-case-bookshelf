@@ -140,8 +140,6 @@ export interface StandbyKind {
   /** The shift it covers: it is over when that shift is */
   shift: WorkCode
   label: string
-  /** Mark for the calendar, followed by the call order */
-  short: string
   /** What one of them is counted in */
   unit: string
   color: string
@@ -149,8 +147,8 @@ export interface StandbyKind {
   callRate: PayRate
 }
 export const STANDBYS: StandbyKind[] = [
-  { id: 'standbyPm', shift: 'afternoon', label: 'สแตนบายบ่าย', short: 'Sบ', unit: 'เวร', color: '#a8432b', rate: 'standbyPmRate', callRate: 'standbyPmCallRate' },
-  { id: 'standby', shift: 'night', label: 'สแตนบายดึก', short: 'S', unit: 'คืน', color: '#3f4fae', rate: 'standbyRate', callRate: 'standbyCallRate' },
+  { id: 'standbyPm', shift: 'afternoon', label: 'สแตนบายบ่าย', unit: 'เวร', color: '#a8432b', rate: 'standbyPmRate', callRate: 'standbyPmCallRate' },
+  { id: 'standby', shift: 'night', label: 'สแตนบายดึก', unit: 'คืน', color: '#3f4fae', rate: 'standbyRate', callRate: 'standbyCallRate' },
 ]
 
 /** Jobs that go with an afternoon shift (หน้าที่เวรบ่าย): one shift can have either or both */

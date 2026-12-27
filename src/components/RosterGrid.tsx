@@ -13,8 +13,8 @@ export interface RosterCell {
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 const LANES = SHIFTS.map((s) => s.code as WorkCode)
 
-/** "S1", or "S1·2" when called in for 2 cases */
-const standbyMark = (sb: Standby) => `S${sb.order}${sb.calls ? `·${sb.calls}` : ''}`
+/** The letter of the shift it covers and the call order: "ด1", or "ด1·2" when called in for 2 cases */
+const standbyMark = (code: WorkCode, sb: Standby) => `${SHIFT_BY_CODE[code].short}${sb.order}${sb.calls ? `·${sb.calls}` : ''}`
 
 const spoken = (date: Date, codes: ShiftCode[], ex?: DayExtras) => [
   `${date.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`,
@@ -93,7 +93,7 @@ function RosterDay({ cell: { date, key, inMonth }, codes, ex, todayKey, onTap }:
             >
               {works && SHIFT_BY_CODE[code].label}
               {works && ex?.ends?.[code] && <Icon name="clock" size={10} />}
-              {sb && <span>{!works && <span className="is-roomy">สแตนบาย </span>}{standbyMark(sb)}</span>}
+              {sb && <span>{!works && <span className="is-roomy">สแตนบาย </span>}{standbyMark(code, sb)}</span>}
             </span>
           )
         })}
@@ -141,8 +141,8 @@ export function RosterKey() {
     <details className="shifts__legend-box">
       <summary>ความหมายของสัญลักษณ์</summary>
       <dl className="roster-key">
-        <div><dt><span className="roster-line tone-afternoon is-standby">S1</span></dt><dd>สแตนบายบ่าย ลำดับ 1</dd></div>
-        <div><dt><span className="roster-line tone-night is-standby">S1·2</span></dt><dd>สแตนบายดึก ลำดับ 1 โดนเรียก 2 เคส</dd></div>
+        <div><dt><span className="roster-line tone-afternoon is-standby">บ1</span></dt><dd>สแตนบายบ่าย ลำดับ 1</dd></div>
+        <div><dt><span className="roster-line tone-night is-standby">ด1·2</span></dt><dd>สแตนบายดึก ลำดับ 1 โดนเรียก 2 เคส</dd></div>
         <div><dt className="roster-mark--ot">OT2</dt><dd>OT case 2 เคส</dd></div>
         <div><dt>T1</dt><dd>ทีม 1</dd></div>
         <div><dt className="roster-mark--pr">PR</dt><dd>รับคนไข้</dd></div>
