@@ -1,4 +1,4 @@
-import { LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
+import { dutiesOn, LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
 
 /** Calendar file (.ics) of the schedule, to add the shifts to the phone's calendar app */
 
@@ -68,7 +68,8 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
       ex?.cases?.length && opts.caseTitle
         ? `เคส: ${ex.cases.map((id) => opts.caseTitle?.(id)).filter(Boolean).join(', ')}`
         : '',
-    ].filter(Boolean).join('\n')
+    ].filter(Boolean)
+    const duties = dutiesOn(shifts[key] ?? [], ex).map((d) => d.label)
 
     for (const code of shifts[key] ?? []) {
       const info = SHIFT_BY_CODE[code]
@@ -98,7 +99,8 @@ export function buildIcs(shifts: ShiftMap, extras: ExtrasMap, opts: IcsOptions):
         `DTEND:${utcStamp(atHour(key, info.end))}`,
         fold(`SUMMARY:${escapeText(`${info.emoji} เวร${info.label} ${info.time}`)}`),
       )
-      if (details) lines.push(fold(`DESCRIPTION:${escapeText(details)}`))
+      const about = [...(code === 'afternoon' ? duties : []), ...details].join('\n')
+      if (about) lines.push(fold(`DESCRIPTION:${escapeText(about)}`))
       if (opts.remindMinutes > 0) {
         lines.push(
           'BEGIN:VALARM',

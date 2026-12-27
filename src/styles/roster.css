@@ -306,11 +306,14 @@
 .roster-mark--ot { color: #b8405f; }
 .roster-mark--pr { color: #9a5510; }
 .roster-mark--case { color: #6b46b8; }
+.roster-mark--duty { color: #a8432b; }
+.roster-mark--duty svg { vertical-align: -2px; }
 .roster-mark--swap { color: #1c7f98; }
 
 [data-theme='dark'] .roster-mark--ot { color: #f39ab0; }
 [data-theme='dark'] .roster-mark--pr { color: #efb277; }
 [data-theme='dark'] .roster-mark--case { color: #c3abf5; }
+[data-theme='dark'] .roster-mark--duty { color: #f5a998; }
 [data-theme='dark'] .roster-mark--swap,
 [data-theme='dark'] .roster-day__top > svg { color: #74c8dd; }
 

@@ -743,6 +743,14 @@
 .team-picker .team-picker__3.is-active { border-color: #2f8a5b; background: #2f8a5b; }
 .team-picker .team-picker__pr.is-active { border-color: #b8691c; background: #b8691c; }
 
+.team-picker .team-picker__duty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.team-picker .team-picker__duty.is-active { border-color: #b04a35; background: #b04a35; }
+
 /* Pay */
 .shifts__pay {
   margin-bottom: var(--space-2);
@@ -1026,10 +1034,12 @@
 
 .extra-chip--ot { background: color-mix(in srgb, #c4536f 14%, var(--surface)); color: #b1405c; }
 .extra-chip--pr { background: color-mix(in srgb, #2b8fb3 14%, var(--surface)); color: #23799a; }
+.extra-chip--duty { gap: 0.3rem; background: color-mix(in srgb, #e0705a 16%, var(--surface)); color: #a8432b; }
 .extra-chip--money { background: var(--success-soft); color: var(--success); }
 
 [data-theme='dark'] .extra-chip--ot { color: #f19bb0; }
 [data-theme='dark'] .extra-chip--pr { color: #7cc6e2; }
+[data-theme='dark'] .extra-chip--duty { color: #f5a998; }
 
 /* ── Schedule screen, phone pass ──
    The month reads as colored bars: each shift on a day is a bar across its cell. The six

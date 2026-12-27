@@ -8,7 +8,7 @@ import { RosterGrid, RosterKey } from './RosterGrid'
 import { ShiftReminders } from './ShiftReminders'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import {
-  addDays, baht, computeMonthPay, dayKey, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, ratesFor, setRateFrom, shiftHours,
+  addDays, baht, computeMonthPay, dayKey, dutiesOn, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, PM_DUTIES, ratesFor, setRateFrom, shiftHours,
   shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
@@ -115,6 +115,7 @@ export function ShiftSchedule({
       ['OT case', summary.otCases, 'เคส'],
       ['PR รับคนไข้', summary.pr, 'วัน'],
       ...STANDBYS.map(({ id, label, unit }) => [label, summary.standby[id].count, unit]),
+      ...PM_DUTIES.map((d) => [d.label, monthKeys.filter((k) => dutiesOn(shifts[k] ?? [], extras[k]).includes(d)).length, 'เวร']),
     ] as [string, number, string][]).filter(([, value]) => value > 0),
   ]
 
@@ -387,6 +388,29 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
               {work.map((c) => (
                 <EndTimeRow key={c} code={c} value={extras?.ends?.[c] ?? usualEnd(c)} onChange={(t) => setEnd(c, t)} />
               ))}
+            </div>
+          )}
+
+          {codes.includes('afternoon') && (
+            <div className="day-extra">
+              <span className="day-extra__title"><strong>หน้าที่เวรบ่าย</strong><small>เลือกได้ทั้งสองอย่าง</small></span>
+              <div className="team-picker" role="group" aria-label="หน้าที่เวรบ่าย">
+                {PM_DUTIES.map(({ id, label, icon }) => {
+                  const had = extras?.duties ?? []
+                  const on = had.includes(id)
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={on}
+                      className={`team-picker__duty${on ? ' is-active' : ''}`}
+                      onClick={() => onSetExtras({ duties: on ? had.filter((d) => d !== id) : [...had, id] })}
+                    >
+                      <Icon name={icon} size={16} /> {label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           )}
 

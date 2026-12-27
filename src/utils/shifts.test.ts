@@ -1,8 +1,33 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_PAY, cleanExtras, computeMonthPay, dayStandbyPay, parseSettings, ratesFor, standbyNotes } from './shifts'
+import { buildIcs } from './ics'
+import { DEFAULT_PAY, cleanExtras, computeMonthPay, dayStandbyPay, dutiesOn, parseSettings, ratesFor, sameExtras, standbyNotes } from './shifts'
 
 const DAY = '2026-12-10'
 const both = { standbyPm: { order: 2 as const, calls: 0 }, standby: { order: 1 as const, calls: 2 } }
+
+describe('duties of the afternoon shift', () => {
+  test('a shift can have either or both, always kept in one order', () => {
+    expect(cleanExtras({ duties: ['fluids', 'board', 'fluids', 'tea'] })).toEqual({ duties: ['board', 'fluids'] })
+    expect(cleanExtras({ duties: [] })).toBeNull()
+    expect(cleanExtras({ duties: 'board' })).toBeNull()
+    expect(sameExtras({ duties: ['fluids', 'board'] }, { duties: ['board', 'fluids'] })).toBe(true)
+  })
+
+  test('count only on a day with an afternoon shift', () => {
+    const ex = { duties: ['fluids' as const] }
+    expect(dutiesOn(['morning', 'afternoon'], ex).map((d) => d.label)).toEqual(['เช็คน้ำเกลือ'])
+    expect(dutiesOn(['morning'], ex)).toEqual([])
+    expect(dutiesOn(['afternoon'], undefined)).toEqual([])
+  })
+
+  test('go with the afternoon in the calendar file, not with the other shifts of the day', () => {
+    const { text } = buildIcs({ [DAY]: ['morning', 'afternoon'] }, { [DAY]: { team: 1, duties: ['board'] } }, { keys: [DAY], remindMinutes: 0, includeOff: false })
+    const [, morning, afternoon] = text.split('BEGIN:VEVENT')
+    expect(morning).not.toContain('เขียนกระดาน')
+    expect(afternoon).toContain('เขียนกระดาน')
+    expect(afternoon).toContain('ทีม 1')
+  })
+})
 
 describe('standby', () => {
   test('a day can have both, each with its own order and calls', () => {

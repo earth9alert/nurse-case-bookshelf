@@ -1,6 +1,6 @@
 import { Icon } from './Icon'
 import {
-  LEAVE_BY_ID, SHIFT_BY_CODE, SHIFTS, STANDBYS, shiftName, shiftOn, standbyNotes, teamLabel,
+  dutiesOn, LEAVE_BY_ID, PM_DUTIES, SHIFT_BY_CODE, SHIFTS, STANDBYS, shiftName, shiftOn, standbyNotes, teamLabel,
   type DayExtras, type ExtrasMap, type Standby, type ShiftCode, type ShiftMap, type WorkCode,
 } from '../utils/shifts'
 
@@ -20,6 +20,7 @@ const spoken = (date: Date, codes: ShiftCode[], ex?: DayExtras) => [
   `${date.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}: ${codes.length ? codes.map(shiftName).join(' ') : 'ว่าง'}`,
   ex?.ot ? `OT case ${ex.ot}` : '',
   ex?.team ? teamLabel(ex.team) : '',
+  ...dutiesOn(codes, ex).map((d) => d.label),
   ex?.swap ? 'แลกเวร' : '',
   ...standbyNotes(ex),
   ...codes.filter((c) => c !== 'off' && ex?.ends?.[c]).map((c) => `${shiftName(c)} ${shiftOn(c, ex).time}`),
@@ -101,6 +102,11 @@ function RosterDay({ cell: { date, key, inMonth }, codes, ex, todayKey, onTap }:
         {ex?.ot ? <span className="roster-mark--ot">OT{ex.ot > 1 ? ex.ot : ''}</span> : null}
         {ex?.team === 'pr' ? <span className="roster-mark--pr">PR</span>
           : ex?.team ? <span><span className="is-tight">T{ex.team}</span><span className="is-roomy">ทีม {ex.team}</span></span> : null}
+        {dutiesOn(codes, ex).map((d) => (
+          <span key={d.id} className="roster-mark--duty">
+            <Icon name={d.icon} size={13} className="is-tight" /><span className="is-roomy">{d.short}</span>
+          </span>
+        ))}
         {ex?.cases?.length ? <span className="roster-mark--case">{ex.cases.length} เคส</span> : null}
       </span>
     </button>
@@ -140,6 +146,9 @@ export function RosterKey() {
         <div><dt className="roster-mark--ot">OT2</dt><dd>OT case 2 เคส</dd></div>
         <div><dt>T1</dt><dd>ทีม 1</dd></div>
         <div><dt className="roster-mark--pr">PR</dt><dd>รับคนไข้</dd></div>
+        {PM_DUTIES.map((d) => (
+          <div key={d.id}><dt className="roster-mark--duty"><Icon name={d.icon} size={15} /></dt><dd>เวรบ่าย {d.label}</dd></div>
+        ))}
         <div><dt className="roster-mark--case">2 เคส</dt><dd>เคสที่เข้าวันนั้น</dd></div>
         <div><dt className="roster-mark--swap"><Icon name="swap" size={15} /></dt><dd>แลกเวร</dd></div>
         <div><dt><Icon name="clock" size={14} /></dt><dd>ลงเวรไม่ตรงเวลาปกติ</dd></div>

@@ -6,7 +6,7 @@ import { careNotes } from '../utils/wellbeing'
 import { sweetShiftLine } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
 import {
-  addDays, baht, dayKey, ratesFor, shiftHours, shiftName, shiftOn, dayStandbyPay, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
+  addDays, baht, dayKey, dutiesOn, ratesFor, shiftHours, shiftName, shiftOn, dayStandbyPay, SHIFT_BY_CODE, SHIFTS, swapLabel, teamLabel, teamMembers, LEAVE_BY_ID,
   type ExtrasMap, type ShiftCode, type ShiftInfo, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 
@@ -274,6 +274,9 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
               {todayExtras.team === 'pr' ? 'PR · รับคนไข้' : teamLabel(todayExtras.team)}{teamNames.length ? ` · ${teamNames.join(', ')}` : ''}
             </span>
           )}
+          {dutiesOn(todayCodes, todayExtras).map((d) => (
+            <span key={d.id} className="extra-chip extra-chip--duty"><Icon name={d.icon} size={15} /> {d.label}</span>
+          ))}
           {todayExtras?.ot ? <span className="extra-chip extra-chip--ot">OT case {todayExtras.ot}</span> : null}
           {todayExtras?.swap ? <span className="extra-chip extra-chip--swap">⇄ {swapLabel(todayExtras.swap)}</span> : null}
           {todayExtraPay > 0 && <span className="extra-chip extra-chip--money">+{baht(todayExtraPay)} วันนี้</span>}

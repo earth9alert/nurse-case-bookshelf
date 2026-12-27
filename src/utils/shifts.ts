@@ -119,6 +119,8 @@ export interface DayExtras {
   standby?: Standby
   /** The same for afternoon standby; a day can have both */
   standbyPm?: Standby
+  /** Jobs given with that day's afternoon shift */
+  duties?: PmDuty[]
 }
 
 export type WorkCode = Exclude<ShiftCode, 'off'>
@@ -150,6 +152,17 @@ export const STANDBYS: StandbyKind[] = [
   { id: 'standbyPm', shift: 'afternoon', label: 'สแตนบายบ่าย', short: 'Sบ', unit: 'เวร', color: '#a8432b', rate: 'standbyPmRate', callRate: 'standbyPmCallRate' },
   { id: 'standby', shift: 'night', label: 'สแตนบายดึก', short: 'S', unit: 'คืน', color: '#3f4fae', rate: 'standbyRate', callRate: 'standbyCallRate' },
 ]
+
+/** Jobs that go with an afternoon shift (หน้าที่เวรบ่าย): one shift can have either or both */
+export type PmDuty = 'board' | 'fluids'
+export const PM_DUTIES: { id: PmDuty; label: string; short: string; icon: 'board' | 'drop' }[] = [
+  { id: 'board', label: 'เขียนกระดาน', short: 'กระดาน', icon: 'board' },
+  { id: 'fluids', label: 'เช็คน้ำเกลือ', short: 'น้ำเกลือ', icon: 'drop' },
+]
+
+/** The day's jobs; none without an afternoon shift, even if some were noted before it was taken off */
+export const dutiesOn = (codes: ShiftCode[], ex?: DayExtras) =>
+  codes.includes('afternoon') ? PM_DUTIES.filter(({ id }) => ex?.duties?.includes(id)) : []
 
 /** One OT case: times as "HH:MM" (end before start = past midnight), free-text room, surgeon, procedure */
 export interface OtEntry {
@@ -304,6 +317,11 @@ export function cleanExtras(raw: unknown): DayExtras | null {
     if (sb && typeof sb === 'object' && STANDBY_ORDERS.includes(sb.order as StandbyOrder)) {
       out[id] = { order: sb.order as StandbyOrder, calls: toCount(sb.calls) ?? 0 }
     }
+  }
+  if (Array.isArray(r.duties)) {
+    const saved = r.duties
+    const duties = PM_DUTIES.map((d) => d.id).filter((id) => saved.includes(id))
+    if (duties.length) out.duties = duties
   }
   return Object.keys(out).length ? out : null
 }
