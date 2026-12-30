@@ -88,12 +88,12 @@
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--brand);
   color: white;
 }
 
 .btn-primary:hover {
-  background: var(--accent-dark);
+  background: var(--brand-pressed);
 }
 
 .btn-secondary {
@@ -126,7 +126,7 @@
 }
 
 .btn-next {
-  background: var(--accent);
+  background: var(--brand);
   color: white;
 }
 
@@ -3190,15 +3190,15 @@
 }
 
 .app-header .btn-secondary {
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--brand);
   border-radius: 12px;
   font-weight: 600;
 }
 
 .app-header .btn-secondary:hover {
-  background: var(--accent-dark);
+  background: var(--brand-pressed);
   border-color: var(--accent-dark);
 }
 

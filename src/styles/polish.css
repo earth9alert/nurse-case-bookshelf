@@ -52,7 +52,7 @@ button:not(:disabled):active {
   z-index: 1000;
   padding: 0.5rem 0.9rem;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   font-weight: 600;
   text-decoration: none;
@@ -233,7 +233,7 @@ kbd {
   padding: 0 1.1rem;
   border: 0;
   border-radius: 14px;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   font-weight: 600;
   font-size: 0.95rem;
@@ -242,7 +242,7 @@ kbd {
 }
 
 .btn-add-case:hover {
-  background: var(--accent-dark);
+  background: var(--brand-pressed);
 }
 
 /* ── Sync badge ───────────────────────────────────────────────────────────── */
@@ -535,19 +535,19 @@ body:has(.case-reader__footer) .toast-region {
 
 .toast__action {
   flex: none;
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 0 0.85rem;
   border: 0;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   font-weight: 700;
 }
 
 .toast__close {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--tap);
+  height: var(--tap);
   border: 0;
   border-radius: 10px;
   background: transparent;

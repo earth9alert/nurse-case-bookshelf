@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   cleanExtras, loadExtras, loadSettings, loadShifts, parseExtrasMap, parseSettings, parseShiftMap,
-  sameExtras, saveExtras, saveSettings, saveShifts, sortCodes,
+  sameExtras, saveExtras, saveSettings, saveShifts, sortCodes, withDays,
   EXTRAS_STORAGE_KEY, SETTINGS_STORAGE_KEY, SHIFTS_STORAGE_KEY,
-  type DayExtras, type ExtrasMap, type ShiftCode, type ShiftMap, type ShiftSettings,
+  type DayExtras, type DayRecords, type ExtrasMap, type ShiftCode, type ShiftMap, type ShiftSettings,
 } from '../utils/shifts'
 import {
   downloadShiftSettings,
@@ -285,6 +285,9 @@ export function useShifts() {
     })
   }, [update])
 
+  /** Undo: put days back as they were, with their OT, standby and the rest */
+  const restoreDays = useCallback((days: DayRecords) => update((prev) => withDays(prev, days)), [update])
+
   /** From a backup file: merge (the file wins on days in both) or replace everything */
   const importShifts = useCallback((shifts: ShiftMap, extras: ExtrasMap, merge: boolean) => {
     update((prev) => (merge
@@ -305,6 +308,7 @@ export function useShifts() {
     extras: data.extras,
     settings,
     setDay,
+    restoreDays,
     toggleShift,
     setExtras,
     setSettings,

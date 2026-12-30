@@ -5,6 +5,7 @@ import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, ty
 import { EXPERIENCE_DOC_KEY, EXPERIENCE_STORAGE_KEY, parseExperience, type ExperienceDoc } from './experience'
 import { HANDOVER_DOC_KEY, HANDOVER_STORAGE_KEY, parseHandover, type HandoverDoc } from './handover'
 import { DEFAULT_MONEY, MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, type MoneyDoc } from './money'
+import { dropDay, mergeOurDays, OUR_DAYS_DOC_KEY, OUR_DAYS_STORAGE_KEY, parseOurDays, type OurDaysDoc } from './ourDays'
 import { POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes, type PositionNotes } from './positionNotes'
 import { ROOMS_DOC_KEY, ROOMS_STORAGE_KEY, parseRooms, putRoom, removeRoom, type RoomsDoc } from './rooms'
 import { STUDY_DOC_KEY, STUDY_STORAGE_KEY, addMemory, parseMemory, replaceMemory, type StudyMemory } from './studyMemory'
@@ -140,6 +141,23 @@ const sweet: DocSpec<SweetDoc> = {
   merge: (mine, file) => (sameAs(mine, DEFAULT_SWEET) ? file : mine),
 }
 
+/** Changed now, so an older deletion or copy on another device does not win over the file */
+const daysNow = (file: OurDaysDoc): OurDaysDoc => ({ days: file.days.map((d) => ({ ...d, at: Date.now() })), gone: {} })
+
+const ourDays: DocSpec<OurDaysDoc> = {
+  docKey: OUR_DAYS_DOC_KEY,
+  storageKey: OUR_DAYS_STORAGE_KEY,
+  parse: parseOurDays,
+  has: (d) => d.days.length > 0,
+  label: (d) => `วันพิเศษ ${d.days.length} วัน`,
+  merge: (mine, file) => mergeOurDays(mine, daysNow(file)),
+  replace: (mine, file) => {
+    const keep = new Set(file.days.map((d) => d.id))
+    const cleared = mine.days.filter((d) => !keep.has(d.id)).reduce((doc, d) => dropDay(doc, d.id), mine)
+    return mergeOurDays(cleared, daysNow(file))
+  },
+}
+
 const study: DocSpec<StudyMemory> = {
   docKey: STUDY_DOC_KEY,
   storageKey: STUDY_STORAGE_KEY,
@@ -161,7 +179,7 @@ const aquarium: DocSpec<AquariumDoc> = {
   replace: (mine, file) => arrange({ ...file, at: Math.max(mine.at, file.at) }, {}),
 }
 
-const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, positionNotes, sweet, study, aquarium }
+const SPECS = { rooms, experience, handover, money, scopeLog, anatomyNotes, positionNotes, sweet, ourDays, study, aquarium }
 export type DocName = keyof typeof SPECS
 const NAMES = Object.keys(SPECS) as DocName[]
 const specOf = (name: DocName) => SPECS[name] as unknown as DocSpec<unknown>
@@ -202,7 +220,7 @@ export const docNames = (docs: BackupDocs): DocName[] => NAMES.filter((name) => 
 
 const TITLES: Record<DocName, string> = {
   rooms: 'ห้อง', experience: 'ประสบการณ์', handover: 'โน้ตส่งเวร', money: 'การเงิน', scopeLog: 'สถิติส่องกล้อง',
-  anatomyNotes: 'โน้ตกายวิภาค', positionNotes: 'โน้ตจัดท่า', sweet: 'ข้อความจากแฟน', study: 'ความจำแฟลชการ์ด', aquarium: 'ตู้ปลา',
+  anatomyNotes: 'โน้ตกายวิภาค', positionNotes: 'โน้ตจัดท่า', sweet: 'ข้อความจากแฟน', ourDays: 'วันพิเศษ', study: 'ความจำแฟลชการ์ด', aquarium: 'ตู้ปลา',
 }
 export const docTitles = (names: DocName[]): string[] => names.map((name) => TITLES[name])
 

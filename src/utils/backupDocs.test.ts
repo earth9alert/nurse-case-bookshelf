@@ -9,6 +9,7 @@ import { DEFAULT_MONEY, MONEY_STORAGE_KEY, parseMoney } from './money'
 import { ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, withNote } from './anatomyNotes'
 import { SCOPE_LOG_KEY, parseScopeLog, removeEntry } from '../data/scopeLog'
 import { SWEET_STORAGE_KEY } from './sweet'
+import { dropDay, EMPTY_DAYS, mergeOurDays, OUR_DAYS_STORAGE_KEY, parseOurDays, putDay } from './ourDays'
 import { AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM, arrange, mergeAquarium, parseAquarium } from './aquarium'
 import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered, mergeMemory, parseMemory } from './studyMemory'
 
@@ -50,6 +51,23 @@ describe('the full backup', () => {
     applyDocs(docs, false)
     for (const [key, value] of Object.entries(before)) expect(get(key), key).toEqual(value)
     expect(parseRooms(get(ROOMS_STORAGE_KEY)).rooms.map((r) => r.id)).toContain('mine')
+  })
+
+  test('brings a deleted special day back with its letter, and other devices do not undo it', async () => {
+    const day = { kind: 'anniversary' as const, title: 'ของเรา', month: 2, day: 14, year: 2024 }
+    const doc = putDay(EMPTY_DAYS, 'a', day, 'รักนะ', 1000), other = putDay(EMPTY_DAYS, 'b', { ...day, title: 'อื่น' }, undefined, 1000)
+    put(OUR_DAYS_STORAGE_KEY, doc)
+    const { docs } = await throughFile()
+    const deleted = dropDay(doc, 'a', 2000)
+    for (const [merge, titles] of [[true, ['อื่น', 'ของเรา']], [false, ['ของเรา']]] as const) {
+      put(OUR_DAYS_STORAGE_KEY, { ...deleted, days: other.days })
+      applyDocs(docs, merge)
+      const mine = parseOurDays(get(OUR_DAYS_STORAGE_KEY))
+      expect(mine.days.map((d) => d.title).sort()).toEqual([...titles].sort())
+      const synced = mergeOurDays(mine, { ...deleted, days: other.days }).days
+      expect(synced.map((d) => d.title).sort()).toEqual([...titles].sort())
+      expect(synced.find((d) => d.id === 'a')?.note).toBe('รักนะ')
+    }
   })
 
   test('brings the fish tank back, and other devices do not undo it', async () => {

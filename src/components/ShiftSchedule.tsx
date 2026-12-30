@@ -4,12 +4,15 @@ import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import { NumberInput } from './NumberInput'
 import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection, WidgetSend } from './ShiftMore'
-import { RosterGrid, RosterKey } from './RosterGrid'
+import { RosterGrid, RosterHolidays, RosterKey } from './RosterGrid'
 import { ShiftReminders } from './ShiftReminders'
+import type { ToastState } from './Toast'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
+import { holidayFor, holidayOn, longestRest, workedHolidays } from '../utils/holidays'
 import {
   addDays, baht, computeMonthPay, dayKey, dutiesOn, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, PM_DUTIES, ratesFor, setRateFrom, shiftHours,
-  shiftName, shiftOn, SHIFT_BY_CODE, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
+  shiftName, shiftOn, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type DayRecords, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
 
@@ -18,6 +21,9 @@ interface ShiftScheduleProps {
   extras: ExtrasMap
   settings: ShiftSettings
   onSetDay: (key: string, codes: ShiftCode[]) => void
+  /** Undo: put days back as they were */
+  onRestoreDays: (days: DayRecords) => void
+  onToast: (toast: Omit<ToastState, 'id'>) => void
   onToggleShift: (key: string, code: ShiftCode) => void
   onSetExtras: (key: string, patch: Partial<DayExtras>) => void
   onSetSettings: (settings: ShiftSettings) => void
@@ -42,6 +48,9 @@ const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
   'missing-table': 'ต้องรัน supabase/shifts-table.sql ใน Supabase ก่อน — ตอนนี้เก็บในเครื่องนี้ไว้ก่อน',
 }
 
+/** How long a cleared day can be put back from the message at the bottom */
+const UNDO_MS = 8000
+
 /** What a tap on a day does: open the day's sheet, or "paint" one shift onto many days */
 type Brush = 'edit' | ShiftCode | 'clear'
 
@@ -56,13 +65,19 @@ function longDate(d: Date) {
   return d.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
+/** "12–15 เม.ย.", or "30 เม.ย. – 2 พ.ค." */
+function dayRange(from: Date, to: Date) {
+  const day = (d: Date) => d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
+  return from.getMonth() === to.getMonth() ? `${from.getDate()}–${day(to)}` : `${day(from)} – ${day(to)}`
+}
+
 function fromKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
 
 export function ShiftSchedule({
-  shifts, extras, settings, onSetDay, onToggleShift, onSetExtras, onSetSettings, syncStatus,
+  shifts, extras, settings, onSetDay, onRestoreDays, onToast, onToggleShift, onSetExtras, onSetSettings, syncStatus,
   caseOptions, onOpenCase, onOpenYear, onOpenReport, surgeonNames,
 }: ShiftScheduleProps) {
   const today = new Date()
@@ -101,17 +116,60 @@ export function ShiftSchedule({
 
   const isThisMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
 
-  const painting = brush !== 'edit'
-  const tapDay = (key: string) => {
-    if (brush === 'edit') setOpenKey(key)
-    else if (brush === 'clear') onSetDay(key, [])
-    else onToggleShift(key, brush)
+  /** Days lost one after another share a message, so its undo brings all of them back */
+  const lost = useRef<{ days: DayRecords; cleared: boolean; until: number } | null>(null)
+  const offerUndo = (days: DayRecords, cleared: boolean) => {
+    const now = Date.now()
+    const before = lost.current && now < lost.current.until ? lost.current : null
+    const all = { ...days, ...before?.days }
+    const onlyCleared = cleared && (before?.cleared ?? true)
+    lost.current = { days: all, cleared: onlyCleared, until: now + UNDO_MS }
+    const keys = Object.keys(all)
+    const what = onlyCleared ? 'ล้าง' : 'เปลี่ยนเวร'
+    onToast({
+      message: keys.length > 1
+        ? `${what}แล้ว ${keys.length} วัน`
+        : `${what}วันที่ ${fromKey(keys[0]).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} แล้ว`,
+      actionLabel: 'เลิกทำ',
+      duration: UNDO_MS,
+      onAction: () => {
+        lost.current = null
+        onRestoreDays(all)
+      },
+    })
   }
 
+  const painting = brush !== 'edit'
+  const tapDay = (key: string) => {
+    if (brush === 'edit') return setOpenKey(key)
+    const day = { codes: shifts[key] ?? [], extras: extras[key] }
+    if (brush === 'clear') {
+      if (day.codes.length || day.extras) offerUndo({ [key]: day }, true)
+      onSetDay(key, [])
+    } else {
+      // OFF takes the place of the day's shifts, and a shift takes the place of OFF
+      if (day.codes.length && day.codes.includes('off') !== (brush === 'off')) offerUndo({ [key]: day }, false)
+      onToggleShift(key, brush)
+    }
+  }
+
+  /** Days cleared from the day sheet while it is open: its own button puts them back */
+  const [cleared, setCleared] = useState<DayRecords>({})
+  const isEmpty = (key: string) => !shifts[key]?.length && !extras[key]
+  const closeSheet = () => {
+    const left = Object.fromEntries(Object.entries(cleared).filter(([key]) => isEmpty(key)))
+    if (Object.keys(left).length) offerUndo(left, true)
+    setCleared({})
+    setOpenKey(null)
+  }
+
+  const rest = longestRest(shifts, extras, monthKeys)
   const facts: [label: string, value: number, unit: string][] = [
     ['วันทำงาน', summary.workDays, 'วัน'],
     ['รวมชั่วโมง', summary.hours, 'ชม.'],
     ...([
+      ['เข้าเวรตรงวันหยุดราชการ', workedHolidays(shifts, monthKeys), 'วัน'],
+      [`หยุดติดกันยาวสุด ${rest ? dayRange(rest.from, rest.to) : ''}`, rest?.days ?? 0, 'วัน'],
       ['OT case', summary.otCases, 'เคส'],
       ['PR รับคนไข้', summary.pr, 'วัน'],
       ...STANDBYS.map(({ id, label, unit }) => [label, summary.standby[id].count, unit]),
@@ -171,7 +229,9 @@ export function ShiftSchedule({
           label={`ตารางเวร ${monthLabel(month)}`}
           painting={painting}
           onTap={tapDay}
+          onShowMonth={(d) => setMonth(new Date(d.getFullYear(), d.getMonth(), 1))}
         />
+        <RosterHolidays monthKeys={monthKeys} />
 
         <p className={`shifts__sync is-${syncStatus}`} role="status">
           <Icon
@@ -254,7 +314,11 @@ export function ShiftSchedule({
           isToday={openKey === todayKey}
           onToggle={(code) => onToggleShift(openKey, code)}
           onSetExtras={(patch) => onSetExtras(openKey, patch)}
-          onClear={() => onSetDay(openKey, [])}
+          onClear={() => {
+            setCleared({ ...cleared, [openKey]: { codes: shifts[openKey] ?? [], extras: extras[openKey] } })
+            onSetDay(openKey, [])
+          }}
+          onUndoClear={cleared[openKey] && isEmpty(openKey) ? () => onRestoreDays({ [openKey]: cleared[openKey] }) : undefined}
           onMove={(delta) => {
             const next = addDays(fromKey(openKey), delta)
             setOpenKey(dayKey(next))
@@ -262,7 +326,7 @@ export function ShiftSchedule({
               setMonth(new Date(next.getFullYear(), next.getMonth(), 1))
             }
           }}
-          onClose={() => setOpenKey(null)}
+          onClose={closeSheet}
         />
       )}
     </main>
@@ -284,17 +348,26 @@ interface DaySheetProps {
   onToggle: (code: ShiftCode) => void
   onSetExtras: (patch: Partial<DayExtras>) => void
   onClear: () => void
+  /** The day was just cleared here, and can still be put back */
+  onUndoClear?: () => void
   onMove: (delta: number) => void
   onClose: () => void
 }
 
+/** From a day in the calendar, the focus goes back to the day the sheet ended on */
+const backToDay = (opener: Element, sheet: HTMLElement) =>
+  opener.matches('.roster-day') ? document.querySelector<HTMLElement>(`.roster-day[data-day="${sheet.dataset.day}"]`) : null
+
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onUndoClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const pay = ratesFor(paySettings, dateKey.slice(0, 7))
+  const sheetRef = useRef<HTMLDivElement>(null)
   const firstRef = useRef<HTMLButtonElement>(null)
+  useDialogFocus(sheetRef, backToDay)
   const hours = codes.reduce((sum, c) => sum + shiftHours(shiftOn(c, extras)), 0)
   const isOff = codes.includes('off')
+  const holiday = holidayOn(dateKey)
   const work = codes.filter((c): c is WorkCode => c !== 'off')
   const ot = extras?.ot ?? 0
   const team = extras?.team
@@ -306,6 +379,15 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
     dayStandbyPay(extras, pay)
   const setEnd = (code: WorkCode, time: string | undefined) =>
     onSetExtras({ ends: { ...extras?.ends, [code]: time && time !== usualEnd(code) ? time : undefined } })
+
+  // The parts most days leave alone are folded, unless this day has something in them
+  const hasMore = work.some((c) => extras?.ends?.[c]) || Boolean(extras?.swap) || Boolean(extras?.cases?.length)
+  const [moreOpen, setMoreOpen] = useState(hasMore)
+  const [moreFor, setMoreFor] = useState(dateKey)
+  if (moreFor !== dateKey) {
+    setMoreFor(dateKey)
+    if (hasMore) setMoreOpen(true)
+  }
 
   useEffect(() => {
     firstRef.current?.focus()
@@ -330,7 +412,9 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
   return (
     <div className="day-sheet__overlay" onClick={onClose}>
       <div
+        ref={sheetRef}
         className="day-sheet"
+        data-day={dateKey}
         role="dialog"
         aria-modal="true"
         aria-labelledby="day-sheet-title"
@@ -346,6 +430,7 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
               {isOff ? (extras?.leave ? `${LEAVE_BY_ID[extras.leave].label} 🌿` : 'OFF · วันหยุด 🌿') : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}
               {dayExtraPay > 0 && ` · +${baht(dayExtraPay)}`}
             </p>
+            {holiday && <p className="day-sheet__holiday">{holiday.name}{holiday.only && ` (${holidayFor(holiday)})`}</p>}
             {stretch >= LONG_STRETCH_HOURS && (
               <p className="day-sheet__warn">⚠️ ต่อเวรติดกันยาว {stretch} ชม. รวมเวรวันข้าง ๆ</p>
             )}
@@ -355,211 +440,224 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
           </button>
         </div>
 
-        <div className="day-sheet__options">
-          {[...SHIFTS, OFF_DAY].map((s, i) => {
-            const on = codes.includes(s.code)
-            return (
-              <button
-                key={s.code}
-                ref={i === 0 ? firstRef : undefined}
-                type="button"
-                className={`day-sheet__option${on ? ' is-on' : ''}`}
-                style={{ '--shift-color': s.color } as React.CSSProperties}
-                aria-pressed={on}
-                onClick={() => onToggle(s.code)}
-              >
-                <span className="day-sheet__emoji" aria-hidden="true">{s.emoji}</span>
-                <span className="day-sheet__label">
-                  <strong>{shiftName(s.code)}</strong>
-                  <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${shiftOn(s.code, on ? extras : undefined).time} · ${shiftHours(shiftOn(s.code, on ? extras : undefined))} ชม.`}</small>
-                </span>
-                <span className="day-sheet__check" aria-hidden="true">
-                  {on && <Icon name="check" size={18} />}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="day-sheet__extras">
-          {work.length > 0 && (
-            <div className={`day-extra${work.some((c) => extras?.ends?.[c]) ? ' is-on' : ''}`}>
-              <span className="day-extra__title"><strong>เวลาลงเวร</strong><small>ลงไม่ตรงเวลาปกติ แก้ตรงนี้ ชั่วโมงคิดใหม่ให้</small></span>
-              {work.map((c) => (
-                <EndTimeRow key={c} code={c} value={extras?.ends?.[c] ?? usualEnd(c)} onChange={(t) => setEnd(c, t)} />
-              ))}
-            </div>
-          )}
-
-          {codes.includes('afternoon') && (
-            <div className="day-extra">
-              <span className="day-extra__title"><strong>หน้าที่เวรบ่าย</strong><small>เลือกได้ทั้งสองอย่าง</small></span>
-              <div className="team-picker" role="group" aria-label="หน้าที่เวรบ่าย">
-                {PM_DUTIES.map(({ id, label, icon }) => {
-                  const had = extras?.duties ?? []
-                  const on = had.includes(id)
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={on}
-                      className={`team-picker__duty${on ? ' is-active' : ''}`}
-                      onClick={() => onSetExtras({ duties: on ? had.filter((d) => d !== id) : [...had, id] })}
-                    >
-                      <Icon name={icon} size={16} /> {label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {STANDBYS.map((kind) => (
-            <StandbyRow key={kind.id} kind={kind} value={extras?.[kind.id]} pay={pay} onChange={(sb) => onSetExtras({ [kind.id]: sb })} />
-          ))}
-
-          {isOff && (
-            <div className="day-extra">
-              <span className="day-extra__title"><strong>วันหยุดแบบไหน</strong><small>นับวันลาคงเหลือให้</small></span>
-              <div className="team-picker" role="radiogroup" aria-label="ประเภทวันหยุด">
-                <button type="button" role="radio" aria-checked={!extras?.leave} className={!extras?.leave ? 'is-active' : ''} onClick={() => onSetExtras({ leave: undefined })}>
-                  วันหยุดปกติ
-                </button>
-                {LEAVE_TYPES.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={extras?.leave === l.id}
-                    className={extras?.leave === l.id ? 'is-active' : ''}
-                    style={extras?.leave === l.id ? { background: l.color, borderColor: l.color } : undefined}
-                    onClick={() => onSetExtras({ leave: l.id })}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className={`day-extra${ot ? ' is-on' : ''}`}>
-            <label className="day-extra__check">
-              <input type="checkbox" checked={ot > 0} onChange={(e) => onSetExtras({ ot: e.target.checked ? 1 : 0 })} />
-              <span>
-                <strong>ได้ OT case</strong>
-                <small>เคสละ {baht(pay.otCaseRate)}</small>
-              </span>
-            </label>
-            {ot > 0 && (
-              <Stepper label="จำนวนเคส OT" value={ot} onChange={(v) => onSetExtras({ ot: v })} min={1} />
-            )}
-            {ot > 0 && (
-              <OtCaseLog
-                count={ot}
-                log={extras?.otLog ?? []}
-                surgeonNames={surgeonNames}
-                procNames={caseOptions.map((c) => c.title)}
-                onChange={(otLog) => onSetExtras({ otLog })}
-              />
-            )}
-          </div>
-
-          <div className="day-extra">
-            <span className="day-extra__title"><strong>ทีม / PR</strong><small>PR = รับคนไข้</small></span>
-            <div className="team-picker" role="radiogroup" aria-label="ทีมหรือ PR ของวันนี้">
-              <button type="button" role="radio" aria-checked={!team} className={!team ? 'is-active' : ''} onClick={() => onSetExtras({ team: undefined })}>
-                ไม่ระบุ
-              </button>
-              {TEAM_IDS.map((id: TeamId) => (
+        <div className="day-sheet__body">
+          <div className="day-sheet__options">
+            {[...SHIFTS, OFF_DAY].map((s, i) => {
+              const on = codes.includes(s.code)
+              return (
                 <button
-                  key={id}
+                  key={s.code}
+                  ref={i === 0 ? firstRef : undefined}
                   type="button"
-                  role="radio"
-                  aria-checked={team === id}
-                  className={`team-picker__${id}${team === id ? ' is-active' : ''}`}
-                  onClick={() => onSetExtras({ team: id })}
+                  className={`day-sheet__option tone-${s.code}${on ? ' is-on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => onToggle(s.code)}
                 >
-                  {teamLabel(id)}
+                  <span className="day-sheet__emoji" aria-hidden="true">{s.emoji}</span>
+                  <span className="day-sheet__label">
+                    <strong>{shiftName(s.code)}</strong>
+                    <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${shiftOn(s.code, on ? extras : undefined).time} · ${shiftHours(shiftOn(s.code, on ? extras : undefined))} ชม.`}</small>
+                  </span>
+                  <span className="day-sheet__check" aria-hidden="true">
+                    {on && <Icon name="check" size={18} />}
+                  </span>
                 </button>
-              ))}
-            </div>
-            {team && team !== 'pr' && (
-              <label className="day-extra__mates">
-                <span>เพื่อนร่วม{teamLabel(team)} วันนี้</span>
-                <input
-                  type="text"
-                  value={extras?.mates ?? ''}
-                  placeholder="เช่น พี่เอ, พี่บี, น้องซี"
-                  maxLength={300}
-                  enterKeyHint="done"
-                  onChange={(e) => onSetExtras({ mates: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                  }}
-                />
-              </label>
-            )}
+              )
+            })}
           </div>
 
-          <div className={`day-extra${extras?.swap ? ' is-on' : ''}`}>
-            <label className="day-extra__check">
-              <input
-                type="checkbox"
-                checked={Boolean(extras?.swap)}
-                onChange={(e) => onSetExtras({ swap: e.target.checked ? { with: '', dir: 'took' } : undefined })}
-              />
-              <span>
-                <strong>แลกเวร</strong>
-                <small>จดไว้ว่าใครติดเวรใคร</small>
-              </span>
-            </label>
-            {extras?.swap && (
-              <>
-                <div className="team-picker" role="radiogroup" aria-label="แลกแบบไหน">
-                  {(['took', 'gave'] as const).map((dir) => (
+          <div className="day-sheet__extras">
+            {codes.includes('afternoon') && (
+              <div className="day-extra">
+                <span className="day-extra__title"><strong>หน้าที่เวรบ่าย</strong><small>เลือกได้ทั้งสองอย่าง</small></span>
+                <div className="team-picker" role="group" aria-label="หน้าที่เวรบ่าย">
+                  {PM_DUTIES.map(({ id, label, icon }) => {
+                    const had = extras?.duties ?? []
+                    const on = had.includes(id)
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={on}
+                        className={`team-picker__duty${on ? ' is-active' : ''}`}
+                        onClick={() => onSetExtras({ duties: on ? had.filter((d) => d !== id) : [...had, id] })}
+                      >
+                        <Icon name={icon} size={16} /> {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {STANDBYS.map((kind) => (
+              <StandbyRow key={kind.id} kind={kind} value={extras?.[kind.id]} pay={pay} onChange={(sb) => onSetExtras({ [kind.id]: sb })} />
+            ))}
+
+            {isOff && (
+              <div className="day-extra">
+                <span className="day-extra__title"><strong>วันหยุดแบบไหน</strong><small>นับวันลาคงเหลือให้</small></span>
+                <div className="team-picker" role="radiogroup" aria-label="ประเภทวันหยุด">
+                  <button type="button" role="radio" aria-checked={!extras?.leave} className={!extras?.leave ? 'is-active' : ''} onClick={() => onSetExtras({ leave: undefined })}>
+                    วันหยุดปกติ
+                  </button>
+                  {LEAVE_TYPES.map((l) => (
                     <button
-                      key={dir}
+                      key={l.id}
                       type="button"
                       role="radio"
-                      aria-checked={extras.swap?.dir === dir}
-                      className={extras.swap?.dir === dir ? 'is-active' : ''}
-                      onClick={() => onSetExtras({ swap: { with: extras.swap?.with ?? '', dir } })}
+                      aria-checked={extras?.leave === l.id}
+                      className={extras?.leave === l.id ? 'is-active' : ''}
+                      style={{ '--chip': `color-mix(in srgb, ${l.color} 85%, #000)` } as React.CSSProperties}
+                      onClick={() => onSetExtras({ leave: l.id })}
                     >
-                      {dir === 'took' ? 'เราทำแทนเขา' : 'เขาทำแทนเรา'}
+                      {l.label}
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            <div className={`day-extra${ot ? ' is-on' : ''}`}>
+              <label className="day-extra__check">
+                <input type="checkbox" checked={ot > 0} onChange={(e) => onSetExtras({ ot: e.target.checked ? 1 : 0 })} />
+                <span>
+                  <strong>ได้ OT case</strong>
+                  <small>เคสละ {baht(pay.otCaseRate)}</small>
+                </span>
+              </label>
+              {ot > 0 && (
+                <Stepper label="จำนวนเคส OT" value={ot} onChange={(v) => onSetExtras({ ot: v })} min={1} />
+              )}
+              {ot > 0 && (
+                <OtCaseLog
+                  count={ot}
+                  log={extras?.otLog ?? []}
+                  surgeonNames={surgeonNames}
+                  procNames={caseOptions.map((c) => c.title)}
+                  onChange={(otLog) => onSetExtras({ otLog })}
+                />
+              )}
+            </div>
+
+            <div className="day-extra">
+              <span className="day-extra__title"><strong>ทีม / PR</strong><small>PR = รับคนไข้</small></span>
+              <div className="team-picker" role="radiogroup" aria-label="ทีมหรือ PR ของวันนี้">
+                <button type="button" role="radio" aria-checked={!team} className={!team ? 'is-active' : ''} onClick={() => onSetExtras({ team: undefined })}>
+                  ไม่ระบุ
+                </button>
+                {TEAM_IDS.map((id: TeamId) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={team === id}
+                    className={`team-picker__${id}${team === id ? ' is-active' : ''}`}
+                    onClick={() => onSetExtras({ team: id })}
+                  >
+                    {teamLabel(id)}
+                  </button>
+                ))}
+              </div>
+              {team && team !== 'pr' && (
                 <label className="day-extra__mates">
-                  <span>แลกกับ</span>
+                  <span>เพื่อนร่วม{teamLabel(team)} วันนี้</span>
                   <input
                     type="text"
-                    value={extras.swap.with}
-                    placeholder="ชื่อเพื่อน"
-                    maxLength={80}
+                    value={extras?.mates ?? ''}
+                    placeholder="เช่น พี่เอ, พี่บี, น้องซี"
+                    maxLength={300}
                     enterKeyHint="done"
-                    onChange={(e) => onSetExtras({ swap: { with: e.target.value, dir: extras.swap?.dir ?? 'took' } })}
+                    onChange={(e) => onSetExtras({ mates: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.currentTarget.blur()
                     }}
                   />
                 </label>
+              )}
+            </div>
+
+            <button type="button" className="day-sheet__more" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
+              <span>
+                <strong>เพิ่มเติม</strong>
+                <small>{work.length > 0 && 'เวลาลงเวร · '}แลกเวร · {planned ? 'เคสที่จะเข้า' : 'เคสที่เข้า'}</small>
+              </span>
+              <Icon name="chevronDown" size={20} />
+            </button>
+
+            {moreOpen && (
+              <>
+                {work.length > 0 && (
+                  <div className={`day-extra${work.some((c) => extras?.ends?.[c]) ? ' is-on' : ''}`}>
+                    <span className="day-extra__title"><strong>เวลาลงเวร</strong><small>ลงไม่ตรงเวลาปกติ แก้ตรงนี้ ชั่วโมงคิดใหม่ให้</small></span>
+                    {work.map((c) => (
+                      <EndTimeRow key={c} code={c} value={extras?.ends?.[c] ?? usualEnd(c)} onChange={(t) => setEnd(c, t)} />
+                    ))}
+                  </div>
+                )}
+
+                <div className={`day-extra${extras?.swap ? ' is-on' : ''}`}>
+                  <label className="day-extra__check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(extras?.swap)}
+                      onChange={(e) => onSetExtras({ swap: e.target.checked ? { with: '', dir: 'took' } : undefined })}
+                    />
+                    <span>
+                      <strong>แลกเวร</strong>
+                      <small>จดไว้ว่าใครติดเวรใคร</small>
+                    </span>
+                  </label>
+                  {extras?.swap && (
+                    <>
+                      <div className="team-picker" role="radiogroup" aria-label="แลกแบบไหน">
+                        {(['took', 'gave'] as const).map((dir) => (
+                          <button
+                            key={dir}
+                            type="button"
+                            role="radio"
+                            aria-checked={extras.swap?.dir === dir}
+                            className={extras.swap?.dir === dir ? 'is-active' : ''}
+                            onClick={() => onSetExtras({ swap: { with: extras.swap?.with ?? '', dir } })}
+                          >
+                            {dir === 'took' ? 'เราทำแทนเขา' : 'เขาทำแทนเรา'}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="day-extra__mates">
+                        <span>แลกกับ</span>
+                        <input
+                          type="text"
+                          value={extras.swap.with}
+                          placeholder="ชื่อเพื่อน"
+                          maxLength={80}
+                          enterKeyHint="done"
+                          onChange={(e) => onSetExtras({ swap: { with: e.target.value, dir: extras.swap?.dir ?? 'took' } })}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur()
+                          }}
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+
+                <DayCasesPicker
+                  cases={caseOptions}
+                  selected={extras?.cases ?? []}
+                  planned={planned}
+                  isToday={isToday}
+                  onChange={(ids) => onSetExtras({ cases: ids })}
+                  onOpenCase={onOpenCase}
+                />
               </>
             )}
           </div>
-
-          <DayCasesPicker
-            cases={caseOptions}
-            selected={extras?.cases ?? []}
-            planned={planned}
-            isToday={isToday}
-            onChange={(ids) => onSetExtras({ cases: ids })}
-            onOpenCase={onOpenCase}
-          />
         </div>
 
         <div className="day-sheet__actions">
-          <button type="button" className="day-sheet__clear" onClick={onClear} disabled={codes.length === 0 && !extras}>
-            <Icon name="broom" size={17} /> ล้าง
+          <button type="button" className="day-sheet__clear" onClick={onUndoClear ?? onClear} disabled={!onUndoClear && codes.length === 0 && !extras}>
+            <Icon name={onUndoClear ? 'undo' : 'broom'} size={17} /> {onUndoClear ? 'เลิกล้าง' : 'ล้าง'}
           </button>
           <button type="button" className="day-sheet__next" onClick={() => onMove(1)}>
             วันถัดไป <Icon name="arrowRight" size={17} />
@@ -583,7 +681,7 @@ const END_PRESETS: Record<WorkCode, string[]> = {
 function EndTimeRow({ code, value, onChange }: { code: WorkCode; value: string; onChange: (t: string) => void }) {
   const name = shiftName(code)
   return (
-    <div className="end-time" style={{ '--shift-color': SHIFT_BY_CODE[code].color } as React.CSSProperties}>
+    <div className={`end-time tone-${code}`}>
       <span className="end-time__name">{name} ลง</span>
       <div className="end-time__chips" role="radiogroup" aria-label={`เวลาลง${name}`}>
         {END_PRESETS[code].map((t) => (

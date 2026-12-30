@@ -8,7 +8,9 @@ export type FestivalLook =
   | 'mother' | 'moon' | 'okphansa' | 'halloween' | 'krathong' | 'father' | 'christmas'
 export type BloomLook =
   | 'sakura' | 'trumpet' | 'ratcha' | 'flame' | 'rice' | 'krachiao' | 'lotus' | 'goldrice' | 'buatong' | 'sunflower'
-export type LookId = FestivalLook | BloomLook
+/** Of her own days (utils/ourDays.ts); not in the gallery */
+export type OwnLook = 'birthday' | 'anniversary' | 'ourday'
+export type LookId = FestivalLook | BloomLook | OwnLook
 
 export type OccasionId = Exclude<FestivalLook, 'nurse'> | 'nurseIntl' | 'nurseThai'
 

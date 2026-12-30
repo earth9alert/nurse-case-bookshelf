@@ -302,7 +302,7 @@
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--brand-light), var(--accent-dark));
+  background: var(--brand);
   color: #fff;
   font-size: 1.05rem;
   font-weight: 700;
@@ -492,6 +492,11 @@
   position: relative;
   overflow: hidden;
   padding-left: 0.75rem;
+}
+
+/* The message's own light words, not the page's: the two are opposites */
+.toast .toast__close {
+  color: inherit;
 }
 
 .toast--success .toast__message::before {

@@ -356,11 +356,14 @@
   animation: fade-in 0.2s ease-out;
 }
 
+/* The day at the top and the buttons at the bottom stay put; what is between them scrolls */
 .day-sheet {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 480px);
   max-height: 92vh;
-  overflow-y: auto;
-  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  max-height: 92dvh;
+  overflow: hidden;
   border-radius: 24px 24px 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-lg);
@@ -379,8 +382,19 @@
 
 .day-sheet__head {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
+  padding: 1rem 1rem 0.75rem;
+}
+
+.day-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 1rem 1rem;
+  border-top: 1px solid var(--line);
 }
 
 .day-sheet__title {
@@ -402,17 +416,16 @@
 
 .day-sheet__options {
   display: grid;
-  gap: 0.55rem;
-  margin: 1rem 0;
+  gap: 0.5rem;
+  margin: 0.65rem 0 0.75rem;
 }
 
 .day-sheet__option {
-  --shift-color: var(--accent);
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  min-height: 64px;
-  padding: 0.55rem 0.9rem;
+  min-height: 58px;
+  padding: 0.35rem 0.9rem;
   border: 2px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
@@ -426,8 +439,8 @@
 }
 
 .day-sheet__option.is-on {
-  border-color: var(--shift-color);
-  background: color-mix(in srgb, var(--shift-color) 12%, var(--surface));
+  border-color: var(--edge);
+  background: color-mix(in srgb, var(--edge) 10%, var(--surface));
 }
 
 .day-sheet__emoji {
@@ -459,14 +472,68 @@
 }
 
 .day-sheet__option.is-on .day-sheet__check {
-  border-color: var(--shift-color);
-  background: var(--shift-color);
+  border-color: var(--edge);
+  background: var(--fill);
+  color: var(--ink);
 }
 
 .day-sheet__actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 0.5rem;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+/* A phone on its side: every line of height goes to the part that scrolls */
+@media (max-height: 480px) {
+  .day-sheet {
+    max-height: 100vh;
+    max-height: 100dvh;
+  }
+
+  .day-sheet__head {
+    padding-block: 0.4rem;
+  }
+
+  .day-sheet__actions {
+    padding-block: 0.4rem max(0.4rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Parts of a day that are seldom filled in */
+.day-sheet__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.35rem 0.8rem;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.day-sheet__more span {
+  display: grid;
+}
+
+.day-sheet__more small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.day-sheet__more svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.day-sheet__more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 
 .day-sheet__clear,
@@ -489,6 +556,8 @@
 
 .day-sheet__done {
   flex: 1;
+  justify-content: center;
+  text-align: center;
   min-height: var(--tap);
 }
 
@@ -538,7 +607,7 @@
 
 .end-time__name {
   min-width: 5.5em;
-  color: color-mix(in srgb, var(--shift-color) 70%, var(--text));
+  color: color-mix(in srgb, var(--edge) 60%, var(--text));
   font-size: 0.88rem;
   font-weight: 800;
 }
@@ -546,12 +615,12 @@
 .end-time__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.5rem;
 }
 
 .end-time__chips button {
   min-width: 56px;
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 0 0.6rem;
   border: 1.5px solid var(--border);
   border-radius: 999px;
@@ -563,13 +632,13 @@
 }
 
 .end-time__chips button.is-active {
-  border-color: var(--shift-color);
-  background: var(--shift-color);
-  color: #fff;
+  border-color: var(--edge);
+  background: var(--fill);
+  color: var(--ink);
 }
 
 .end-time__input {
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 0 0.5rem;
   border: 1.5px solid var(--border);
   border-radius: 10px;
@@ -595,7 +664,7 @@
 }
 
 .team-badge {
-  --team: #738094;
+  --team: #5f6b7f;
   display: inline-flex;
   align-items: center;
   min-height: 26px;
@@ -653,7 +722,7 @@
   flex: 1 1 auto;
   align-items: center;
   gap: 0.65rem;
-  min-height: 40px;
+  min-height: var(--tap);
   cursor: pointer;
 }
 
@@ -696,8 +765,8 @@
 }
 
 .stepper button {
-  width: 40px;
-  height: 38px;
+  width: var(--tap);
+  height: var(--tap);
   border: 0;
   background: transparent;
   color: var(--text);
@@ -718,12 +787,14 @@
 .team-picker {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.5rem;
 }
 
 .team-picker button {
-  min-height: 36px;
-  padding: 0 0.7rem;
+  --chip: #5f6b7f;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 0.8rem;
   border: 1.5px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -733,15 +804,16 @@
 }
 
 .team-picker button.is-active {
-  border-color: #738094;
-  background: #738094;
+  border-color: var(--chip);
+  background: var(--chip);
   color: #fff;
 }
 
-.team-picker .team-picker__1.is-active { border-color: #2b8fb3; background: #2b8fb3; }
-.team-picker .team-picker__2.is-active { border-color: #8a5cc4; background: #8a5cc4; }
-.team-picker .team-picker__3.is-active { border-color: #2f8a5b; background: #2f8a5b; }
-.team-picker .team-picker__pr.is-active { border-color: #b8691c; background: #b8691c; }
+/* The teams' own colours, a shade deeper so white can be read on them */
+.team-picker .team-picker__1 { --chip: #257a98; }
+.team-picker .team-picker__2 { --chip: #7a4fb3; }
+.team-picker .team-picker__3 { --chip: #28764e; }
+.team-picker .team-picker__pr { --chip: #9c5918; }
 
 .team-picker .team-picker__duty {
   display: inline-flex;
@@ -749,7 +821,7 @@
   gap: 0.35rem;
 }
 
-.team-picker .team-picker__duty.is-active { border-color: #b04a35; background: #b04a35; }
+.team-picker .team-picker__duty { --chip: #b04a35; }
 
 /* Pay */
 .shifts__pay {
@@ -783,8 +855,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  min-height: 36px;
-  padding: 0 0.8rem;
+  min-height: var(--tap);
+  padding: 0 0.9rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -911,7 +983,7 @@
 .day-extra__mates input {
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--tap);
   padding: 0 0.7rem;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1064,7 +1136,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 36px;
+  min-height: var(--tap);
   color: var(--text-muted);
   font-size: 0.84rem;
   font-weight: 600;

@@ -244,7 +244,7 @@ textarea:focus-visible,
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   font-weight: 700;
 }
@@ -513,7 +513,7 @@ textarea:focus-visible,
   width: 26px;
   height: 26px;
   margin-bottom: 0.25rem;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   font-size: 0.8rem;
 }
@@ -585,8 +585,8 @@ textarea:focus-visible,
 }
 
 .section-nav__btn.active {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--brand);
+  background: var(--brand);
   color: #fff;
   box-shadow: 0 6px 14px color-mix(in srgb, var(--accent) 30%, transparent);
 }

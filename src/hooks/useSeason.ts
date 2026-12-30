@@ -3,6 +3,7 @@ import { type LookId, type Occasion, wornOn } from '../season/calendar'
 import { accentOf, LOOKS, phaseAt, whenLabel, type Phase } from '../season/looks'
 import { homeSpot, type Spot } from '../utils/daylight'
 import { rainingNow, type Forecast } from '../utils/weather'
+import { celebrationOn, type Celebration, type OurDay } from '../utils/ourDays'
 import { useToday } from './useToday'
 
 /** Kept on this device, like dark mode */
@@ -17,6 +18,8 @@ export interface Season {
   look: LookId
   /** The festival behind it, when it is worn by the calendar */
   occasion: Occasion | null
+  /** A day of her own, which comes before any festival */
+  own: Celebration | null
   /** "ปีใหม่ อีก 2 วัน" */
   label: string
   phase: Phase
@@ -41,7 +44,7 @@ export const moonAge = (at: number) => (((at - Date.UTC(2000, 0, 6, 18, 14)) / 8
 /** Festivals of the full moon: shown with one also when picked on another day */
 const FULL_MOON = new Set<LookId>(['makha', 'visakha', 'phansa', 'okphansa', 'krathong', 'moon'])
 
-export function useSeason(dark: boolean, forecast: Forecast | null, place: Spot | null) {
+export function useSeason(dark: boolean, forecast: Forecast | null, place: Spot | null, ourDays: OurDay[]) {
   const [choice, setChoice] = useState(loadSeasonChoice)
   const today = useToday()
 
@@ -65,22 +68,25 @@ export function useSeason(dark: boolean, forecast: Forecast | null, place: Spot 
   }, [look])
 
   const season = useMemo<Season | null>(() => {
-    if (choice === 'off') return null
     void today // a new day, a new look
-    const date = new Date(), worn = wornOn(date)
-    const id = choice === 'auto' ? worn.look : choice
-    const occasion = choice === 'auto' ? worn.occasion : null
+    // Put in by hand for this very day, so it is shown whatever look was chosen
+    const date = new Date(), own = celebrationOn(ourDays, date)
+    if (choice === 'off' && !own) return null
+    const worn = wornOn(date), auto = choice === 'auto' || choice === 'off'
+    const id = own?.look ?? (auto ? worn.look : choice)
+    const occasion = auto && !own ? worn.occasion : null
     const [phase, wet] = air.split(' ')
     return {
       look: id,
       occasion,
-      label: occasion ? whenLabel(occasion, date) : LOOKS[id].name,
+      own,
+      label: own ? 'วันพิเศษของเรา' : occasion ? whenLabel(occasion, date) : LOOKS[id].name,
       phase: phase as Phase,
-      moon: choice !== 'auto' && FULL_MOON.has(id) ? 0.5 : moonAge(date.getTime()),
+      moon: !own && choice !== 'auto' && FULL_MOON.has(id) ? 0.5 : moonAge(date.getTime()),
       wet: !!wet,
       date,
     }
-  }, [choice, today, air])
+  }, [choice, today, air, ourDays])
 
   // The accent of the whole app follows, in the same frame
   const id = season?.look

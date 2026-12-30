@@ -3,13 +3,14 @@
   --bg-dark: #f4f6f9;
   --surface: #ffffff;
   --text: #263241;
-  --text-muted: #738094;
+  --text-muted: #5f6b7f;
   --accent: #cf6680;
   --accent-dark: #b94e6a;
   --accent-soft: #fcebf0;
   /* The logo and the main buttons, from light to dark; white is written on it */
   --brand-light: #f19bb0;
-  --brand: #c4536f;
+  --brand: #c04f6b;
+  --brand-pressed: color-mix(in srgb, var(--brand) 86%, #000);
   --wood: #b07a5a;
   --wood-light: #d4a882;
   --wood-dark: #7a4f35;

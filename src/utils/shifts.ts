@@ -89,6 +89,21 @@ export function saveShifts(map: ShiftMap): void {
 
 export const SHIFTS_STORAGE_KEY = SHIFTS_KEY
 
+/** Days as they stood at one moment, to put back when a change is undone */
+export type DayRecords = Record<string, { codes: ShiftCode[]; extras?: DayExtras }>
+
+/** The schedule with those days as they were; every other day stays as it is now */
+export function withDays(data: { shifts: ShiftMap; extras: ExtrasMap }, days: DayRecords) {
+  const shifts = { ...data.shifts }, extras = { ...data.extras }
+  for (const [key, day] of Object.entries(days)) {
+    if (day.codes.length) shifts[key] = day.codes
+    else delete shifts[key]
+    if (day.extras) extras[key] = day.extras
+    else delete extras[key]
+  }
+  return { shifts, extras }
+}
+
 // ── Per-day extras: OT cases, PR (รับคนไข้), team ────────────────────────────
 
 const EXTRAS_KEY = 'nurse-bookshelf-shift-extras'

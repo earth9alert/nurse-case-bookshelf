@@ -23,6 +23,7 @@ import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
 import './styles/season.css'
+import './styles/ourDays.css'
 import { runViewTransition, type NavDirection } from './utils/viewTransition'
 import { lazyPage, preloadWhenIdle } from './utils/lazyPage'
 import { LobbyHero } from './components/LobbyHero'
@@ -49,6 +50,11 @@ import { useCloudDoc } from './hooks/useCloudDoc'
 import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
 import { SweetContext } from './utils/sweetContext'
 import { SweetSettings } from './components/SweetSettings'
+import { OurDaysSettings } from './components/OurDaysSettings'
+import { LetterDialog } from './components/LetterDialog'
+import {
+  lettersOn, mergeOurDays, openLetter, OUR_DAYS_DOC_KEY, OUR_DAYS_EVENT, OUR_DAYS_STORAGE_KEY, parseOurDays, type Letter,
+} from './utils/ourDays'
 import { SeasonSettings } from './components/SeasonSettings'
 import { SEASON_SETTINGS_EVENT, useSeason } from './hooks/useSeason'
 import { parseSurgeons, SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY } from './utils/surgeons'
@@ -227,7 +233,7 @@ function App() {
   const { dark, toggle: toggleDark } = useDarkMode()
   const { recentCases, addRecent, clearRecent } = useRecentCases()
   const {
-    shifts, extras: shiftExtras, settings: shiftSettings, setDay: setShiftDay, toggleShift,
+    shifts, extras: shiftExtras, settings: shiftSettings, setDay: setShiftDay, restoreDays: restoreShiftDays, toggleShift,
     setExtras: setShiftExtras, setSettings: setShiftSettings, importShifts, syncStatus: shiftSyncStatus,
   } = useShifts()
   const { value: surgeons, update: updateSurgeons, status: surgeonsStatus } =
@@ -240,8 +246,14 @@ function App() {
     useCloudDoc(WORKOUT_DOC_KEY, WORKOUT_STORAGE_KEY, parseWorkoutDoc, true)
   const { value: sweet, update: updateSweet } = useCloudDoc(SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, true)
   const [sweetOpen, setSweetOpen] = useState(false)
+  const { value: ourDays, update: updateOurDays } =
+    useCloudDoc(OUR_DAYS_DOC_KEY, OUR_DAYS_STORAGE_KEY, parseOurDays, true, mergeOurDays)
+  const [ourDaysOpen, setOurDaysOpen] = useState(false)
+  const closeOurDays = useCallback(() => setOurDaysOpen(false), [])
+  const [letter, setLetter] = useState<Letter | null>(null)
+  const closeLetter = useCallback(() => setLetter(null), [])
   const weather = useWeather()
-  const { season, choice: seasonChoice, choose: chooseSeason } = useSeason(dark, weather.forecast, weather.settings.place)
+  const { season, choice: seasonChoice, choose: chooseSeason } = useSeason(dark, weather.forecast, weather.settings.place, ourDays.days)
   const [seasonOpen, setSeasonOpen] = useState(false)
   const closeSeason = useCallback(() => setSeasonOpen(false), [])
   const { value: money, update: updateMoney, status: moneyStatus } =
@@ -265,10 +277,12 @@ function App() {
   /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
   const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
   useEffect(() => {
-    const open = () => setSweetOpen(true), openSeason = () => setSeasonOpen(true)
+    const open = () => setSweetOpen(true), openSeason = () => setSeasonOpen(true), openDays = () => setOurDaysOpen(true)
+    window.addEventListener(OUR_DAYS_EVENT, openDays)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
     window.addEventListener(SEASON_SETTINGS_EVENT, openSeason)
     return () => {
+      window.removeEventListener(OUR_DAYS_EVENT, openDays)
       window.removeEventListener(SWEET_SETTINGS_EVENT, open)
       window.removeEventListener(SEASON_SETTINGS_EVENT, openSeason)
     }
@@ -933,6 +947,8 @@ function App() {
                     onOpenCase={openCase}
                     season={season}
                     dark={dark}
+                    letters={lettersOn(ourDays.days, new Date())}
+                    onOpenLetter={setLetter}
                   />
 
                   {drafts.map((d) => (
@@ -1134,6 +1150,8 @@ function App() {
           extras={shiftExtras}
           settings={shiftSettings}
           onSetDay={setShiftDay}
+          onRestoreDays={restoreShiftDays}
+          onToast={showToast}
           onToggleShift={toggleShift}
           onSetExtras={setShiftExtras}
           onSetSettings={setShiftSettings}
@@ -1323,6 +1341,16 @@ function App() {
       <Toast toast={toast} onDismiss={dismissToast} />
 
       {sweetOpen && <SweetSettings value={sweet} onChange={(next) => updateSweet(() => next)} onClose={() => setSweetOpen(false)} />}
+      {ourDaysOpen && <OurDaysSettings value={ourDays} onChange={updateOurDays} herName={sweet.name} dark={dark} onClose={closeOurDays} />}
+      {letter && (
+        <LetterDialog
+          letter={letter}
+          to={sweet.name || 'เธอ'}
+          from={sweet.from}
+          onOpened={() => updateOurDays((doc) => openLetter(doc, letter.day.id, letter.key))}
+          onClose={closeLetter}
+        />
+      )}
       {seasonOpen && <SeasonSettings choice={seasonChoice} onChoose={chooseSeason} dark={dark} onClose={closeSeason} />}
     </div>
     </SweetContext.Provider>

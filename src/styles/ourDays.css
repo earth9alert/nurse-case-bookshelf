@@ -1,0 +1,340 @@
+/* ── วันพิเศษของเรา ───────────────────────────────────────────────────────── */
+
+.pinlock--settings .pinlock__inner.ourdays {
+  justify-items: stretch;
+  max-width: 560px;
+}
+
+.ourdays .pinlock__bar { gap: 0.6rem; }
+.ourdays .pinlock__bar h2 { flex: 1; outline: none; }
+
+.ourdays__list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ourdays__list button {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem 0.6rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ourdays__list button > .icon { flex: none; color: var(--text-muted); }
+
+.ourdays__art {
+  flex: none;
+  overflow: hidden;
+  width: 96px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.ourdays__art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ourdays__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.05rem;
+  font-size: 0.92rem;
+}
+
+.ourdays__text strong { font-size: 1.02rem; overflow-wrap: anywhere; }
+
+.ourdays__text small {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.ourdays__form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.ourdays__kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ourdays__kinds legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.ourdays__kinds .season-card { text-align: center; }
+
+.ourdays__date {
+  display: grid;
+  grid-template-columns: 0.7fr 1.2fr 1.2fr;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.ourdays__date.is-short { grid-template-columns: 0.7fr 1.3fr; }
+.ourdays__date select { width: 100%; min-width: 0; min-height: 46px; }
+
+.ourdays__form small {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.ourdays__form .sweet__field textarea { min-height: 150px; line-height: 1.7; }
+
+/* White on the light accent of dark mode is too faint */
+.ourdays .shifts__action:not(.shifts__action--ghost) { background: var(--brand); }
+[data-theme='dark'] .ourdays .pinset__off { color: var(--danger); }
+
+.ourdays__link {
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+[data-theme='dark'] .ourdays__link { color: var(--accent); }
+
+.ourdays__sealed {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem 0.8rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.ourdays__sealed .icon { margin-top: 0.15rem; color: var(--accent-dark); }
+[data-theme='dark'] .ourdays__sealed .icon { color: var(--accent); }
+.ourdays__sealed p { display: grid; gap: 0.15rem; min-width: 0; margin: 0; }
+.ourdays__sealed p span { font-size: 0.9rem; }
+.ourdays__sealed .shifts__action { grid-column: 1 / -1; justify-self: start; }
+.ourdays__read { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* ── On the home card ── */
+
+.lobby-letter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 60px;
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 16px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lobby-letter.is-read {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.lobby-letter > span { display: grid; flex: 1; min-width: 0; }
+.lobby-letter strong { font-size: 1.02rem; }
+.lobby-letter small { font-size: 0.86rem; }
+
+/* ── The letter ── */
+
+.letter {
+  --paper: #fffaf3;
+  --ink: #43303a;
+  position: fixed;
+  inset: 0;
+  z-index: 1950;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 1.4rem;
+  overflow-y: auto;
+  padding: max(4.6rem, calc(env(safe-area-inset-top) + 3.8rem)) 1.1rem max(1.6rem, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 80% at 50% 42%, var(--accent-soft), var(--bg) 78%);
+  animation: letter-in 0.25s ease-out;
+}
+
+[data-theme='dark'] .letter { --paper: #efe4d8; }
+
+@keyframes letter-in { from { opacity: 0; } }
+
+.letter__close {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 1.1rem;
+  z-index: 3;
+}
+
+.letter__hint { margin: 0; min-height: 1.5em; font-weight: 700; }
+
+.envelope {
+  --body: var(--brand);
+  position: relative;
+  width: min(330px, 84vw);
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  perspective: 900px;
+  filter: drop-shadow(0 18px 26px rgba(40, 18, 34, 0.26));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.envelope:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 6px; }
+.envelope > span { position: absolute; inset: 0; border-radius: inherit; }
+.envelope__back { background: color-mix(in srgb, var(--body) 72%, #2a1024); }
+
+.envelope .envelope__sheet {
+  z-index: 1;
+  inset: 6% 6% 8%;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+/* The pocket: both sides and the foot folded in to the middle */
+.envelope__front { z-index: 2; }
+
+.envelope__front::before,
+.envelope__front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--body) 86%, #2a1024);
+  clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%);
+}
+
+.envelope__front::after {
+  background: var(--body);
+  clip-path: polygon(0 100%, 46% 53%, 50% 51%, 54% 53%, 100% 100%);
+}
+
+.envelope__flap {
+  z-index: 3;
+  background: color-mix(in srgb, var(--body) 86%, #fff);
+  clip-path: polygon(0 0, 100% 0, 54% 60%, 50% 62.5%, 46% 60%);
+  transform-origin: top;
+  backface-visibility: visible;
+}
+
+.envelope .envelope__seal {
+  z-index: 4;
+  inset: 45% auto auto 50%;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 0 0 -29px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffe9b8, #e9bd62 46%, #b98326);
+  box-shadow: inset 0 0 0 4px rgba(120, 76, 14, 0.18);
+  color: #8c5a12;
+}
+
+.envelope .envelope__to {
+  z-index: 4;
+  inset: auto 0 7%;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* The seal gives way, the flap lifts, the sheet comes out */
+.envelope.is-opening .envelope__seal { animation: seal-off 0.35s ease-in forwards; }
+.envelope.is-opening .envelope__flap { animation: flap-up 0.55s 0.25s ease-in-out forwards; }
+.envelope.is-opening .envelope__sheet { animation: sheet-out 0.8s 0.7s cubic-bezier(0.3, 0.8, 0.4, 1) forwards; }
+
+@keyframes seal-off { to { opacity: 0; transform: scale(1.35); } }
+
+@keyframes flap-up {
+  50% { z-index: 3; }
+  51% { z-index: 0; }
+  to { z-index: 0; transform: rotateX(180deg); filter: brightness(0.8); }
+}
+
+@keyframes sheet-out { to { transform: translateY(-46%); } }
+
+.letter__sheet {
+  width: min(560px, 100%);
+  padding: 1.6rem 1.4rem 1.8rem;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 18px 36px rgba(40, 18, 34, 0.2);
+  color: var(--ink);
+  outline: none;
+  animation: sheet-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes sheet-in { from { opacity: 0.4; transform: translateY(-14%) scale(0.72); } }
+
+.letter__sheet p { margin: 0; }
+.letter__date { font-size: 0.9rem; text-align: right; }
+.letter__to { margin-top: 0.6rem !important; font-size: 1.2rem; font-weight: 700; }
+
+.letter__body {
+  margin-top: 0.7rem !important;
+  font-size: 1.12rem;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.letter__from {
+  margin-top: 1.4rem !important;
+  font-size: 1.12rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+@media (max-width: 359px) {
+  .ourdays__date { grid-template-columns: 1fr 1.6fr 1.35fr; gap: 0.4rem; }
+  .ourdays__date select { padding: 0 0.3rem 0 0.5rem; }
+}
+
+@media (min-width: 601px) {
+  .letter__sheet { padding: 2.4rem 2.6rem 2.8rem; }
+  .ourdays__art { width: 128px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter,
+  .letter__sheet,
+  .envelope.is-opening > span { animation: none; }
+}

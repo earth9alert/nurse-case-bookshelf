@@ -57,6 +57,8 @@ const PATHS = {
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronRight: <path d="M9 6l6 6-6 6" />,
+  chevronDown: <path d="M6 9l6 6 6-6" />,
+  undo: <path d="M8.5 5L4 9.5 8.5 14M4 9.5h9.5a5.5 5.5 0 0 1 0 11H9" />,
   plus: <path d="M12 5v14M5 12h14" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -248,6 +250,18 @@ const PATHS = {
       <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
       <circle cx="9" cy="10.8" r="2.2" />
       <path d="M5.8 16.2c.7-1.6 1.9-2.4 3.2-2.4s2.5.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13.5" rx="2.5" />
+      <path d="M3.8 7.2l8.2 6.3 8.2-6.3" />
+    </>
+  ),
+  gift: (
+    <>
+      <path d="M4.5 12v7a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-7M3 8h18v4H3zM12 8v12.5" />
+      <path d="M12 8C9.8 8 7.5 7.3 7.5 5.3S10.8 3.4 12 8c1.2-4.6 4.5-4.7 4.5-2.7S14.2 8 12 8z" />
     </>
   ),
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,

@@ -5,6 +5,7 @@ import { TOTAL_SECTIONS } from '../utils/readProgress'
 import type { StudyStreak } from '../utils/studyStreak'
 import { SWEET_SETTINGS_EVENT, sweetGreeting, sweetNote, sweetSub } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
+import { fullTitle, OUR_DAYS_EVENT, type Letter } from '../utils/ourDays'
 import { SEASON_SETTINGS_EVENT, type Season } from '../hooks/useSeason'
 import { LOOKS, moodOf, skyOf } from '../season/looks'
 import { SeasonScene } from './SeasonScene'
@@ -24,6 +25,9 @@ interface LobbyHeroProps {
   /** The seasonal look, or null for the plain card */
   season: Season | null
   dark: boolean
+  /** Letters of her special days that can be opened now */
+  letters: Letter[]
+  onOpenLetter: (letter: Letter) => void
 }
 
 function greeting(hour: number): string {
@@ -34,7 +38,7 @@ function greeting(hour: number): string {
 }
 
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
-export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onStudyAll, onOpenCase, continueCase, season, dark }: LobbyHeroProps) {
+export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onStudyAll, onOpenCase, continueCase, season, dark, letters, onOpenLetter }: LobbyHeroProps) {
   const now = new Date()
   const sweet = useSweet()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -42,13 +46,14 @@ export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onS
   const fullyRead = cases.filter((c) => (readCounts.get(c.id) ?? 0) >= TOTAL_SECTIONS).length
   const continueRead = continueCase ? readCounts.get(continueCase.id) ?? 0 : 0
 
+  const own = season?.own
   const look = season && LOOKS[season.look], sky = season && look && skyOf(moodOf(season.look, season.wet), season.phase, dark)
   const words = (
     <>
       <h2 className="lobby-hero__title">
-        {sweet.on ? sweetGreeting(now.getHours(), sweet.name) : greeting(now.getHours())} <span aria-hidden="true">{look?.emoji ?? '🌸'}</span>
+        {own ? own.title : sweet.on ? sweetGreeting(now.getHours(), sweet.name) : greeting(now.getHours())} <span aria-hidden="true">{look?.emoji ?? '🌸'}</span>
       </h2>
-      <p className="lobby-hero__sub">{sweet.on ? sweetSub(now) : look?.line ?? 'พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม'}</p>
+      <p className="lobby-hero__sub">{own ? own.line : sweet.on ? sweetSub(now) : look?.line ?? 'พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม'}</p>
     </>
   )
 
@@ -62,7 +67,7 @@ export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onS
           <SeasonScene season={season} dark={dark} />
           <div className="season__top">
             <p className="lobby-hero__date">{today}</p>
-            <button type="button" className="season__name" onClick={() => window.dispatchEvent(new Event(SEASON_SETTINGS_EVENT))} aria-label={`${season.label} เปลี่ยนรูปลักษณ์`}>
+            <button type="button" className="season__name" onClick={() => window.dispatchEvent(new Event(own ? OUR_DAYS_EVENT : SEASON_SETTINGS_EVENT))} aria-label={own ? season.label : `${season.label} เปลี่ยนรูปลักษณ์`}>
               {season.label} <Icon name="chevronRight" size={16} />
             </button>
           </div>
@@ -72,6 +77,16 @@ export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onS
       <div className="lobby-hero__text">
         {!season && <p className="lobby-hero__date">{today}</p>}
         {!season && words}
+        {letters.map((l) => (
+          <button key={l.day.id} type="button" className={`lobby-letter${l.opened ? ' is-read' : ''}`} onClick={() => onOpenLetter(l)}>
+            <Icon name="mail" size={26} />
+            <span>
+              <strong>{l.opened ? 'อ่านจดหมายอีกครั้ง' : `มีจดหมายถึง${sweet.name || 'เธอ'}`}</strong>
+              <small>{fullTitle(l.day)}{l.opened ? '' : ' แตะเพื่อเปิด'}</small>
+            </span>
+            <Icon name="chevronRight" size={20} />
+          </button>
+        ))}
         {sweet.on && (
           <button
             type="button"

@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 import { PIN_SETTINGS_EVENT, hasPin } from '../utils/pinLock'
 import { ACCOUNT_SETTINGS_EVENT } from '../utils/account'
 import { SWEET_SETTINGS_EVENT } from '../utils/sweet'
+import { OUR_DAYS_EVENT } from '../utils/ourDays'
 import { SEASON_SETTINGS_EVENT } from '../hooks/useSeason'
 import { getCurrentUserId } from '../hooks/useSupabase'
 import type { ScheduleBackup } from '../utils/backup'
@@ -285,6 +286,20 @@ export function BackupRestore({
                 <span>
                   <strong>ข้อความจากแฟน 💌</strong>
                   <small>คำทักทายและกำลังใจจากคนที่เป็นห่วง · เห็นเฉพาะบัญชีนี้</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="sheet__item"
+                onClick={() => {
+                  onClose()
+                  window.dispatchEvent(new Event(OUR_DAYS_EVENT))
+                }}
+              >
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="gift" /></span>
+                <span>
+                  <strong>วันพิเศษของเรา</strong>
+                  <small>วันเกิด วันครบรอบ กับจดหมายที่เปิดได้เมื่อถึงวัน</small>
                 </span>
               </button>
               <button

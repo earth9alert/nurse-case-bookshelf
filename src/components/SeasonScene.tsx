@@ -17,7 +17,8 @@ const FRAME = 1000 / 30
  * The picture behind the greeting: one canvas painted once, and one over it for what moves.
  * Only drawn while it is on screen. Until it is ready the sky in the same colours is there, from CSS.
  */
-export function SeasonScene({ season: { look, phase, moon, wet, date }, dark }: { season: Season; dark: boolean }) {
+export function SeasonScene({ season: { look, phase, moon, wet, date, own }, dark }: { season: Season; dark: boolean }) {
+  const years = own?.years ?? null
   const box = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(scenes !== null)
 
@@ -57,7 +58,7 @@ export function SeasonScene({ season: { look, phase, moon, wet, date }, dark }: 
       const compose = () => {
         const width = el.clientWidth, height = el.clientHeight
         if (!width || !height || (view && view.width === width && view.height === height)) return
-        view = lib.viewOf(look, { width, height, land: parseFloat(getComputedStyle(el).getPropertyValue('--season-land')) || 124, phase, dark, moon, wet, date })
+        view = lib.viewOf(look, { width, height, land: parseFloat(getComputedStyle(el).getPropertyValue('--season-land')) || 124, phase, dark, moon, wet, date, years })
         picture = lib.paint(lib.setUp(base, view, density), look, view)
         c = lib.setUp(live, view, density)
         if (!calm.matches) draw()
@@ -92,7 +93,7 @@ export function SeasonScene({ season: { look, phase, moon, wet, date }, dark }: 
     // Not saved on the device yet and no connection: the sky stays as it is
     else load().then((lib) => { if (!over) { start(lib); setReady(true) } }, () => {})
     return () => { over = true; stop() }
-  }, [look, phase, dark, moon, wet, date])
+  }, [look, phase, dark, moon, wet, date, years])
 
   return (
     <div ref={box} className={`season__scene${ready ? ' is-ready' : ''}`} aria-hidden="true">
@@ -113,7 +114,7 @@ const next = () => {
   if (job) { job(); setTimeout(next, 16) }
 }
 
-export function SeasonThumb({ look, phase, dark, date }: Pick<Season, 'look' | 'phase' | 'date'> & { dark: boolean }) {
+export function SeasonThumb({ look, phase, dark, date, years = null }: Pick<Season, 'look' | 'phase' | 'date'> & { dark: boolean; years?: number | null }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const el = ref.current!
@@ -121,7 +122,7 @@ export function SeasonThumb({ look, phase, dark, date }: Pick<Season, 'look' | '
     const job = () => {
       if (over || !scenes) return
       const width = el.clientWidth, height = el.clientHeight
-      const view = scenes.viewOf(look, { width, height, land: height * 0.86, phase, dark, moon: 0.5, wet: false, date })
+      const view = scenes.viewOf(look, { width, height, land: height * 0.86, phase, dark, moon: 0.5, wet: false, date, years })
       const c = scenes.setUp(el, view, Math.min(window.devicePixelRatio || 1, 2))
       for (const act of scenes.paint(c, look, view).actors) act(c, STILL)
       el.classList.add('is-ready')
@@ -133,6 +134,6 @@ export function SeasonThumb({ look, phase, dark, date }: Pick<Season, 'look' | '
     }, { rootMargin: '200px' })
     sight.observe(el)
     return () => { over = true; sight.disconnect() }
-  }, [look, phase, dark, date])
+  }, [look, phase, dark, date, years])
   return <canvas ref={ref} aria-hidden="true" />
 }

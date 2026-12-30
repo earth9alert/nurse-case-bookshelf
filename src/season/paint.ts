@@ -21,6 +21,8 @@ export interface View {
   wet: boolean
   /** The date, for the year in lights */
   date: Date
+  /** Years since the first one, in lights on an anniversary */
+  years?: number | null
   /** For the clouds and the stars */
   seed: number
 }

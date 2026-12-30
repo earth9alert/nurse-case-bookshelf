@@ -1,6 +1,6 @@
 import type { LookId } from './calendar'
 import { moodOf } from './looks'
-import { boat, bridge, bulbs, chedi, hut, lantern, mahanakhon, prang, tower, viharn } from './builds'
+import { airship, balloon, boat, bridge, bulbs, cake, chedi, hut, lantern, mahanakhon, prang, present, tower, viharn } from './builds'
 import { drift, fireflies, fireworks, flicker, flock, rain, rise, type Light, type Tap } from './motion'
 import {
   carpet, clamp, cloud, dot, fade, glow, grass, lerp, line, mist, mix, moonDisc, paintSky, petal, poly, random, ridge, sprite, stage, TAU, turned, wander, water,
@@ -8,7 +8,7 @@ import {
 } from './paint'
 import { bloom, branch, canna, canopy, daisy, grove, jasmine, krachiao, krathong, leaf, lilyPad, lotus, palm, peep, pine, pumpkin, raceme, rose, sunflower, tree } from './plants'
 
-/** The 26 pictures. Each paints what stands still and gives back what moves. */
+/** The 26 pictures of the year, and 3 for days of her own. Each paints what stands still and gives back what moves. */
 
 interface Scene {
   paint: (s: Stage) => Actor[]
@@ -26,7 +26,189 @@ const sides = (s: Stage) => [-s.w / 2, s.w / 2] as const
 /** Extra pieces for a wide picture */
 const more = (s: Stage, n: number) => Math.round(n * (s.w / 360))
 
+const PARTY = ['#ff8fab', '#ffd166', '#8fd8c2', '#b9a2f0', '#8ecbf5']
+
 const SCENES: Record<LookId, Scene> = {
+  // ── วันพิเศษของเรา ──
+  birthday: {
+    tap: 'confetti', colors: PARTY,
+    paint(s) {
+      const [L, R] = sides(s), out = paintSky(s, { clouds: 1.1 }), { c } = s
+      ridge(s, { y: -54, amp: 24, seed: 71, color: '#8fb6a4', haze: 0.55 })
+      const mid = ridge(s, { y: -36, amp: 10, seed: 74, color: '#6fa06c', haze: 0.24, wide: 120 })
+      grove(s, mid, L, R, more(s, 20), 21, ['#3f7352', '#5b9463', '#86b878'], 0.24, 72)
+      const near = ridge(s, { y: -17, amp: 5, seed: 78, color: '#7cb866', wide: 150, mist: 0.08 })
+      carpet(s, -20, 2, ['#8fcb74', '#74b35f', '#a9dc8a', '#ffd9e4', '#fff3c9'], { n: 420, size: 2, edge: near })
+
+      // Flags and lamps from one side to the other
+      const rope = (q: number, y: number, sag: number) => [lerp(L - 4, R + 4, q), y + Math.sin(q * Math.PI) * sag + Math.sin(q * Math.PI * 3) * 2]
+      for (const [y, sag, seed] of [[-128, 27, 0], [-112, 16, 2]] as const) {
+        line(c, Array.from({ length: 50 }, (_, i) => rope(i / 49, y, sag)), 0.6, fade(s.lit('#7a5560'), 0.8))
+        if (seed) continue
+        const n = more(s, 21)
+        for (let i = 0; i < n; i++) {
+          const [ax, ay] = rope((i + 0.12) / n, y, sag), [bx, by] = rope((i + 0.88) / n, y, sag), tone = PARTY[i % 5]
+          poly(c, [[ax, ay], [bx, by], [(ax + bx) / 2, (ay + by) / 2 + 13]], s.lampLit(tone))
+          poly(c, [[ax, ay], [(ax + bx) / 2, (ay + by) / 2], [(ax + bx) / 2, (ay + by) / 2 + 13]], s.lampLit(mix(tone, '#ffffff', 0.28)))
+        }
+      }
+      const n = more(s, 14), lamps: Light[] = Array.from({ length: n }, (_, i) => { const [x, y] = rope((i + 0.5) / n, -112, 16); return { x, y: y + 2.6, r: s.lamps ? 13 : 5, color: '#ffd98a' } })
+      for (const q of lamps) { line(c, [[q.x, q.y - 2.6], [q.x, q.y - 1]], 0.8, s.lit('#5b4048')); c.fillStyle = s.lamps ? '#fff3cf' : s.lit('#fff0c4'); dot(c, q.x, q.y, 1.7, 2) }
+
+      // The table with the cake
+      const x = L + s.w * 0.6, top = -25, half = 50
+      c.fillStyle = 'rgba(30,40,30,0.16)'; dot(c, x + 4, -2, half * 1.12, 5)
+      const cloth = c.createLinearGradient(x - half, 0, x + half, 0)
+      for (const [q, tone] of [[0, '#e9dfe6'], [0.3, '#ffffff'], [0.65, '#f6eef0'], [1, '#cfc0d2']] as const) cloth.addColorStop(q, s.lampLit(tone))
+      c.fillStyle = cloth
+      c.beginPath()
+      c.moveTo(x - half, top)
+      for (let i = 0; i <= 10; i++) c.lineTo(x - half * 1.05 + (i / 10) * half * 2.1, i % 2 ? -4.5 : -2)
+      c.lineTo(x + half, top)
+      c.fill()
+      for (let i = 1; i < 10; i++) line(c, [[x - half + i * half * 0.2, top + 5], [x - half * 1.05 + i * half * 0.21, -5]], 0.7, fade(s.lit('#a992ac'), 0.35))
+      c.fillStyle = s.lampLit('#fffdfa'); dot(c, x, top, half, 5.4)
+      c.fillStyle = s.lampLit('#f8a9bf')
+      for (let i = 0; i < 26; i++) { const a = Math.PI * (i / 25); dot(c, x - Math.cos(a) * half * 0.995, top + Math.sin(a) * 5.2 + 2.4, 1.9) }
+      const flames = cake(s, x, top + 1, 1.06)
+      if (s.lamps) glow(c, x, top - 62, 66, '#ffc46e', 0.4)
+      // Cupcakes beside it
+      for (const [dx, tone] of [[-42, '#b9a2f0'], [-33.5, '#ffd166'], [36, '#8fd8c2'], [44, '#ff8fab']] as const) {
+        poly(c, [[x + dx - 3.6, top - 3.6], [x + dx + 3.6, top - 3.6], [x + dx + 2.6, top + 1.6], [x + dx - 2.6, top + 1.6]], s.lampLit(mix(tone, '#7a4a5a', 0.25)))
+        for (const [oy, q] of [[-4.6, 4.2], [-6.8, 3], [-8.6, 1.7]]) { c.fillStyle = s.lampLit(mix(tone, '#ffffff', 0.45 + oy * -0.03)); dot(c, x + dx, top + oy, q, q * 0.62) }
+        c.fillStyle = s.lampLit('#e23d5c'); dot(c, x + dx, top - 10, 1.1)
+      }
+
+      const gifts: [number, number, number, string, string][] = [[-68, 17, 14, '#8ecbf5', '#ffffff'], [-83, 13, 19, '#ff8fab', '#ffe9a8'], [66, 15, 18, '#b9a2f0', '#fff3cf'], [80, 17, 12, '#ffd166', '#ff7f9f']]
+      for (const [dx, w, h, tone, band] of gifts) if (x + dx < R - 4 && x + dx > L + 4) present(s, x + dx, -0.5, w, h, tone, band)
+
+      // Two bunches of balloons, each held by one knot
+      const bunches = [{ x: L + Math.min(44, s.w * 0.12), y: -14, k: 1 }, { x: R - Math.min(24, s.w * 0.07), y: -22, k: 1.08 }]
+      const held = bunches.flatMap((b, j) => [[-16, 62, 9.5], [15, 66, 9], [-3, 50, 10.5], [1, 79, 9.5], [-22, 82, 8]].map(([dx, dy, r], i) => ({ knot: b, x: b.x + dx * b.k * (j ? 0.85 : 1), y: b.y - dy * b.k, r: r * b.k, color: s.lit(PARTY[(i * 2 + j) % 5]), p: i * 1.9 + j })))
+      out.push((live, t) => {
+        for (const q of held) {
+          const dx = Math.sin(t * 0.8 + q.p) * 3.4, dy = Math.sin(t * 1.1 + q.p * 2) * 1.2
+          live.strokeStyle = fade(q.color, 0.75)
+          live.lineWidth = 0.45
+          live.beginPath()
+          live.moveTo(q.knot.x, q.knot.y)
+          live.quadraticCurveTo(q.knot.x + (q.x - q.knot.x) * 0.2, lerp(q.knot.y, q.y, 0.55), q.x + dx, q.y + dy + q.r)
+          live.stroke()
+          balloon(live, q.x + dx, q.y + dy, q.r, q.color, 0)
+        }
+      })
+      for (const [i, b] of bunches.entries()) present(s, b.x, b.y + 13, 15, 13, i ? '#8fd8c2' : '#ffd166', i ? '#ffffff' : '#ff8fab')
+      out.push(flicker(lamps, s.lamps ? 0.75 : 0.35), flicker(flames.map(([fx, fy]) => ({ x: fx, y: fy, r: s.lamps ? 11 : 6, color: '#ffc45a' })), 0.8, true),
+        drift(s, 'confetti', PARTY, { n: 22, size: 1.8, fall: 9 }))
+      return out
+    },
+  },
+
+  anniversary: {
+    tap: 'heart', colors: ['#f0507e', '#ff8fae', '#ffc2d2', '#ffd98a'],
+    paint(s) {
+      const [L, R] = sides(s), out = paintSky(s, { clouds: 1.1, moon: 1.15 }), { c } = s
+      ridge(s, { y: -62, amp: 32, seed: 83, color: '#9d86a8', haze: 0.62, wide: 76 })
+      ridge(s, { y: -52, amp: 18, seed: 86, color: '#7f6f92', haze: 0.4, wide: 100 })
+      grove(s, () => -46, L, R, more(s, 24), 10, ['#4a5f5c', '#65796a', '#8d9a78'], 0.34, 85)
+      out.push(water(s, -45, { to: -6, tint: '#6b86a8', deep: 0.45 }))
+      const near = ridge(s, { y: -14, amp: 5, seed: 88, color: '#6d9a62', wide: 130, mist: 0.1 })
+      carpet(s, -17, 2, ['#82b06c', '#668f58', '#a2c886'], { n: 330, size: 2, edge: near })
+
+      const x = L + s.w * 0.62, k = 2.9, cy = -64, r = random(84)
+      const heart = (a: number, q = 1) => [x + 16 * Math.sin(a) ** 3 * k * q, cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k * q]
+      // A path of petals up to it
+      for (let i = 0; i < 260; i++) {
+        const q = r(), wide = lerp(30, 9, q)
+        c.fillStyle = s.lampLit(['#f9b3c4', '#ffdbe4', '#ee6d90', '#fff1f3'][Math.floor(r() * 4)])
+        dot(c, x + (1 - q) * -14 + (r() + r() - 1) * wide, lerp(1, -13, q), lerp(1.7, 0.8, q), lerp(0.8, 0.4, q), r() * 3)
+      }
+      if (s.lamps) glow(c, x, cy + 4, 82, '#ffb46a', 0.42)
+      // The stand, then leaves, then the roses, the far side first
+      line(c, [[x - 15, -9], [x, -20], [x + 15, -9]], 2.4, s.lampLit('#8a6248'))
+      const ring = Array.from({ length: 58 }, (_, i) => [...heart((i / 58) * TAU, 0.97 + r() * 0.08), 4 + r() * 3, r()])
+      line(c, Array.from({ length: 61 }, (_, i) => heart((i / 60) * TAU)), 4, s.lampLit('#3f6b48'))
+      for (const [px, py, size] of ring) for (let j = 0; j < 3; j++) leaf(c, px, py, size * (1.5 + r() * 0.6), size * 0.55, r() * TAU, s.lampLit(['#2f6844', '#437f50', '#6fa568'][j]), fade(s.lit('#b9dba4'), 0.5))
+      const roses = { ...s, lit: s.lampLit }
+      ring.sort((a, b) => a[1] - b[1]).forEach(([px, py, size, tone], i) => rose(roses, px, py, size, ['#e23d6c', '#f58ba9', '#ffe3e6', '#c9264f', '#ffb9a8'][Math.floor(tone * 5)], i + 5))
+      for (const dx of [-24, -15, -6, 5, 14, 23]) { const size = 6.5 - Math.abs(dx) * 0.09; rose(roses, x + dx, -8 + Math.abs(dx) * 0.12, size, ['#f58ba9', '#e23d6c', '#ffe3e6'][Math.abs(dx) % 3], dx + 60) }
+
+      // Inside the heart: the years in lights, or a small heart of them
+      const digits = s.years ? String(Math.min(99, s.years)) : '', step = digits.length > 1 ? 4.5 : 5.2
+      const lights = (digits ? bulbs(digits, x, cy + step * 3 + 2, step) : Array.from({ length: 22 }, (_, i) => heart((i / 22) * TAU, 0.44))).map(([bx, by]) => ({ x: bx, y: by, r: s.lamps ? 6.5 : 4.5, color: '#ffc765' }))
+      // On a plate in the shape of the number, as the letters over a theatre
+      if (digits) for (const [grow, tone] of [[0.92, '#f3c677'], [0.76, '#8e1f42']] as const) { c.fillStyle = s.lampLit(tone); for (const q of lights) { c.beginPath(); c.roundRect(q.x - step * grow, q.y - step * grow, step * grow * 2, step * grow * 2, step * 0.5); c.fill() } }
+      for (const q of lights) {
+        c.fillStyle = s.lit('#5e1a30'); dot(c, q.x + 0.3, q.y + 0.4, step * 0.36)
+        c.fillStyle = s.lamps ? '#fff6da' : '#fff0c4'; dot(c, q.x, q.y, step * 0.31)
+      }
+
+      // Candles in glasses along the grass and little lights out on the water
+      const glasses: number[][] = []
+      for (let i = 0; i < more(s, 13); i++) {
+        const gx = L + ((i + 0.5) / more(s, 13)) * s.w + (r() - 0.5) * 9, near = Math.abs(gx - x) < 34
+        if (near) continue
+        const gy = -3 - r() * 8, h = 7.5 + r() * 3.5
+        c.fillStyle = s.lampLit('#fff6e4'); c.fillRect(gx - 1.7, gy - h * 0.6, 3.4, h * 0.6)
+        c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(gx - 3, gy - h, 6, h)
+        c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(gx - 2.5, gy - h, 0.7, h); dot(c, gx, gy - h, 3, 0.7)
+        glasses.push([gx, gy - h * 0.6])
+      }
+      const afloat = Array.from({ length: more(s, 9) }, () => ({ x: L + r() * s.w, y: lerp(-40, -21, r()), p: r() * 6 })).filter((q) => Math.abs(q.x - x) > 26)
+      out.push((live, t) => {
+        for (const q of afloat) {
+          const fx = q.x + Math.sin(t * 0.25 + q.p) * 5, fy = q.y + Math.sin(t * 0.9 + q.p) * 0.4, z = lerp(0.6, 1.25, (q.y + 40) / 19)
+          glow(live, fx, fy - z, z * (s.lamps ? 9 : 5), '#ffc56a', 0.75)
+          live.fillStyle = s.lampLit('#ff9db3')
+          for (const a of [-0.9, -0.3, 0.3, 0.9]) petal(live, fx, fy + z * 0.5, z * 3.6, z * 1.1, a, s.lampLit('#ee6d90'), s.lampLit('#ffd3de'))
+          for (let i = 1; i < 4; i++) { live.fillStyle = fade('#ffd08a', 0.32 / i); live.fillRect(fx - z * 1.4 + Math.sin(t * 2 + i + q.p) * 0.6, fy + z * (0.6 + i), z * 2.8, 0.5) }
+        }
+      }, flicker(lights, s.lamps ? 0.5 : 0.4), flicker(glasses.map(([gx, gy]) => ({ x: gx, y: gy, r: s.lamps ? 12 : 6, color: '#ffb95a' })), 0.75, true),
+      rise(s, 'heart', ['#ee4b78', '#ff7f9f', '#ffb0c4'], { n: 4, size: 6, speed: 5, from: -44, seed: 33 }),
+      drift(s, 'petal', ['#f2799a', '#ffc2d0', '#ffe3e6'], { n: 12, size: 2.2, top: -112 }))
+      return out
+    },
+  },
+
+  ourday: {
+    tap: 'petal', colors: PARTY,
+    paint(s) {
+      const [L, R] = sides(s), out = paintSky(s, { clouds: 1.4 }), { c } = s
+      ridge(s, { y: -58, amp: 34, seed: 121, color: '#86a3c4', haze: 0.62, wide: 70 })
+      const mid = ridge(s, { y: -42, amp: 22, seed: 124, color: '#7bab93', haze: 0.34, wide: 92 })
+      grove(s, mid, L, R, more(s, 22), 11, ['#4a7f66', '#68a077', '#95c288'], 0.3, 122)
+      mist(s, -40, 11, 0.6)
+      ridge(s, { y: -26, amp: 11, seed: 127, color: '#86bd72', haze: 0.08, wide: 130 })
+      // ทุ่งคอสมอส: far as colour, near as flowers
+      const near = ridge(s, { y: -13, amp: 9, seed: 129, color: '#6fae60', wide: 140, mist: 0 })
+      carpet(s, -29, 2, ['#f58fb4', '#ffc4d8', '#c9a4f0', '#ffffff', '#7fbd6c', '#94cc7c'], { n: 900, size: 2, edge: (x) => near(x) - 9 })
+
+      const ships = [
+        { q: 0.7, y: -88, r: 29, tones: ['#ff7f96', '#ff7f96', '#fff4e2', '#ffd166', '#ffd166', '#fff4e2'], haze: 0, p: 0 },
+        { q: 0.4, y: -90, r: 12.5, tones: ['#8f8bf0', '#ffffff'], haze: 0.22, p: 2 },
+        { q: 0.93, y: -72, r: 9.5, tones: ['#4fb8a8', '#fff0c4'], haze: 0.26, p: 4 },
+        ...(s.w > 480 ? [{ q: 0.2, y: -96, r: 17, tones: ['#5cb3e8', '#5cb3e8', '#ffffff'], haze: 0.1, p: 1.2 }, { q: 0.56, y: -70, r: 7.5, tones: ['#ff9f6b', '#fff0d8'], haze: 0.36, p: 3 }] : []),
+      ].map((b) => ({ ...b, x: L + b.q * s.w, draw: sprite(s, b.r * 2.35, (on) => airship(on, 0, -b.r * 0.55, b.r, b.tones, b.haze)) })).sort((a, b) => a.r - b.r)
+      out.push((live, t) => {
+        for (const b of ships) b.draw(live, b.x + Math.sin(t * 0.13 + b.p) * b.r * 0.5, b.y + b.r * 0.55 + Math.sin(t * 0.3 + b.p) * 3)
+      }, flock(s, 5, fade(s.sky.ink, 0.45), { y: -112, size: 2.8 }))
+
+      // Close by, taller towards the corners
+      const r = random(125), tall = Array.from({ length: more(s, 46) }, () => {
+        const side = r() < 0.5 ? -1 : 1, d = r() ** 1.5 * Math.min(0.48, 190 / s.w), x = (side > 0 ? R : L) - side * d * s.w
+        return { x, y: -7 - (1 - d / 0.48) ** 2 * 46 * (0.3 + r() * 0.7), size: 5.4 + r() * 4, tone: Math.floor(r() * 4), lean: (r() - 0.5) * 12, turn: r() * 6 }
+      }).sort((a, b) => a.y - b.y)
+      for (const f of tall) line(c, [[f.x - f.lean, 2], [f.x - f.lean * 0.4, f.y * 0.5], [f.x, f.y]], 0.8, s.lit('#568f50'))
+      grass(s, 2, 13, ['#5b9a52', '#79b566', '#4a8646'], { n: 150, lean: 0.35 })
+      for (const f of tall) {
+        const [color, tip] = [['#d9628f', '#ff9dbf'], ['#e58fb4', '#ffd9e6'], ['#a277d6', '#d9bdf7'], ['#e6dfe8', '#ffffff']][f.tone]
+        bloom(s, f.x, f.y, f.size, [{ n: 8, len: 1, wide: 0.36, color, tip, broad: 0.74, turn: f.turn }], '#f3b72e', 0.24)
+      }
+      out.push(drift(s, 'petal', ['#ff9dbf', '#ffffff', '#d9bdf7'], { n: 10, size: 1.8, top: -100 }))
+      return out
+    },
+  },
+
   // ── เทศกาล ──
   newyear: {
     tap: 'firework', colors: PAPER,

@@ -1,4 +1,5 @@
-import { dot, fade, glow, lerp, line, mix, poly, random, turned, type Ctx, type Stage } from './paint'
+import { dot, fade, glow, lerp, line, mix, petal, poly, random, turned, type Ctx, type Stage } from './paint'
+import { rose } from './plants'
 
 /** Buildings, boats and small things people make */
 
@@ -218,6 +219,91 @@ export function heartPath(c: Ctx, x: number, y: number, r: number) {
   c.moveTo(x, y + r * 1.05)
   c.bezierCurveTo(x - r * 1.7, y - r * 0.15, x - r * 0.85, y - r * 1.35, x, y - r * 0.45)
   c.bezierCurveTo(x + r * 0.85, y - r * 1.35, x + r * 1.7, y - r * 0.15, x, y + r * 1.05)
+}
+
+/** A present with its ribbon; (x, y) is the middle of its foot */
+export function present(s: Stage, x: number, y: number, w: number, h: number, tone: string, band: string) {
+  const { c, lit } = s, g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+  g.addColorStop(0, lit(mix(tone, '#ffffff', 0.18)))
+  g.addColorStop(1, lit(mix(tone, '#2c2234', 0.2)))
+  c.fillStyle = g
+  c.fillRect(x - w / 2, y - h, w, h)
+  c.fillStyle = lit(mix(tone, '#ffffff', 0.3))
+  c.fillRect(x - w / 2 - 0.7, y - h - 0.6, w + 1.4, h * 0.24)
+  c.fillStyle = lit(band)
+  c.fillRect(x - w * 0.08, y - h - 0.6, w * 0.16, h + 0.6)
+  for (const a of [-0.95, 0.95]) { petal(c, x, y - h - 0.4, w * 0.42, w * 0.17, a, lit(band), lit(mix(band, '#ffffff', 0.4))) }
+  for (const a of [-1.9, 1.9]) petal(c, x, y - h - 0.6, w * 0.3, w * 0.07, a, lit(band))
+  dot(c, x, y - h - 0.8, w * 0.07)
+}
+
+const FROST = '#fff8ee'
+/** One round of the cake, icing running down from its top edge */
+function tier(s: Stage, x: number, y: number, half: number, h: number, tone: string, seed: number) {
+  const { c, lampLit: lit } = s, flat = half * 0.17, r = random(seed)
+  const g = c.createLinearGradient(x - half, 0, x + half, 0)
+  g.addColorStop(0, lit(mix(tone, '#5a2036', 0.14))); g.addColorStop(0.3, lit(mix(tone, '#ffffff', 0.35))); g.addColorStop(0.62, lit(tone)); g.addColorStop(1, lit(mix(tone, '#4a1a3a', 0.28)))
+  c.fillStyle = g
+  c.beginPath()
+  c.moveTo(x - half, y - h)
+  c.lineTo(x - half, y)
+  c.ellipse(x, y, half, flat, 0, Math.PI, 0, true)
+  c.lineTo(x + half, y - h)
+  c.fill()
+  const n = Math.round(half / 1.55)
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI * (i / n), px = x - Math.cos(a) * half * 0.985, py = y - h + Math.sin(a) * flat, run = h * (0.14 + r() * 0.34)
+    line(c, [[px, py], [px, py + run]], half * 0.115, lit(mix(FROST, '#c79aa8', 0.1 + 0.32 * (i / n))))
+  }
+  c.fillStyle = lit(mix(FROST, '#e8b8c4', 0.12)); dot(c, x, y - h, half, flat)
+  c.fillStyle = lit(FROST); dot(c, x - half * 0.06, y - h - flat * 0.12, half * 0.9, flat * 0.8)
+  // A string of cream around the foot
+  for (let i = 0; i <= n * 1.3; i++) {
+    const a = Math.PI * (i / (n * 1.3))
+    c.fillStyle = lit(mix('#ffffff', '#d9a6b6', 0.35 * (i / (n * 1.3))))
+    dot(c, x - Math.cos(a) * half * 1.01, y + Math.sin(a) * flat - 0.5, half * 0.062)
+  }
+}
+
+/** A cake of three rounds; gives back where its candles burn */
+export function cake(s: Stage, x: number, y: number, k: number): number[][] {
+  const { c, lampLit: lit } = s
+  turned(s, x, y, 10 * k, [[1.15, 0], [1.1, 0.06], [0.4, 0.2], [0.3, 0.5], [0.42, 0.74], [3.1, 0.86], [3.15, 1]], '#f6efe6', 0, 0.34, lit)
+  tier(s, x, y - 10 * k, 27 * k, 19 * k, '#f7a8bd', 3)
+  tier(s, x, y - 29 * k, 19.5 * k, 17 * k, '#fdf0dc', 7)
+  tier(s, x, y - 46 * k, 12 * k, 14 * k, '#f58ba9', 11)
+  for (const [dx, dy, r, tone] of [[-21, 27.5, 4.4, '#e23d6c'], [-14.5, 29.8, 3.7, '#ffb3c6'], [20.5, 27.6, 4.2, '#f2799a'], [15, 46, 3.6, '#e23d6c'], [9.6, 47.6, 3, '#ffc9d6'], [-13.6, 45.6, 3.2, '#f2799a']] as const) {
+    for (const a of [-1.5, 0.6, 2.2]) petal(c, x + dx * k, y - dy * k, r * 1.6 * k, r * 0.55 * k, a + dx, lit('#4f8f5a'), lit('#8fc486'))
+    rose({ ...s, lit }, x + dx * k, y - dy * k, r * k, tone, dx + 40)
+  }
+  const flames: number[][] = []
+  for (const [i, dx] of [-7.4, -3.7, 0, 3.7, 7.4].entries()) {
+    const px = x + dx * k, foot = y - (60 + (i % 2 ? 0.8 : -0.6)) * k, tall = 9 * k, tone = ['#7fcdf0', '#ffd166', '#b9a2f0', '#8fd8c2', '#ff9ebb'][i]
+    line(c, [[px, foot], [px, foot - tall]], 1.7 * k, lit(tone))
+    for (let q = 0; q < 3; q++) line(c, [[px - 0.75 * k, foot - tall * (0.22 + q * 0.3)], [px + 0.75 * k, foot - tall * (0.34 + q * 0.3)]], 0.55 * k, lit('#ffffff'))
+    flames.push([px, foot - tall])
+  }
+  return flames
+}
+
+/** A hot-air balloon: (x, y) is the middle of the round part */
+export function airship(s: Stage, x: number, y: number, r: number, tones: string[], haze = 0) {
+  const { c, lit } = s, neck = 1.42, at = (v: number) => (v < 0.44 ? Math.sqrt(1 - ((0.44 - v) / 0.44) ** 2) : lerp(1, 0.2, ((v - 0.44) / 0.56) ** 1.55))
+  const top = y - r, tall = r * (1 + neck), gores = 14
+  const edge = (u: number) => Array.from({ length: 25 }, (_, i) => [x + Math.sin(u) * at(i / 24) * r, top + (i / 24) * tall])
+  for (let i = 0; i < gores; i++) {
+    const a = (i / gores - 0.5) * Math.PI, b = ((i + 1.04) / gores - 0.5) * Math.PI, mid = (a + b) / 2
+    const shade = mid < -0.5 ? 0.12 * (-mid - 0.5) : 0.24 * Math.max(0, mid + 0.1), tone = tones[i % tones.length]
+    poly(c, [...edge(a), ...edge(Math.min(b, Math.PI / 2)).reverse()], lit(mix(mix(tone, '#ffffff', Math.max(0, 0.26 - Math.abs(mid + 0.45) * 0.28)), '#2c2244', shade), haze))
+  }
+  if (s.lamps) glow(c, x, y + r * 0.7, r * 1.5, '#ffb45c', 0.5 * (1 - haze))
+  const foot = top + tall, basket = foot + r * 0.42
+  for (const d of [-1, 1]) line(c, [[x + d * r * 0.19, foot], [x + d * r * 0.14, basket]], Math.max(0.3, r * 0.022), lit('#6b4a3a', haze))
+  c.fillStyle = lit('#9a6239', haze)
+  c.fillRect(x - r * 0.16, basket, r * 0.32, r * 0.22)
+  c.fillStyle = lit('#d79a5c', haze)
+  c.fillRect(x - r * 0.18, basket - r * 0.01, r * 0.36, r * 0.05)
+  if (s.lamps) glow(c, x, foot + r * 0.1, r * 0.4, '#ffe0a0', 0.9)
 }
 
 /** A number in light bulbs */

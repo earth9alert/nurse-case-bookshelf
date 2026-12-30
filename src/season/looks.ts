@@ -143,6 +143,10 @@ export const LOOKS: Record<LookId, Look> = {
   goldrice: { name: 'รวงข้าวสีทอง', about: 'ลมหนาวแรกเหนือทุ่งนา', emoji: '🌾', line: 'ข้าวออกรวงแล้ว ลมหนาวใกล้มา', mood: 'warm', hue: 72, chroma: 0.12 },
   buatong: { name: 'ทุ่งบัวตอง', about: 'เหลืองทั้งดอยแม่อูคอ', emoji: '🌼', line: 'บัวตองบานเหลืองทั้งดอยแล้ว', mood: 'mist', hue: 84, chroma: 0.13 },
   sunflower: { name: 'ทุ่งทานตะวัน', about: 'รับลมหนาวปลายปี', emoji: '🌻', line: 'ทานตะวันบานรับลมหนาวแล้ว', mood: 'mist', hue: 70, chroma: 0.13 },
+
+  birthday: { name: 'วันเกิด', about: 'เค้กกับลูกโป่งในสวน', emoji: '🎂', line: '', mood: 'warm', hue: 352, chroma: 0.155 },
+  anniversary: { name: 'วันครบรอบ', about: 'ซุ้มกุหลาบริมน้ำ', emoji: '💞', line: '', mood: 'warm', hue: 14, chroma: 0.16 },
+  ourday: { name: 'วันพิเศษอื่น', about: 'บอลลูนเหนือทุ่งดอกไม้', emoji: '🎈', line: '', mood: 'clear', hue: 232, chroma: 0.13 },
 }
 
 /** The air of a look: grey while it really rains, whatever the season */
@@ -151,7 +155,7 @@ export const moodOf = (look: LookId, wet: boolean): Mood => wet ? 'monsoon' : LO
 /** The hour each looks best, for the small pictures in the list; by day where not given */
 export const SHOWN_AT: Partial<Record<LookId, Phase>> = {
   newyear: 'night', cny: 'dusk', makha: 'night', visakha: 'dusk', phansa: 'dusk', moon: 'night', okphansa: 'night',
-  halloween: 'dusk', krathong: 'night', christmas: 'night', sakura: 'dawn', goldrice: 'dusk',
+  halloween: 'dusk', krathong: 'night', christmas: 'night', sakura: 'dawn', goldrice: 'dusk', anniversary: 'dusk',
 }
 
 const OCCASION_NAMES: Partial<Record<OccasionId, string>> = { nurseIntl: 'วันพยาบาลสากล', nurseThai: 'วันพยาบาลแห่งชาติ' }
