@@ -7,6 +7,9 @@
   --accent: #cf6680;
   --accent-dark: #b94e6a;
   --accent-soft: #fcebf0;
+  /* The logo and the main buttons, from light to dark; white is written on it */
+  --brand-light: #f19bb0;
+  --brand: #c4536f;
   --wood: #b07a5a;
   --wood-light: #d4a882;
   --wood-dark: #7a4f35;

@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 import { PIN_SETTINGS_EVENT, hasPin } from '../utils/pinLock'
 import { ACCOUNT_SETTINGS_EVENT } from '../utils/account'
 import { SWEET_SETTINGS_EVENT } from '../utils/sweet'
+import { SEASON_SETTINGS_EVENT } from '../hooks/useSeason'
 import { getCurrentUserId } from '../hooks/useSupabase'
 import type { ScheduleBackup } from '../utils/backup'
 import { applyDocs, docLabels, docNames, docTitles, fetchMissingDocs, type BackupDocs } from '../utils/backupDocs'
@@ -284,6 +285,20 @@ export function BackupRestore({
                 <span>
                   <strong>ข้อความจากแฟน 💌</strong>
                   <small>คำทักทายและกำลังใจจากคนที่เป็นห่วง · เห็นเฉพาะบัญชีนี้</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="sheet__item"
+                onClick={() => {
+                  onClose()
+                  window.dispatchEvent(new Event(SEASON_SETTINGS_EVENT))
+                }}
+              >
+                <span className="sheet__item-icon" aria-hidden="true"><Icon name="flower" /></span>
+                <span>
+                  <strong>รูปลักษณ์ตามฤดูกาล</strong>
+                  <small>สีและภาพหน้าหลักเปลี่ยนตามฤดูและเทศกาลจริง หรือเลือกเอง</small>
                 </span>
               </button>
             </div>

@@ -32,6 +32,7 @@ export const MIN_PASSWORD = 8
 /** Kept on sign-out: settings of the device itself, not anyone's data */
 const KEEP_ON_SIGN_OUT = new Set([
   'nurse-bookshelf-theme',
+  'nurse-bookshelf-season',
   'nurse-bookshelf-pin',
   'nurse-bookshelf-pin-fails',
   'nurse-bookshelf-lock-delay',

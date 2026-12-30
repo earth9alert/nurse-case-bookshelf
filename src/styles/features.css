@@ -82,7 +82,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f19bb0, #7fd19b);
+  background: linear-gradient(90deg, var(--brand-light), #7fd19b);
   transition: width 0.4s var(--ease-out);
 }
 
@@ -307,8 +307,8 @@
 .flashcards__btn.is-flip {
   max-width: 320px;
   border-color: transparent;
-  background: linear-gradient(135deg, #f19bb0, #c4536f);
-  box-shadow: 0 10px 24px rgba(196, 83, 111, 0.4);
+  background: linear-gradient(135deg, var(--brand-light), var(--brand));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 40%, transparent);
 }
 
 .flashcards__tip {
@@ -421,11 +421,11 @@
   width: auto;
   padding: 0 0.9rem;
   border-color: transparent;
-  background: linear-gradient(135deg, #f19bb0, #c4536f);
+  background: linear-gradient(135deg, var(--brand-light), var(--brand));
   color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(196, 83, 111, 0.35);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 .reader-tool--study:hover {
@@ -567,11 +567,11 @@
   padding: 0 0.95rem;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f19bb0, #c4536f);
+  background: linear-gradient(135deg, var(--brand-light), var(--brand));
   color: #fff;
   font-size: 0.88rem;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(196, 83, 111, 0.3);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 /* ── Phones ── */

@@ -566,6 +566,12 @@ export function rainAhead(f: Forecast, now: Date, hoursAhead = 12): string | nul
   return `${storm ? 'พายุฝนฟ้าคะนอง' : 'ฝนอาจตก'}ช่วง ${clock(from)}–${clock(to)} (สูงสุด ${pop}%)`
 }
 
+/** Whether the forecast has it raining in this very hour */
+export function rainingNow(f: Forecast, now: Date): boolean {
+  const hour = f.hours.find((h) => h.t <= now.getTime() && now.getTime() < h.t + HOUR)
+  return !!hour && hour.code >= 51 && hour.rain >= 0.2
+}
+
 /** Minutes or hours since the forecast was fetched */
 export function ageLabel(at: number, now: number): string {
   const mins = Math.max(0, Math.round((now - at) / 60_000))

@@ -22,6 +22,7 @@ import type { Category, SurgicalCase } from './types/case'
 import { SECTIONS, UNCATEGORIZED_ID } from './types/case'
 import './App.css'
 import './styles/polish.css'
+import './styles/season.css'
 import { runViewTransition, type NavDirection } from './utils/viewTransition'
 import { lazyPage, preloadWhenIdle } from './utils/lazyPage'
 import { LobbyHero } from './components/LobbyHero'
@@ -48,6 +49,8 @@ import { useCloudDoc } from './hooks/useCloudDoc'
 import { SWEET_DOC_KEY, SWEET_SETTINGS_EVENT, SWEET_STORAGE_KEY, parseSweet } from './utils/sweet'
 import { SweetContext } from './utils/sweetContext'
 import { SweetSettings } from './components/SweetSettings'
+import { SeasonSettings } from './components/SeasonSettings'
+import { SEASON_SETTINGS_EVENT, useSeason } from './hooks/useSeason'
 import { parseSurgeons, SURGEONS_DOC_KEY, SURGEONS_STORAGE_KEY } from './utils/surgeons'
 import {
   countItemsFrom, instrumentCards, INSTRUMENTS_DOC_KEY, INSTRUMENTS_STORAGE_KEY, parseInstrumentSets,
@@ -238,6 +241,9 @@ function App() {
   const { value: sweet, update: updateSweet } = useCloudDoc(SWEET_DOC_KEY, SWEET_STORAGE_KEY, parseSweet, true)
   const [sweetOpen, setSweetOpen] = useState(false)
   const weather = useWeather()
+  const { season, choice: seasonChoice, choose: chooseSeason } = useSeason(dark, weather.forecast, weather.settings.place)
+  const [seasonOpen, setSeasonOpen] = useState(false)
+  const closeSeason = useCallback(() => setSeasonOpen(false), [])
   const { value: money, update: updateMoney, status: moneyStatus } =
     useCloudDoc(MONEY_DOC_KEY, MONEY_STORAGE_KEY, parseMoney, true)
   const { value: experience, update: updateExperience, status: experienceStatus } =
@@ -259,9 +265,13 @@ function App() {
   /** The anatomy page opens on this system when set (from the scope helper: the colon guide) */
   const [anatomyStart, setAnatomyStart] = useState<SystemId | undefined>()
   useEffect(() => {
-    const open = () => setSweetOpen(true)
+    const open = () => setSweetOpen(true), openSeason = () => setSeasonOpen(true)
     window.addEventListener(SWEET_SETTINGS_EVENT, open)
-    return () => window.removeEventListener(SWEET_SETTINGS_EVENT, open)
+    window.addEventListener(SEASON_SETTINGS_EVENT, openSeason)
+    return () => {
+      window.removeEventListener(SWEET_SETTINGS_EVENT, open)
+      window.removeEventListener(SEASON_SETTINGS_EVENT, openSeason)
+    }
   }, [])
   const scheduleBackup = useMemo(
     () => ({ shifts, extras: shiftExtras, settings: shiftSettings, surgeons, instruments: instrumentSets, license, workouts }),
@@ -921,6 +931,8 @@ function App() {
                     onStudyAll={() => openStudy(favoriteCases.length >= 2 ? favoriteCases : cases, favoriteCases.length >= 2 ? 'เคสโปรด' : 'ทุกเคส')}
                     continueCase={continueCase}
                     onOpenCase={openCase}
+                    season={season}
+                    dark={dark}
                   />
 
                   {drafts.map((d) => (
@@ -1311,6 +1323,7 @@ function App() {
       <Toast toast={toast} onDismiss={dismissToast} />
 
       {sweetOpen && <SweetSettings value={sweet} onChange={(next) => updateSweet(() => next)} onClose={() => setSweetOpen(false)} />}
+      {seasonOpen && <SeasonSettings choice={seasonChoice} onChoose={chooseSeason} dark={dark} onClose={closeSeason} />}
     </div>
     </SweetContext.Provider>
     </ErrorBoundary>

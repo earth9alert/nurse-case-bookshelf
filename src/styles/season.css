@@ -1,0 +1,222 @@
+/* ── รูปลักษณ์ตามฤดูกาล ───────────────────────────────────────────────────── */
+
+/* The picture is the top of the greeting card; the words stand on its sky, the land lies under them */
+.season {
+  --season-land: 128px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  margin: calc(var(--season-pad) * -1) calc(var(--season-pad) * -1) 0;
+  padding: 1rem 1.15rem var(--season-land);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 48%, var(--sky-low) 78%);
+  color: var(--sky-ink);
+  /* A square corner would show over the picture in Safari while it moves */
+  isolation: isolate;
+}
+
+.lobby-hero.has-season {
+  --season-pad: 1.15rem;
+  padding: var(--season-pad);
+}
+
+.season__scene,
+.season__scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.season__scene {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.season__scene.is-ready { opacity: 1; }
+
+/* A tap on the picture goes through the words to it */
+.season__top,
+.season__words {
+  position: relative;
+  pointer-events: none;
+}
+
+.season__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.season .lobby-hero__date,
+.season .lobby-hero__title,
+.season .lobby-hero__sub { color: inherit; }
+
+.season.is-deep .season__words,
+.season.is-deep .lobby-hero__date { text-shadow: 0 1px 2px rgba(8, 12, 34, 0.45), 0 0 14px rgba(8, 12, 34, 0.4); }
+
+.season .lobby-hero__title { margin-top: 0.3rem; }
+
+.season__name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 32px;
+  margin-right: -0.35rem;
+  padding: 0 0.55rem 0 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff 62%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* As tall under the finger as any other button */
+.season__name::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+.season.is-deep .season__name { background: color-mix(in srgb, #0c1230 42%, transparent); }
+.season__name:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+
+@media (min-width: 601px) {
+  .season {
+    --season-land: 158px;
+    padding: 1.15rem 1.5rem var(--season-land);
+  }
+
+  .lobby-hero.has-season { --season-pad: var(--space-3); }
+}
+
+.lobby-hero.has-season .lobby-hero__text:empty { display: none; }
+.lobby-hero.has-season .lobby-hero__chips { margin-top: 0; }
+.lobby-hero.has-season .lobby-hero__note { margin-top: 0; margin-bottom: 0.65rem; }
+
+/* ── The settings ── */
+
+.pinlock--settings .pinlock__inner.season-set {
+  max-width: 720px;
+  gap: 1.25rem;
+}
+
+.season-set fieldset {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.season-set__ways {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.season-set__ways label {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 60px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+}
+
+.season-set__ways label + label { border-top: 1px solid var(--border); }
+
+.season-set__ways input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent-dark);
+}
+
+[data-theme='dark'] .season-set__ways input { color-scheme: dark; }
+
+.season-set__ways span { display: grid; gap: 0.1rem; }
+.season-set__ways small,
+.season-card small { color: var(--text-muted); font-size: 0.82rem; }
+
+.season-set__looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem 0.75rem;
+}
+
+.season-set__looks legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.season-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.1rem;
+  cursor: pointer;
+}
+
+.season-card input {
+  position: absolute;
+  opacity: 0;
+}
+
+.season-card__art {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 0.35rem;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.season-card__art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.season-card__art canvas.is-ready { opacity: 1; }
+
+.season-card__art .icon {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.season-card input:checked + .season-card__art { outline-color: var(--accent-dark); }
+.season-card input:checked + .season-card__art .icon { opacity: 1; }
+.season-card input:focus-visible + .season-card__art { outline-color: var(--text); }
+.season-card strong { font-size: 0.95rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .season__scene,
+  .season-card__art canvas { transition: none; }
+}

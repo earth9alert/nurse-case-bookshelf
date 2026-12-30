@@ -47,6 +47,13 @@ const PATHS = {
       <path d="M12 7v5.5l3.5 2" />
     </>
   ),
+  /** Five petals round a centre */
+  flower: (
+    <>
+      <circle cx="12" cy="12" r="2.3" />
+      <path d="M12 9.7C8.6 7.6 9.4 3 12 3s3.4 4.6 0 6.7M14.2 11.3c.9-3.9 5.5-4.5 6.4-2 .8 2.5-3.3 4.7-6.4 2M13.4 13.9c4 .4 6 4.5 3.9 6-2.2 1.5-5.5-1.8-3.9-6M10.6 13.900c1.6 4.2-1.7 7.5-3.9 6-2.1-1.5-.1-5.6 3.9-6M9.8 11.300c-3.1 2.7-7.2.5-6.4-2 .9-2.5 5.5-1.9 6.4 2" />
+    </>
+  ),
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronRight: <path d="M9 6l6 6-6 6" />,
@@ -333,14 +340,14 @@ export function Icon({ name, size = 20, filled = false, className, ...rest }: Ic
   )
 }
 
-/** The app's logo: an open book on a rose tile */
+/** The app's logo: an open book on a tile in the colour of the season */
 export function AppLogo({ size = 40 }: { size?: number }) {
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false" className="app-logo">
       <defs>
         <linearGradient id="app-logo-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f19bb0" />
-          <stop offset="1" stopColor="#c4536f" />
+          <stop offset="0" style={{ stopColor: 'var(--brand-light)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--brand)' }} />
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="12" fill="url(#app-logo-bg)" />
@@ -349,8 +356,8 @@ export function AppLogo({ size = 40 }: { size?: number }) {
         fill="#fff"
         opacity="0.95"
       />
-      <path d="M20 14.2v14.3" stroke="#c4536f" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M12.5 17.5h4.5M12.5 21h4.5M23 17.5h4.5M23 21h4.5" stroke="#e6a3b4" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M20 14.2v14.3" style={{ stroke: 'var(--brand)' }} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M12.5 17.5h4.5M12.5 21h4.5M23 17.5h4.5M23 21h4.5" style={{ stroke: 'color-mix(in srgb, var(--brand) 50%, #fff)' }} strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   )
 }

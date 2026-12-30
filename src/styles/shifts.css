@@ -270,9 +270,9 @@
 
 .shift-today--empty .shift-today__cta {
   border: 0;
-  background: linear-gradient(135deg, #f19bb0, #c4536f);
+  background: linear-gradient(135deg, var(--brand-light), var(--brand));
   color: #fff;
-  box-shadow: 0 6px 16px rgba(196, 83, 111, 0.3);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 @keyframes shift-bob {

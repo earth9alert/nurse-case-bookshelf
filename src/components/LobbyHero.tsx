@@ -1,9 +1,13 @@
+import type { CSSProperties } from 'react'
 import type { SurgicalCase } from '../types/case'
 import { Icon } from './Icon'
 import { TOTAL_SECTIONS } from '../utils/readProgress'
 import type { StudyStreak } from '../utils/studyStreak'
 import { SWEET_SETTINGS_EVENT, sweetGreeting, sweetNote, sweetSub } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
+import { SEASON_SETTINGS_EVENT, type Season } from '../hooks/useSeason'
+import { LOOKS, moodOf, skyOf } from '../season/looks'
+import { SeasonScene } from './SeasonScene'
 
 interface LobbyHeroProps {
   cases: SurgicalCase[]
@@ -17,6 +21,9 @@ interface LobbyHeroProps {
   onOpenCase: (c: SurgicalCase) => void
   /** Most recently opened case that still exists, for a one-tap "continue reading" */
   continueCase: SurgicalCase | null
+  /** The seasonal look, or null for the plain card */
+  season: Season | null
+  dark: boolean
 }
 
 function greeting(hour: number): string {
@@ -27,7 +34,7 @@ function greeting(hour: number): string {
 }
 
 /** Friendly start of the home screen: greeting, today's date, a few numbers and "continue" */
-export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onStudyAll, onOpenCase, continueCase }: LobbyHeroProps) {
+export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onStudyAll, onOpenCase, continueCase, season, dark }: LobbyHeroProps) {
   const now = new Date()
   const sweet = useSweet()
   const today = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -35,14 +42,36 @@ export function LobbyHero({ cases, readCounts, streak, dueCount, onStudyDue, onS
   const fullyRead = cases.filter((c) => (readCounts.get(c.id) ?? 0) >= TOTAL_SECTIONS).length
   const continueRead = continueCase ? readCounts.get(continueCase.id) ?? 0 : 0
 
+  const look = season && LOOKS[season.look], sky = season && look && skyOf(moodOf(season.look, season.wet), season.phase, dark)
+  const words = (
+    <>
+      <h2 className="lobby-hero__title">
+        {sweet.on ? sweetGreeting(now.getHours(), sweet.name) : greeting(now.getHours())} <span aria-hidden="true">{look?.emoji ?? '🌸'}</span>
+      </h2>
+      <p className="lobby-hero__sub">{sweet.on ? sweetSub(now) : look?.line ?? 'พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม'}</p>
+    </>
+  )
+
   return (
-    <section className="lobby-hero" aria-label="ภาพรวม">
+    <section className={`lobby-hero${season ? ' has-season' : ''}`} aria-label="ภาพรวม">
+      {season && sky && (
+        <div
+          className={`season${sky.ink === '#ffffff' ? ' is-deep' : ''}`}
+          style={{ '--sky-top': sky.top, '--sky-mid': sky.mid, '--sky-low': sky.low, '--sky-ink': sky.ink } as CSSProperties}
+        >
+          <SeasonScene season={season} dark={dark} />
+          <div className="season__top">
+            <p className="lobby-hero__date">{today}</p>
+            <button type="button" className="season__name" onClick={() => window.dispatchEvent(new Event(SEASON_SETTINGS_EVENT))} aria-label={`${season.label} เปลี่ยนรูปลักษณ์`}>
+              {season.label} <Icon name="chevronRight" size={16} />
+            </button>
+          </div>
+          <div className="season__words">{words}</div>
+        </div>
+      )}
       <div className="lobby-hero__text">
-        <p className="lobby-hero__date">{today}</p>
-        <h2 className="lobby-hero__title">
-          {sweet.on ? sweetGreeting(now.getHours(), sweet.name) : greeting(now.getHours())} <span aria-hidden="true">🌸</span>
-        </h2>
-        <p className="lobby-hero__sub">{sweet.on ? sweetSub(now) : 'พร้อมทบทวนก่อนเข้าเคสวันนี้ไหม'}</p>
+        {!season && <p className="lobby-hero__date">{today}</p>}
+        {!season && words}
         {sweet.on && (
           <button
             type="button"
