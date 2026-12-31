@@ -31,12 +31,21 @@ export function initSupabase(): SupabaseClient | null {
   return supabaseClient
 }
 
+/**
+ * member: sees and edits the shared library. friend: was given the roster only, with a roster of
+ * their own. The database decides (supabase/secure-access.sql); the app only shows what fits.
+ */
+export type Role = 'member' | 'friend'
+
 /** The signed-in account (set by AuthGate); personal documents are stored under it */
 let currentUserId: string | null = null
-export const setCurrentUserId = (id: string | null) => {
+let currentRole: Role = 'member'
+export const setCurrentUserId = (id: string | null, role: Role = 'member') => {
   currentUserId = id
+  currentRole = role
 }
 export const getCurrentUserId = () => currentUserId
+export const isFriend = () => currentRole === 'friend'
 
 export function getSupabase(): SupabaseClient | null {
   return supabaseClient || initSupabase()
@@ -135,6 +144,25 @@ export function isSupabaseEnabled(): boolean {
 export const SHARED_USER_ID = '00000000-0000-0000-0000-000000000000'
 export function getAnonymousUserId(): string {
   return SHARED_USER_ID
+}
+/** Whose roster this account works on: the shared one, or a friend's own */
+export const rosterOwnerId = (): string => (currentRole === 'friend' && currentUserId ? currentUserId : SHARED_USER_ID)
+
+/** What the database says this account is; null when it can't be asked now */
+export async function fetchRole(): Promise<Role | null> {
+  const client = getSupabase()
+  if (!client) return 'member'
+  try {
+    const answer = await Promise.race([client.rpc('is_member'), new Promise<null>((r) => setTimeout(() => r(null), 10_000))])
+    if (!answer) return null
+    const { data, error } = answer
+    // Before supabase/secure-access.sql had friends, every account was a member
+    if (error) return ['PGRST202', '42883'].includes(error.code) && currentRole !== 'friend' ? 'member' : null
+    // Anything but a plain yes or no (e.g. the sign-in page of a hotel's wifi) decides nothing
+    return data === true ? 'member' : data === false ? 'friend' : null
+  } catch {
+    return null
+  }
 }
 
 // ── Shifts (ตารางเวร): one row per day ──────────────────────────────────────

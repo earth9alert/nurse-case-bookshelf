@@ -1,19 +1,35 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AppLogo, Icon } from './Icon'
-import { AUTH_LINK_ERROR, AUTH_LINK_TYPE, getSupabase, setCurrentUserId } from '../hooks/useSupabase'
+import { JoinScreen } from './JoinScreen'
+import { PasswordInput } from './PasswordInput'
+import { ToolArt } from './ToolArt'
+import { AUTH_LINK_ERROR, AUTH_LINK_TYPE, fetchRole, getSupabase, isFriend, setCurrentUserId, type Role } from '../hooks/useSupabase'
 import {
   ACCOUNT_SETTINGS_EVENT, MIN_PASSWORD,
-  adoptAccount, changePassword, hasUnsyncedChanges, isDeviceAccount, sendPasswordReset, signIn, signOutAndClear,
+  adoptAccount, changePassword, hasUnsyncedChanges, isDeviceAccount, isRosterDoor, savedRole, sendPasswordReset, signIn, signOutAndClear, wouldLoseEdits,
 } from '../utils/account'
 import { listDrafts } from '../utils/caseDraft'
+import { joinCodeOf } from '../utils/friends'
 
-type GateState = 'checking' | 'out' | 'in'
+/**
+ * unknown: signed in, but the database could not say yet what this account may see.
+ * replace: opening this account would drop another one's edits that are only on this device.
+ */
+type GateState = 'checking' | 'out' | 'in' | 'unknown' | 'replace'
+
+interface User {
+  id: string
+  email?: string
+}
+
+/** The code of an invitation link that opened the app (utils/friends.ts) */
+const JOIN_CODE = joinCodeOf(location.hash)
 
 /**
  * The stored session when the token could not be refreshed for lack of a connection: the app
  * still opens offline with what is on the device (the server checks every request anyway).
  */
-function storedUser(): { id: string; email?: string } | null {
+function storedUser(): User | null {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i) ?? ''
@@ -33,44 +49,20 @@ function storedUser(): { id: string; email?: string } | null {
  * sign-in in the background (and the server checks every request): one that is no longer valid
  * turns into the sign-in screen as before. An invite or reset link waits for the client as before.
  */
-function savedSignIn(): { id: string; email?: string } | null {
+function savedSignIn(): User | null {
   if (AUTH_LINK_TYPE || location.hash.includes('access_token=')) return null
   const user = storedUser()
   return user && isDeviceAccount(user.id) ? user : null
 }
 
-function PasswordInput({ value, onChange, label, autoComplete, autoFocus }: {
-  value: string
-  onChange: (v: string) => void
-  label: string
-  autoComplete: string
-  autoFocus?: boolean
-}) {
-  const [show, setShow] = useState(false)
-  return (
-    <label className="auth__field">
-      <span>{label}</span>
-      <span className="auth__pw">
-        <input
-          type={show ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          autoFocus={autoFocus}
-          required
-          maxLength={72}
-        />
-        <button type="button" className="auth__eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'} aria-pressed={show}>
-          {show ? 'ซ่อน' : 'แสดง'}
-        </button>
-      </span>
-    </label>
-  )
-}
+const Logo = () => (
+  <span className="pinlock__logo">{isRosterDoor() ? <ToolArt tool="shifts" size={64} /> : <AppLogo size={56} />}</span>
+)
 
-function SignInScreen() {
+function SignInScreen({ knownEmail = '', notice }: { knownEmail?: string; notice?: string }) {
   const [mode, setMode] = useState<'sign-in' | 'reset'>('sign-in')
-  const [email, setEmail] = useState('')
+  const roster = isRosterDoor()
+  const [email, setEmail] = useState(knownEmail)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(AUTH_LINK_ERROR ? 'ลิงก์ในอีเมลใช้ไม่ได้หรือหมดอายุแล้ว — ขอลิงก์ใหม่ด้วย "ลืมรหัสผ่าน?"' : null)
@@ -97,33 +89,40 @@ function SignInScreen() {
   return (
     <div className="pinlock auth">
       <form className="pinlock__inner auth__form" onSubmit={submit}>
-        <span className="pinlock__logo"><AppLogo size={56} /></span>
-        <h1 className="pinpad__title">{mode === 'sign-in' ? 'เข้าสู่ระบบ' : 'ลืมรหัสผ่าน'}</h1>
+        <Logo />
+        <h1 className="pinpad__title">{mode === 'reset' ? 'ลืมรหัสผ่าน' : roster ? 'ตารางเวร' : 'เข้าสู่ระบบ'}</h1>
+        {notice && mode === 'sign-in' && <p className="pinset__done" role="status">{notice}</p>}
         <p className="pinpad__help">
-          {mode === 'sign-in' ? 'ห้องสมุดเคสของทีม · เฉพาะสมาชิกที่ได้รับเชิญ' : 'ใส่อีเมลที่ได้รับเชิญ แล้วเปิดลิงก์ในอีเมลเพื่อตั้งรหัสผ่านใหม่'}
+          {mode === 'reset'
+            ? 'ใส่อีเมลที่ได้รับเชิญ แล้วเปิดลิงก์ในอีเมลเพื่อตั้งรหัสผ่านใหม่ · เพื่อนที่ใช้เฉพาะตารางเวร ขอลิงก์จากคนที่ชวนแทน'
+            : roster ? 'เข้าสู่ระบบด้วยอีเมลที่ตั้งไว้ตอนเปิดลิงก์เชิญ' : 'ห้องสมุดเคสของทีม · เฉพาะสมาชิกที่ได้รับเชิญ'}
         </p>
         <label className="auth__field">
           <span>อีเมล</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required autoFocus maxLength={254} />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required autoFocus={!knownEmail} maxLength={254} />
         </label>
-        {mode === 'sign-in' && <PasswordInput label="รหัสผ่าน" value={password} onChange={setPassword} autoComplete="current-password" />}
+        {mode === 'sign-in' && <PasswordInput label="รหัสผ่าน" value={password} onChange={setPassword} autoComplete="current-password" autoFocus={Boolean(knownEmail)} />}
         {error && <p className="auth__error" role="alert">{error}</p>}
         {sent && mode === 'reset' && <p className="pinset__done" role="status">ถ้าอีเมลนี้เป็นสมาชิก จะได้รับลิงก์ภายในไม่กี่นาที (ดูในกล่องจดหมายขยะด้วย)</p>}
         <button type="submit" className="shifts__action auth__submit" disabled={busy}>
           {busy ? 'กำลังตรวจสอบ…' : mode === 'sign-in' ? 'เข้าสู่ระบบ' : 'ส่งลิงก์ตั้งรหัสใหม่'}
         </button>
-        <button
-          type="button"
-          className="pinpad__link"
-          onClick={() => {
-            setMode(mode === 'sign-in' ? 'reset' : 'sign-in')
-            setError(null)
-            setSent(false)
-          }}
-        >
-          {mode === 'sign-in' ? 'ลืมรหัสผ่าน?' : '← กลับไปเข้าสู่ระบบ'}
-        </button>
-        {mode === 'sign-in' && <p className="pinset__note auth__note">ยังไม่มีบัญชี? ขอให้ผู้ดูแลส่งคำเชิญไปที่อีเมลของคุณ</p>}
+        {roster ? (
+          <p className="pinset__note auth__note">ลืมรหัสผ่าน หรือยังไม่มีบัญชี? ขอลิงก์จากคนที่ชวนคุณ</p>
+        ) : (
+          <button
+            type="button"
+            className="pinpad__link"
+            onClick={() => {
+              setMode(mode === 'sign-in' ? 'reset' : 'sign-in')
+              setError(null)
+              setSent(false)
+            }}
+          >
+            {mode === 'sign-in' ? 'ลืมรหัสผ่าน?' : '← กลับไปเข้าสู่ระบบ'}
+          </button>
+        )}
+        {mode === 'sign-in' && !roster && <p className="pinset__note auth__note">ยังไม่มีบัญชี? ขอให้ผู้ดูแลส่งคำเชิญไปที่อีเมลของคุณ</p>}
       </form>
     </div>
   )
@@ -163,7 +162,7 @@ function SetPasswordScreen({ invite, onDone }: { invite: boolean; onDone: () => 
   return (
     <div className="pinlock auth">
       <div className="pinlock__inner auth__form">
-        <span className="pinlock__logo"><AppLogo size={56} /></span>
+        <Logo />
         <h1 className="pinpad__title">{invite ? 'ยินดีต้อนรับ! ตั้งรหัสผ่าน' : 'ตั้งรหัสผ่านใหม่'}</h1>
         <p className="pinpad__help">ใช้รหัสผ่านนี้กับอีเมลของคุณเพื่อเข้าแอปจากเครื่องอื่น</p>
         <PasswordForm onDone={onDone} submitLabel="บันทึกรหัสผ่าน" />
@@ -239,53 +238,122 @@ function AccountDialog({ email, onClose }: { email: string; onClose: () => void 
               </div>
             </>
           )}
-          <p className="pinset__note">ทุกคนที่เข้าสู่ระบบเห็นและแก้ไขเคส รูป ตารางเวร โน้ตศัลยแพทย์ และชุดเครื่องมือร่วมกัน · ใบประกอบ/CNEU และแผนวิ่งลู่เห็นเฉพาะบัญชีของคุณ</p>
+          <p className="pinset__note">
+            {isFriend()
+              ? 'ตารางเวรนี้ไม่แสดงให้ใครเห็นในแอป นอกจากบัญชีของคุณ · อยากลบบัญชีและข้อมูลทั้งหมด บอกคนที่ชวนคุณได้เลย'
+              : 'สมาชิกทุกคนเห็นและแก้ไขเคส รูป ตารางเวร โน้ตศัลยแพทย์ และชุดเครื่องมือร่วมกัน · ใบประกอบ/CNEU และแผนวิ่งลู่เห็นเฉพาะบัญชีของคุณ · เพื่อนที่ชวนมาใช้ตารางเวรไม่เห็นข้อมูลเหล่านี้'}
+          </p>
         </div>
       </div>
     </div>
   )
 }
 
+/** Signed in, but there is something to settle before the app can open */
+function HoldScreen({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="pinlock auth">
+      <div className="pinlock__inner auth__form">
+        <Logo />
+        <h1 className="pinpad__title">{title}</h1>
+        <p className="pinpad__help">{text}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /**
- * Only signed-in members get past this. Without cloud settings (local-only build) the app opens
- * as before.
+ * Only signed-in accounts get past this, and only once it is known what they may see: the whole
+ * library (a member) or a roster of their own (a friend). Without cloud settings (local-only
+ * build) the app opens as before.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const client = getSupabase()
-  // Read once; the account id must be set before the app's hooks first run
+  // Read once; the account must be set before the app's hooks first run
   const [saved] = useState(() => {
     const user = client ? savedSignIn() : null
-    if (user) setCurrentUserId(user.id)
+    if (user) setCurrentUserId(user.id, savedRole())
     return user
   })
   const [state, setState] = useState<GateState>(client && !saved ? 'checking' : 'in')
-  const [email, setEmail] = useState(saved?.email ?? '')
+  const [user, setUser] = useState<User | null>(saved)
+  const [role, setRole] = useState<Role>('member')
   const [needPassword, setNeedPassword] = useState<'invite' | 'recovery' | null>(AUTH_LINK_TYPE)
   const [account, setAccount] = useState(false)
+  const [joinCode, setJoinCode] = useState(client ? JOIN_CODE : null)
+  const [signInWith, setSignInWith] = useState<{ email?: string; notice?: string }>({})
+  /** The account whose role was last asked for */
+  const asked = useRef<string | null>(null)
+
+  /** Opens the app for this account; the pages start over if they already ran as something else */
+  const open = (who: User, as: Role) => {
+    const running = isDeviceAccount(who.id)
+    adoptAccount(who.id, as)
+    // A friend's app has its own name and address, which are set before the page draws
+    if (running || isRosterDoor() !== (as === 'friend')) {
+      location.replace(as === 'friend' ? '/?app=roster' : '/')
+      return
+    }
+    setCurrentUserId(who.id, as)
+    setState('in')
+  }
+
+  /** Asks the database what this account may see. The app may be open already, with the last answer */
+  const settle = async (who: User) => {
+    const known = isDeviceAccount(who.id)
+    const now = await fetchRole()
+    if (asked.current !== who.id) return
+    if (known && (!now || now === savedRole())) {
+      if (now) adoptAccount(who.id, now)
+      return
+    }
+    if (!now) return setState('unknown')
+    setRole(now)
+    if (wouldLoseEdits(who.id, now)) setState('replace')
+    else open(who, now)
+  }
+  const settleRef = useRef(settle)
+  useEffect(() => { settleRef.current = settle })
 
   useEffect(() => {
     if (!client) return
     const { data } = client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setNeedPassword('recovery')
-      if (session) {
-        adoptAccount(session)
-        setCurrentUserId(session.user.id)
-        setEmail(session.user.email ?? '')
-        setState('in')
-        return
-      }
-      const offline = event === 'INITIAL_SESSION' ? storedUser() : null
-      if (offline) {
-        setCurrentUserId(offline.id)
-        setEmail(offline.email ?? '')
-        setState('in')
-      } else {
+      const who = session
+        ? { id: session.user.id, email: session.user.email }
+        : event === 'INITIAL_SESSION' ? storedUser() : null
+      if (!who) {
+        asked.current = null
         setCurrentUserId(null)
         setState('out')
+        return
       }
+      setUser(who)
+      const known = isDeviceAccount(who.id)
+      if (!session) {
+        // Offline with an expired sign-in: what is on this device can still be opened
+        if (known) setCurrentUserId(who.id, savedRole())
+        setState(known ? 'in' : 'unknown')
+        return
+      }
+      if (asked.current === who.id) return
+      asked.current = who.id
+      if (known) setCurrentUserId(who.id, savedRole())
+      setState(known ? 'in' : 'checking')
+      // Not from in here: the client answers nothing else until this function is done
+      window.setTimeout(() => void settleRef.current(who), 0)
     })
     return () => data.subscription.unsubscribe()
   }, [client])
+
+  const leaveLink = (email?: string, notice?: string) => {
+    window.history.replaceState(window.history.state, '', location.pathname + location.search)
+    setSignInWith({ email, notice })
+    setJoinCode(null)
+  }
+  /** Back to the sign-in screen; what is on this device stays */
+  const signOutOnly = () => void client?.auth.signOut({ scope: 'local' })
 
   useEffect(() => {
     const open = () => setAccount(true)
@@ -294,12 +362,50 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [])
 
   if (state === 'checking') return <div className="pinlock" aria-busy="true" />
-  if (state === 'out') return <SignInScreen />
+  if (joinCode && state === 'out') return <JoinScreen code={joinCode} onLeave={leaveLink} />
+  if (state === 'out') return <SignInScreen knownEmail={signInWith.email} notice={signInWith.notice} />
+  if (state === 'unknown') {
+    return (
+      <HoldScreen title="ยังเปิดบัญชีนี้ไม่ได้" text="ต้องต่ออินเทอร์เน็ตครั้งแรกที่ใช้บัญชีนี้ในเครื่องนี้ ต่อแล้วลองอีกครั้ง">
+        <button
+          type="button"
+          className="shifts__action"
+          onClick={() => {
+            if (!user) return
+            asked.current = user.id
+            setState('checking')
+            void settle(user)
+          }}
+        >
+          ลองอีกครั้ง
+        </button>
+        <button type="button" className="pinpad__link" onClick={signOutOnly}>ใช้บัญชีอื่น</button>
+      </HoldScreen>
+    )
+  }
+  if (state === 'replace' && user) {
+    return (
+      <HoldScreen
+        title="เครื่องนี้มีงานของอีกบัญชีค้างอยู่"
+        text="มีการแก้ไขที่ยังไม่ได้ขึ้น cloud ถ้าเปิดบัญชีนี้ต่อ ส่วนนั้นจะหาย · จะเก็บไว้ ให้กลับไปเข้าสู่ระบบด้วยบัญชีเดิมแล้วรอซิงก์ก่อน"
+      >
+        <button type="button" className="shifts__action" onClick={signOutOnly}>กลับไปใช้บัญชีเดิม</button>
+        <button type="button" className="shifts__action shifts__action--ghost pinset__off" onClick={() => open(user, role)}>ทิ้งส่วนที่ค้าง แล้วเปิดบัญชีนี้</button>
+      </HoldScreen>
+    )
+  }
+  if (joinCode) {
+    return (
+      <HoldScreen title="เครื่องนี้เข้าสู่ระบบอยู่แล้ว" text={`ใช้บัญชี ${user?.email ?? 'เดิม'} อยู่ · ถ้าจะใช้ลิงก์นี้ ให้ออกจากระบบก่อนแล้วเปิดลิงก์อีกครั้ง`}>
+        <button type="button" className="shifts__action" onClick={() => leaveLink()}>เปิดแอปด้วยบัญชีเดิม</button>
+      </HoldScreen>
+    )
+  }
   if (needPassword) return <SetPasswordScreen invite={needPassword === 'invite'} onDone={() => setNeedPassword(null)} />
   return (
     <>
       {children}
-      {account && client && <AccountDialog email={email} onClose={() => setAccount(false)} />}
+      {account && client && <AccountDialog email={user?.email ?? ''} onClose={() => setAccount(false)} />}
     </>
   )
 }

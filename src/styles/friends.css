@@ -1,0 +1,202 @@
+/* ── Sharing the roster with friends ─────────────────────── */
+
+.friend-new,
+.friend-link {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.friend-link {
+  padding: 0.9rem;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.friend-link__text {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  user-select: all;
+}
+
+.friend-link__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.friend-link__actions > button {
+  flex: 1 1 130px;
+}
+
+.friend-list__title {
+  margin: 0.6rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.friend-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friend-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line, var(--border));
+}
+
+.friend-list li > span {
+  display: grid;
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.friend-list small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.friend-list button {
+  min-height: var(--tap, 44px);
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.friend-list button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.friend-list button.is-danger {
+  color: #b2405d;
+}
+
+[data-theme='dark'] .friend-list button.is-danger {
+  color: #f08aa3;
+}
+
+.friend-list__confirm {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.friend-list__confirm p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+/* ── A friend's own roster ───────────────────────────────── */
+
+.home-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  max-width: 1100px;
+  margin: 0.9rem auto 0;
+  padding: 0.8rem 0.6rem 0.8rem 1rem;
+  width: calc(100% - 2rem);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tool, var(--accent)) 13%, var(--surface));
+}
+
+@media (min-width: 640px) {
+  .home-tip { width: calc(100% - 2.5rem); }
+}
+
+.home-tip > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: color-mix(in srgb, var(--tool, var(--accent)) 75%, var(--text));
+}
+
+.home-tip p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.home-tip strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.ward-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem 1.6rem;
+  margin: 0.9rem 0;
+}
+
+.ward-time {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.ward-time__name {
+  color: color-mix(in srgb, var(--edge) 60%, var(--text));
+  font-weight: 700;
+}
+
+.ward-time > small {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
+
+.ward-time > input {
+  width: 100%;
+  min-width: 0;
+}
+
+.ward-time > small,
+.ward-times__list small {
+  color: var(--text-muted);
+}
+
+.ward-time__bad {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #b2405d;
+  font-size: 0.84rem;
+}
+
+[data-theme='dark'] .ward-time__bad {
+  color: #f08aa3;
+}
+
+.ward-times__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ward-times__list strong {
+  color: color-mix(in srgb, var(--edge) 60%, var(--text));
+}

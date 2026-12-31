@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
+import { FriendsLink } from './FriendsLink'
 import { NumberInput } from './NumberInput'
 import { OtCaseLog } from './OtCaseLog'
 import { CalendarExport, LeaveSection, SwapsSection, WidgetSend } from './ShiftMore'
 import { RosterGrid, RosterHolidays, RosterKey } from './RosterGrid'
 import { ShiftReminders } from './ShiftReminders'
+import { ShiftTimes } from './ShiftTimes'
 import type { ToastState } from './Toast'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import { holidayFor, holidayOn, longestRest, workedHolidays } from '../utils/holidays'
 import {
-  addDays, baht, computeMonthPay, dayKey, dutiesOn, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, PM_DUTIES, ratesFor, setRateFrom, shiftHours,
+  addDays, baht, computeMonthPay, dayKey, dutiesOn, endChoices, hoursText, isBlankPay, LEAVE_BY_ID, LEAVE_TYPES, MAX_MONTH_HOURS, OFF_DAY, PM_DUTIES, ratesFor, setRateForAll, setRateFrom, shiftHours,
   shiftName, shiftOn, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type DayRecords, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
@@ -28,17 +30,22 @@ interface ShiftScheduleProps {
   onSetExtras: (key: string, patch: Partial<DayExtras>) => void
   onSetSettings: (settings: ShiftSettings) => void
   syncStatus: ShiftSyncStatus
+  /** A friend's own roster, with no library behind it: their hours and rates are theirs to fill in */
+  own?: boolean
   /** Bookshelf cases, to note which were scrubbed in on a day */
-  caseOptions: CaseOption[]
-  onOpenCase: (id: string) => void
+  caseOptions?: CaseOption[]
+  onOpenCase?: (id: string) => void
   onOpenYear: () => void
   /** The sleep plan of that day's night shift */
-  onOpenSleep: (night: string) => void
+  onOpenSleep?: (night: string) => void
   /** Monthly report for HR / OT claims, for the month on display */
   onOpenReport: (month: Date) => void
   /** Names from the surgeon notes, suggested in the OT case log */
-  surgeonNames: string[]
+  surgeonNames?: string[]
 }
+
+const NO_CASES: CaseOption[] = []
+const NO_NAMES: string[] = []
 
 const SYNC_TEXT: Record<ShiftSyncStatus, string> = {
   local: 'เก็บในเครื่องนี้',
@@ -80,7 +87,7 @@ function fromKey(key: string): Date {
 
 export function ShiftSchedule({
   shifts, extras, settings, onSetDay, onRestoreDays, onToast, onToggleShift, onSetExtras, onSetSettings, syncStatus,
-  caseOptions, onOpenCase, onOpenYear, onOpenReport, onOpenSleep, surgeonNames,
+  own = false, caseOptions = NO_CASES, onOpenCase, onOpenYear, onOpenReport, onOpenSleep, surgeonNames = NO_NAMES,
 }: ShiftScheduleProps) {
   const today = new Date()
   const todayKey = dayKey(today)
@@ -99,14 +106,17 @@ export function ShiftSchedule({
     })
   }, [month])
 
+  // settings.times: the hours of the shifts are counted in (utils/shifts → applyShiftTimes)
   const summary = useMemo(
     () => computeMonthPay(cells.filter((c) => c.inMonth).map((c) => c.key), shifts, extras, settings.pay),
-    [cells, shifts, extras, settings.pay],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cells, shifts, extras, settings.pay, settings.times],
   )
   const nowMinute = Math.floor(today.getTime() / 60_000)
   const earned = useMemo(
     () => computeMonthPay(cells.filter((c) => c.inMonth).map((c) => c.key), shifts, extras, settings.pay, new Date(nowMinute * 60_000)),
-    [cells, shifts, extras, settings.pay, nowMinute],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cells, shifts, extras, settings.pay, settings.times, nowMinute],
   )
 
   const monthKeys = useMemo(() => cells.filter((c) => c.inMonth).map((c) => c.key), [cells])
@@ -165,6 +175,9 @@ export function ShiftSchedule({
     setOpenKey(null)
   }
 
+  const timesKey = JSON.stringify(settings.times)
+  const shiftTimes = own && <ShiftTimes times={settings.times} onChange={(times) => onSetSettings({ ...settings, times })} />
+
   const rest = longestRest(shifts, extras, monthKeys)
   const facts: [label: string, value: number, unit: string][] = [
     ['วันทำงาน', summary.workDays, 'วัน'],
@@ -181,6 +194,7 @@ export function ShiftSchedule({
 
   return (
     <main className="app-main shifts" id="main">
+      {!settings.times && shiftTimes}
       <div className="shifts__card">
         <div className="roster-head">
           <div className="roster-head__title">
@@ -243,7 +257,7 @@ export function ShiftSchedule({
           {SYNC_TEXT[syncStatus]}
         </p>
 
-        <RosterKey />
+        <RosterKey cases={Boolean(onOpenCase)} />
       </div>
 
       <section className="shifts__card roster-sum" aria-label={`สรุป${monthLabel(month)}`}>
@@ -260,11 +274,13 @@ export function ShiftSchedule({
           {facts.map(([label, value, unit]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd><strong>{value.toLocaleString('th-TH')}</strong> {unit}</dd>
+              <dd><strong>{hoursText(value)}</strong> {unit}</dd>
             </div>
           ))}
         </dl>
       </section>
+
+      {settings.times && shiftTimes}
 
       <PaySection month={monthKeyOf(month)} monthName={monthLabel(month)} summary={summary} earned={earned} pay={settings.pay} onChange={(pay) => onSetSettings({ ...settings, pay })} />
 
@@ -290,17 +306,18 @@ export function ShiftSchedule({
         <Icon name="chart" size={20} />
         <span>
           <strong>สรุปรายปี</strong>
-          <small>ชั่วโมง เงิน และเคสที่เข้า ทุกเดือนในปี</small>
+          <small>{onOpenCase ? 'ชั่วโมง เงิน และเคสที่เข้า ทุกเดือนในปี' : 'ชั่วโมงและเงิน ทุกเดือนในปี'}</small>
         </span>
         <Icon name="chevronRight" size={18} />
       </button>
 
       <SwapsSection extras={extras} monthKeys={monthKeys} onOpenDay={setOpenKey} />
 
-      <CalendarExport shifts={shifts} extras={extras} month={month} caseTitle={caseTitle} />
+      <CalendarExport key={timesKey} shifts={shifts} extras={extras} month={month} caseTitle={caseTitle} />
 
-      <ShiftReminders />
-      <WidgetSend shifts={shifts} />
+      <ShiftReminders cases={Boolean(onOpenCase)} />
+      {!own && <WidgetSend shifts={shifts} />}
+      {!own && <FriendsLink />}
 
       {openKey && (
         <DaySheet
@@ -312,7 +329,7 @@ export function ShiftSchedule({
           caseOptions={caseOptions}
           surgeonNames={surgeonNames}
           onOpenCase={onOpenCase}
-          onOpenSleep={openKey >= dayKey(addDays(today, -1)) && openKey <= dayKey(addDays(today, 14)) ? () => onOpenSleep(openKey) : undefined}
+          onOpenSleep={onOpenSleep && openKey >= dayKey(addDays(today, -1)) && openKey <= dayKey(addDays(today, 14)) ? () => onOpenSleep(openKey) : undefined}
           planned={openKey > todayKey}
           isToday={openKey === todayKey}
           onToggle={(code) => onToggleShift(openKey, code)}
@@ -345,7 +362,8 @@ interface DaySheetProps {
   stretch: number
   caseOptions: CaseOption[]
   surgeonNames: string[]
-  onOpenCase: (id: string) => void
+  /** None: a roster with no library behind it, and no cases to note */
+  onOpenCase?: (id: string) => void
   /** Only for a day near enough to plan for */
   onOpenSleep?: () => void
   planned: boolean
@@ -432,12 +450,12 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
           <div className="day-sheet__title">
             <h3 id="day-sheet-title">{longDate(date)}</h3>
             <p>
-              {isOff ? (extras?.leave ? `${LEAVE_BY_ID[extras.leave].label} 🌿` : 'OFF · วันหยุด 🌿') : codes.length ? `ทำงาน ${hours} ชั่วโมง` : 'ยังไม่ได้ใส่'}
+              {isOff ? (extras?.leave ? `${LEAVE_BY_ID[extras.leave].label} 🌿` : 'OFF · วันหยุด 🌿') : codes.length ? `ทำงาน ${hoursText(hours)} ชั่วโมง` : 'ยังไม่ได้ใส่'}
               {dayExtraPay > 0 && ` · +${baht(dayExtraPay)}`}
             </p>
             {holiday && <p className="day-sheet__holiday">{holiday.name}{holiday.only && ` (${holidayFor(holiday)})`}</p>}
             {stretch >= LONG_STRETCH_HOURS && (
-              <p className="day-sheet__warn">⚠️ ต่อเวรติดกันยาว {stretch} ชม. รวมเวรวันข้าง ๆ</p>
+              <p className="day-sheet__warn">⚠️ ต่อเวรติดกันยาว {hoursText(stretch)} ชม. รวมเวรวันข้าง ๆ</p>
             )}
           </div>
           <button type="button" className="shifts__nav" onClick={() => onMove(1)} aria-label="วันถัดไป">
@@ -461,7 +479,7 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
                   <span className="day-sheet__emoji" aria-hidden="true">{s.emoji}</span>
                   <span className="day-sheet__label">
                     <strong>{shiftName(s.code)}</strong>
-                    <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${shiftOn(s.code, on ? extras : undefined).time} · ${shiftHours(shiftOn(s.code, on ? extras : undefined))} ชม.`}</small>
+                    <small>{s.code === 'off' ? 'วันหยุด · แทนเวรของวันนี้' : `${shiftOn(s.code, on ? extras : undefined).time} · ${hoursText(shiftHours(shiftOn(s.code, on ? extras : undefined)))} ชม.`}</small>
                   </span>
                   <span className="day-sheet__check" aria-hidden="true">
                     {on && <Icon name="check" size={18} />}
@@ -538,7 +556,7 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
                 <input type="checkbox" checked={ot > 0} onChange={(e) => onSetExtras({ ot: e.target.checked ? 1 : 0 })} />
                 <span>
                   <strong>ได้ OT case</strong>
-                  <small>เคสละ {baht(pay.otCaseRate)}</small>
+                  {pay.otCaseRate > 0 && <small>เคสละ {baht(pay.otCaseRate)}</small>}
                 </span>
               </label>
               {ot > 0 && (
@@ -595,7 +613,7 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
             <button type="button" className="day-sheet__more" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
               <span>
                 <strong>เพิ่มเติม</strong>
-                <small>{work.length > 0 && 'เวลาลงเวร · '}แลกเวร · {planned ? 'เคสที่จะเข้า' : 'เคสที่เข้า'}</small>
+                <small>{work.length > 0 && 'เวลาลงเวร · '}แลกเวร{onOpenCase && (planned ? ' · เคสที่จะเข้า' : ' · เคสที่เข้า')}</small>
               </span>
               <Icon name="chevronDown" size={20} />
             </button>
@@ -657,14 +675,16 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
                   )}
                 </div>
 
-                <DayCasesPicker
-                  cases={caseOptions}
-                  selected={extras?.cases ?? []}
-                  planned={planned}
-                  isToday={isToday}
-                  onChange={(ids) => onSetExtras({ cases: ids })}
-                  onOpenCase={onOpenCase}
-                />
+                {onOpenCase && (
+                  <DayCasesPicker
+                    cases={caseOptions}
+                    selected={extras?.cases ?? []}
+                    planned={planned}
+                    isToday={isToday}
+                    onChange={(ids) => onSetExtras({ cases: ids })}
+                    onOpenCase={onOpenCase}
+                  />
+                )}
               </>
             )}
           </div>
@@ -686,20 +706,13 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
   )
 }
 
-/** Quick end times for each shift; the usual one is first */
-const END_PRESETS: Record<WorkCode, string[]> = {
-  morning: ['18:00', '17:00', '16:00'],
-  afternoon: ['00:00', '23:00', '01:00'],
-  night: ['07:00', '08:00', '09:00'],
-}
-
 function EndTimeRow({ code, value, onChange }: { code: WorkCode; value: string; onChange: (t: string) => void }) {
   const name = shiftName(code)
   return (
     <div className={`end-time tone-${code}`}>
       <span className="end-time__name">{name} ลง</span>
       <div className="end-time__chips" role="radiogroup" aria-label={`เวลาลง${name}`}>
-        {END_PRESETS[code].map((t) => (
+        {endChoices(code).map((t) => (
           <button key={t} type="button" role="radio" aria-checked={value === t} className={value === t ? 'is-active' : ''} onClick={() => onChange(t)}>
             {t.replace(':', '.')}
           </button>
@@ -725,13 +738,15 @@ function StandbyRow({ kind, value, pay, onChange }: {
   pay: PayRates
   onChange: (value: Standby | undefined) => void
 }) {
+  /** No rate put in yet: nothing about money to say */
+  const paid = pay[kind.rate] > 0 || pay[kind.callRate] > 0
   return (
     <div className={`day-extra${value ? ' is-on' : ''}`}>
       <label className="day-extra__check">
         <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked ? { order: 1, calls: 0 } : undefined)} />
         <span>
           <strong>{kind.label}</strong>
-          <small>ไม่โดนเรียก {baht(pay[kind.rate])} · โดนเรียกเคสละ {baht(pay[kind.callRate])}</small>
+          {paid && <small>ไม่โดนเรียก {baht(pay[kind.rate])} · โดนเรียกเคสละ {baht(pay[kind.callRate])}</small>}
         </span>
       </label>
       {value && (
@@ -755,11 +770,13 @@ function StandbyRow({ kind, value, pay, onChange }: {
             <Stepper label={`จำนวนเคสที่โดนเรียก ${kind.label}`} value={value.calls} onChange={(v) => onChange({ ...value, calls: v })} />
             <span>เคส</span>
           </div>
-          <p className="standby-calls__pay">
-            {value.calls
-              ? `${value.calls} เคส × ${baht(pay[kind.callRate])} = ${baht(standbyPayOf(kind, value, pay))}`
-              : `ไม่โดนเรียก ได้ ${baht(pay[kind.rate])}`}
-          </p>
+          {paid && (
+            <p className="standby-calls__pay">
+              {value.calls
+                ? `${value.calls} เคส × ${baht(pay[kind.callRate])} = ${baht(standbyPayOf(kind, value, pay))}`
+                : `ไม่โดนเรียก ได้ ${baht(pay[kind.rate])}`}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -798,12 +815,13 @@ const monthNameOf = (key: string) => {
   return monthLabel(new Date(y, m - 1, 1))
 }
 
-/** One rate as it stands in the month on display; a change starts there and carries on */
-function RateField({ field, month, monthName, pay, onChange }: {
+/** One rate as it stands in the month on display; a change starts there and carries on (`all`: it is set for every month) */
+function RateField({ field, month, monthName, pay, all, onChange }: {
   field: (typeof PAY_FIELDS)[number]
   month: string
   monthName: string
   pay: PaySettings
+  all?: boolean
   onChange: (pay: PaySettings) => void
 }) {
   const value = ratesFor(pay, month)[field.key]
@@ -814,7 +832,7 @@ function RateField({ field, month, monthName, pay, onChange }: {
       <label>
         <span>{field.label}</span>
         <span className="pay-form__input">
-          <NumberInput value={value} onChange={(v) => onChange(setRateFrom(pay, month, field.key, v))} ariaLabel={`${field.label} ตั้งแต่${monthName}`} />
+          <NumberInput value={value} onChange={(v) => onChange(all ? setRateForAll(pay, field.key, v) : setRateFrom(pay, month, field.key, v))} ariaLabel={all ? field.label : `${field.label} ตั้งแต่${monthName}`} />
           <small>{field.unit}</small>
         </span>
       </label>
@@ -910,10 +928,14 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
   pay: PaySettings
   onChange: (pay: PaySettings) => void
 }) {
-  const [editing, setEditing] = useState(false)
+  /** first: no rates yet, so what is put in now goes for every month */
+  const [mode, setMode] = useState<'first' | 'edit' | null>(null)
+  const editing = mode !== null
+  const blank = isBlankPay(pay)
+  const toggle = () => setMode(editing ? null : blank ? 'first' : 'edit')
   const rows: { label: string; detail: string; got: number; amount: number; show: boolean }[] = [
-    { label: 'เงินเดือน', detail: `${earned.hours} / ${Math.min(summary.baseHours, summary.hours) || summary.baseHours} ชม.`, got: earned.base, amount: summary.base, show: true },
-    { label: 'OT ชั่วโมงที่เกิน', detail: `${earned.otHours} / ${summary.otHours} ชม. × ${summary.rates.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
+    { label: 'เงินเดือน', detail: `${hoursText(earned.hours)} / ${hoursText(Math.min(summary.baseHours, summary.hours) || summary.baseHours)} ชม.`, got: earned.base, amount: summary.base, show: true },
+    { label: 'OT ชั่วโมงที่เกิน', detail: `${hoursText(earned.otHours)} / ${hoursText(summary.otHours)} ชม. × ${summary.rates.otHourly}`, got: earned.otHoursPay, amount: summary.otHoursPay, show: true },
     { label: 'เพิ่มเวรบ่าย', detail: `${earned.counts.afternoon} / ${summary.counts.afternoon} เวร × ${summary.rates.afternoonBonus}`, got: earned.afternoonPay, amount: summary.afternoonPay, show: true },
     { label: 'เพิ่มเวรดึก', detail: `${earned.counts.night} / ${summary.counts.night} เวร × ${summary.rates.nightBonus}`, got: earned.nightPay, amount: summary.nightPay, show: true },
     { label: 'OT case', detail: `${earned.otCases} / ${summary.otCases} เคส × ${summary.rates.otCaseRate}`, got: earned.otCasePay, amount: summary.otCasePay, show: true },
@@ -926,12 +948,14 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
     <section className="shifts__pay" aria-label="ประมาณการเงินเดือน">
       <div className="shifts__pay-head">
         <h2>เงินเดือน{monthName}</h2>
-        <button type="button" className="shifts__pay-edit" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-          <Icon name={editing ? 'check' : 'pencil'} size={15} /> {editing ? 'เสร็จ' : 'แก้ไขอัตรา'}
-        </button>
+        {(!blank || editing) && (
+          <button type="button" className="shifts__pay-edit" onClick={toggle} aria-expanded={editing}>
+            <Icon name={editing ? 'check' : 'pencil'} size={15} /> {editing ? 'เสร็จ' : 'แก้ไขอัตรา'}
+          </button>
+        )}
       </div>
 
-      <div className="shifts__pay-total">
+      {!blank && <div className="shifts__pay-total">
         <small>ได้แล้ว / ทั้งเดือน</small>
         <p>
           <strong>{baht(earned.total)}</strong>
@@ -950,30 +974,39 @@ function PaySection({ month, monthName, summary, earned, pay, onChange }: {
         <small className="shifts__pay-left">
           {percent}% · {summary.total > earned.total ? `อีก ${baht(summary.total - earned.total)}` : 'ครบทั้งเดือนแล้ว'}
         </small>
-      </div>
+      </div>}
       <p className="shifts__section-hint">
-        ทำไปแล้ว {earned.hours} ชม. · ลงเวรทั้งเดือน {summary.hours} / {summary.baseHours} ชม.
-        {summary.otHours > 0 ? ` · เกิน ${summary.otHours} ชม. คิดเป็น OT` : summary.hoursShort > 0 ? ` · อีก ${summary.hoursShort} ชม. จะครบ` : ' · ครบพอดี'}
+        ทำไปแล้ว {hoursText(earned.hours)} ชม. · ลงเวรทั้งเดือน {hoursText(summary.hours)} / {hoursText(summary.baseHours)} ชม.
+        {summary.otHours > 0 ? ` · เกิน ${hoursText(summary.otHours)} ชม. คิดเป็น OT` : summary.hoursShort > 0 ? ` · อีก ${hoursText(summary.hoursShort)} ชม. จะครบ` : ' · ครบพอดี'}
       </p>
 
-      <dl className="pay-rows">
+      {blank && !editing && (
+        <>
+          <p className="shifts__section-hint">ใส่เงินเดือนและค่าเวรของคุณ แล้วแอปจะคิดเงินแต่ละเดือนจากเวรที่ลงไว้</p>
+          <button type="button" className="shifts__action" onClick={toggle}><Icon name="wallet" size={18} /> ใส่ค่าแรง</button>
+        </>
+      )}
+
+      {!blank && <dl className="pay-rows">
         {rows.filter((r) => r.show).map((r) => (
           <div key={r.label} className={r.amount === 0 ? 'is-zero' : ''}>
             <dt>{r.label}<small>{r.detail}</small></dt>
             <dd>{baht(r.got)}<small>/ {baht(r.amount)}</small></dd>
           </div>
         ))}
-      </dl>
+      </dl>}
 
       {editing && (
         <div className="pay-form">
           <p className="pay-form__intro">
-            อัตราของ{monthName} · แก้แล้วมีผลตั้งแต่เดือนนี้เป็นต้นไป เดือนก่อนหน้ายังใช้อัตราเดิม สถิติย้อนหลังไม่เปลี่ยน
+            {mode === 'first'
+              ? 'ใส่เฉพาะที่ได้จริง ที่เหลือปล่อยเป็น 0 · ใช้กับทุกเดือน ถ้าได้ขึ้นเงินทีหลัง ให้เปิดเดือนที่เริ่มได้แล้วแก้ในนั้น'
+              : `อัตราของ${monthName} · แก้แล้วมีผลตั้งแต่เดือนนี้เป็นต้นไป เดือนก่อนหน้ายังใช้อัตราเดิม สถิติย้อนหลังไม่เปลี่ยน`}
           </p>
-          {PAY_FIELDS.map((f) => f.key === 'baseHours' ? (
+          {PAY_FIELDS.map((f) => f.key === 'baseHours' && mode !== 'first' ? (
             <MonthHoursField key={f.key} month={month} monthName={monthName} pay={pay} onChange={onChange} />
           ) : (
-            <RateField key={f.key} field={f} month={month} monthName={monthName} pay={pay} onChange={onChange} />
+            <RateField key={f.key} field={f} month={month} monthName={monthName} pay={pay} all={mode === 'first'} onChange={onChange} />
           ))}
           <RateHistory pay={pay} />
         </div>

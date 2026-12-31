@@ -1,11 +1,11 @@
 /**
- * Sign-in for the shared library. Accounts are made by invitation only (Supabase → Authentication →
- * Users → Invite); there is no sign-up in the app. Every member sees and edits the shared data;
- * the licence / CNEU tracker, the treadmill plan and "ข้อความจากแฟน" belong to each account.
+ * Sign-in for the shared library. There is no open sign-up. Every full member sees and edits the
+ * shared data; the licence / CNEU tracker, the treadmill plan and "ข้อความจากแฟน" belong to each
+ * account. A friend (made with a link from the roster page, see friends.ts) has their own roster
+ * and nothing else. The database holds everyone to that: supabase/secure-access.sql.
  */
 import { disableReminders } from './push'
-import type { Session } from '@supabase/supabase-js'
-import { getSupabase } from '../hooks/useSupabase'
+import { getSupabase, type Role } from '../hooks/useSupabase'
 import { LICENSE_STORAGE_KEY } from './license'
 import { MONEY_STORAGE_KEY } from './money'
 import { EXPERIENCE_STORAGE_KEY } from './experience'
@@ -26,9 +26,14 @@ import { SLEEP_PREFS_KEY } from './sleepPlan'
 
 /** Which account this device's personal data belongs to */
 const ACCOUNT_KEY = 'nurse-bookshelf-account'
+/** What that account was the last time the database was asked (public/theme-init.js reads it too, to name the app) */
+const ROLE_KEY = 'nurse-bookshelf-role'
 
 /** Window event: open the account dialog (from the menu) */
 export const ACCOUNT_SETTINGS_EVENT = 'nurse-account-settings'
+
+/** The page goes by "ตารางเวร", as a friend's app does (set by public/theme-init.js) */
+export const isRosterDoor = () => document.documentElement.dataset.app === 'roster'
 
 export const MIN_PASSWORD = 8
 
@@ -98,21 +103,50 @@ export function isDeviceAccount(userId: string): boolean {
   }
 }
 
-/**
- * A different account on this device: drop the previous account's personal data, so it is neither
- * shown to nor uploaded into the new account. Shared data stays (every member sees the same).
- */
-export function adoptAccount(session: Session): void {
+/** The role known on this device; an account from before there were friends is a member */
+export function savedRole(): Role {
   try {
-    const prev = localStorage.getItem(ACCOUNT_KEY)
-    if (prev !== session.user.id) {
+    return localStorage.getItem(ROLE_KEY) === 'friend' ? 'friend' : 'member'
+  } catch {
+    return 'member'
+  }
+}
+
+/** The library and a friend's roster use the same places on the device, so one has to go for the other */
+const changesHands = (userId: string, role: Role) =>
+  !isDeviceAccount(userId) ? role === 'friend' || savedRole() === 'friend' : role !== savedRole()
+
+/** Signing this account in would drop edits of another one that never reached the cloud */
+export const wouldLoseEdits = (userId: string, role: Role) => changesHands(userId, role) && hasUnsyncedChanges()
+
+/**
+ * A different account on this device: drop what the previous one must not pass on, so it is neither
+ * shown to nor uploaded into the new account. Between two members that is their personal data (the
+ * shared data stays: they see the same). With a friend on either side it is everything.
+ */
+export function adoptAccount(userId: string, role: Role): void {
+  try {
+    if (changesHands(userId, role)) clearDevice()
+    else if (!isDeviceAccount(userId)) {
       for (const k of PERSONAL_KEYS) {
         localStorage.removeItem(k)
         localStorage.removeItem(`${k}-pending`)
       }
-      localStorage.setItem(ACCOUNT_KEY, session.user.id)
     }
+    localStorage.setItem(ACCOUNT_KEY, userId)
+    localStorage.setItem(ROLE_KEY, role)
   } catch { /* ignore */ }
+}
+
+/** Everything the app keeps on this device, apart from its own settings (and the sign-in itself) */
+function clearDevice(signIn = false): void {
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i) ?? ''
+    if ((k.startsWith('nurse-') || (signIn && k.startsWith('sb-'))) && !KEEP_ON_SIGN_OUT.has(k)) keys.push(k)
+  }
+  keys.forEach((k) => localStorage.removeItem(k))
+  if (typeof caches !== 'undefined') void caches.delete(PHOTO_CACHE).catch(() => undefined)
 }
 
 /** A pending marker: '1', a list of keys, or { dirty: [], deleted: [] } for cases */
@@ -148,12 +182,7 @@ export async function signOutAndClear(): Promise<void> {
     await client?.auth.signOut({ scope: 'local' })
   } catch { /* offline: the local session is removed anyway */ }
   try {
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i) ?? ''
-      if ((k.startsWith('nurse-') || k.startsWith('sb-')) && !KEEP_ON_SIGN_OUT.has(k)) keys.push(k)
-    }
-    keys.forEach((k) => localStorage.removeItem(k))
+    clearDevice(true)
     sessionStorage.clear()
   } catch { /* ignore */ }
   try {

@@ -7,7 +7,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'ห้องสมุดของน้องสมาย', {
+    self.registration.showNotification(data.title || 'ตารางเวร', {
       body: data.body || '',
       tag: data.tag || undefined,
       icon: '/icon-192.png',

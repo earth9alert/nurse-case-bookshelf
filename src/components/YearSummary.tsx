@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icon'
-import { addDays, baht, computeMonthPay, dayKey, type ExtrasMap, type PaySettings, type ShiftMap } from '../utils/shifts'
+import { addDays, baht, computeMonthPay, dayKey, hoursText, isBlankPay, type ExtrasMap, type PaySettings, type ShiftMap } from '../utils/shifts'
 import type { CaseOption } from './DayCasesPicker'
 
 function monthKeys(year: number, month: number): string[] {
@@ -10,13 +10,15 @@ function monthKeys(year: number, month: number): string[] {
   return out
 }
 
-/** A year at a glance: hours and pay per month, and which cases were scrubbed in most */
-export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
+const NO_CASES: CaseOption[] = []
+
+/** A year at a glance: hours and pay per month, and which cases were scrubbed in most (none for a roster on its own) */
+export function YearSummary({ shifts, extras, pay, caseOptions = NO_CASES, onOpenCase }: {
   shifts: ShiftMap
   extras: ExtrasMap
   pay: PaySettings
-  caseOptions: CaseOption[]
-  onOpenCase: (id: string) => void
+  caseOptions?: CaseOption[]
+  onOpenCase?: (id: string) => void
 }) {
   const now = new Date()
   const currentYear = now.getFullYear()
@@ -43,7 +45,10 @@ export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
     }),
     { hours: 0, otHours: 0, money: 0, afternoon: 0, night: 0, otCases: 0, off: 0 },
   )
-  const maxMoney = Math.max(1, ...filled.map((x) => x.pay.total))
+  /** No rates put in: the bars show the hours instead */
+  const noPay = isBlankPay(pay)
+  const size = (p: { total: number; hours: number }) => (noPay ? p.hours : p.total)
+  const biggest = Math.max(1, ...filled.map((x) => size(x.pay)))
 
   const caseCounts = useMemo(() => {
     const byId = new Map(caseOptions.map((c) => [c.id, c]))
@@ -81,15 +86,17 @@ export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
         ) : (
           <>
             <dl className="year-totals">
-              <div><dt>รายได้รวม (ประมาณ)</dt><dd>{baht(totals.money)}</dd></div>
-              <div><dt>ชั่วโมงรวม</dt><dd>{totals.hours.toLocaleString('th-TH')} ชม.</dd></div>
-              <div><dt>OT ชั่วโมง</dt><dd>{totals.otHours.toLocaleString('th-TH')} ชม.</dd></div>
+              {!noPay && <div><dt>รายได้รวม (ประมาณ)</dt><dd>{baht(totals.money)}</dd></div>}
+              <div><dt>ชั่วโมงรวม</dt><dd>{hoursText(totals.hours)} ชม.</dd></div>
+              <div><dt>OT ชั่วโมง</dt><dd>{hoursText(totals.otHours)} ชม.</dd></div>
               <div><dt>เวรบ่าย · ดึก</dt><dd>{totals.afternoon} · {totals.night}</dd></div>
               <div><dt>OT case</dt><dd>{totals.otCases} เคส</dd></div>
               <div><dt>วัน OFF</dt><dd>{totals.off} วัน</dd></div>
             </dl>
             <p className="shifts__section-hint">
-              เฉลี่ย {baht(Math.round(totals.money / filled.length))} ต่อเดือน จาก {filled.length} เดือนที่มีเวร · ยังไม่หักภาษี/ประกันสังคม
+              {noPay
+                ? `เฉลี่ย ${hoursText(totals.hours / filled.length)} ชม. ต่อเดือน จาก ${filled.length} เดือนที่มีเวร`
+                : `เฉลี่ย ${baht(Math.round(totals.money / filled.length))} ต่อเดือน จาก ${filled.length} เดือนที่มีเวร · ยังไม่หักภาษี/ประกันสังคม`}
             </p>
           </>
         )}
@@ -108,15 +115,15 @@ export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
                   {x.hasData && (
                     <span
                       className={`year-bars__fill${x.isFuture ? ' is-plan' : ''}`}
-                      style={{ width: `${Math.max(4, (x.pay.total / maxMoney) * 100)}%` }}
+                      style={{ width: `${Math.max(4, (size(x.pay) / biggest) * 100)}%` }}
                     />
                   )}
                 </span>
                 <span className="year-bars__value">
                   {x.hasData ? (
                     <>
-                      <strong>{baht(x.pay.total)}</strong>
-                      <small>{x.pay.hours} ชม.{x.pay.otHours ? ` · OT ${x.pay.otHours}` : ''}</small>
+                      {!noPay && <strong>{baht(x.pay.total)}</strong>}
+                      <small>{hoursText(x.pay.hours)} ชม.{x.pay.otHours ? ` · OT ${hoursText(x.pay.otHours)}` : ''}</small>
                     </>
                   ) : '–'}
                 </span>
@@ -127,7 +134,7 @@ export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
         </section>
       )}
 
-      <section className="shifts__panel" aria-label="เคสที่เข้า">
+      {onOpenCase && <section className="shifts__panel" aria-label="เคสที่เข้า">
         <h2>เคสที่เข้าในปีนี้</h2>
         {caseCounts.length === 0 ? (
           <p className="shifts__section-hint">ยังไม่ได้จดเคส — แตะวันที่ในตารางเวร แล้วเพิ่ม "เคสที่เข้าวันนี้"</p>
@@ -149,7 +156,7 @@ export function YearSummary({ shifts, extras, pay, caseOptions, onOpenCase }: {
             )}
           </>
         )}
-      </section>
+      </section>}
     </main>
   )
 }

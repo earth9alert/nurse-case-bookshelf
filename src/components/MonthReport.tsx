@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import {
-  addDays, baht, computeMonthPay, dayKey, formatMinutes, LEAVE_BY_ID, LEAVE_TYPES, leaveDays, otMinutes,
+  addDays, baht, computeMonthPay, dayKey, formatMinutes, hoursText, isBlankPay, LEAVE_BY_ID, LEAVE_TYPES, leaveDays, otMinutes,
   SHIFT_BY_CODE, shiftHours, shiftOn, swapLabel, teamLabel,
   type ExtrasMap, type Profile, type ShiftMap, type ShiftSettings,
   STANDBYS, standbyNotes,
@@ -44,7 +44,9 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
     return out
   }, [month])
   const keys = useMemo(() => days.map(dayKey), [days])
-  const summary = useMemo(() => computeMonthPay(keys, shifts, extras, pay), [keys, shifts, extras, pay])
+  // settings.times: the hours of the shifts are counted in (utils/shifts → applyShiftTimes)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const summary = useMemo(() => computeMonthPay(keys, shifts, extras, pay), [keys, shifts, extras, pay, settings.times])
   const leave = leaveDays(shifts, extras, month, new Date(month.getFullYear(), month.getMonth() + 1, 1))
   const otTotalMinutes = keys.reduce(
     (sum, k) => sum + (extras[k]?.otLog ?? []).reduce((s, e) => s + (otMinutes(e) ?? 0), 0),
@@ -54,8 +56,8 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
   const rate = (n: number) => n.toLocaleString('th-TH')
   const r = summary.rates
   const payRows = [
-    { label: `เงินเดือน (${summary.baseHours} ชม.)`, amount: summary.base },
-    { label: `OT ชั่วโมงที่เกิน ${summary.otHours} ชม. × ${rate(r.otHourly)}`, amount: summary.otHoursPay },
+    { label: `เงินเดือน (${hoursText(summary.baseHours)} ชม.)`, amount: summary.base },
+    { label: `OT ชั่วโมงที่เกิน ${hoursText(summary.otHours)} ชม. × ${rate(r.otHourly)}`, amount: summary.otHoursPay },
     { label: `เพิ่มเวรบ่าย ${summary.counts.afternoon} เวร × ${rate(r.afternoonBonus)}`, amount: summary.afternoonPay },
     { label: `เพิ่มเวรดึก ${summary.counts.night} เวร × ${rate(r.nightBonus)}`, amount: summary.nightPay },
     { label: `OT case ${summary.otCases} เคส × ${rate(r.otCaseRate)}`, amount: summary.otCasePay },
@@ -172,7 +174,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                             ? ex?.leave ? LEAVE_BY_ID[ex.leave].label : 'OFF'
                             : work.map((c) => `${SHIFT_BY_CODE[c].label} ${shiftOn(c, ex).time}`).join(', ')}
                         </td>
-                        <td className="report-doc__num">{hours || ''}</td>
+                        <td className="report-doc__num">{hours ? hoursText(hours) : ''}</td>
                         <td>
                           {ex?.ot ? (
                             <>
@@ -201,7 +203,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                 <h2>สรุป</h2>
                 <ul>
                   <li>เวรเช้า {summary.counts.morning} · บ่าย {summary.counts.afternoon} · ดึก {summary.counts.night} · OFF {summary.counts.off} วัน · ทำงาน {summary.workDays} วัน</li>
-                  <li>ชั่วโมงรวม {summary.hours} ชม. (เกณฑ์ {summary.baseHours} ชม.){summary.otHours ? ` · เกิน ${summary.otHours} ชม.` : ''}</li>
+                  <li>ชั่วโมงรวม {hoursText(summary.hours)} ชม. (เกณฑ์ {hoursText(summary.baseHours)} ชม.){summary.otHours ? ` · เกิน ${hoursText(summary.otHours)} ชม.` : ''}</li>
                   <li>OT case {summary.otCases} เคส{otTotalMinutes ? ` · รวมเวลาที่จดไว้ ${formatMinutes(otTotalMinutes)}` : ''}</li>
                   {LEAVE_TYPES.some((l) => leave[l.id].length) && (
                     <li>วันลา: {LEAVE_TYPES.filter((l) => leave[l.id].length).map((l) => `${l.label} ${leave[l.id].length} วัน`).join(' · ')}</li>
@@ -209,7 +211,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                 </ul>
               </div>
 
-              <div className="report-doc__block">
+              {!isBlankPay(pay) && <div className="report-doc__block">
                 <h2>ค่าตอบแทน (ประมาณการ)</h2>
                 <table className="report-doc__pay">
                   <tbody>
@@ -226,7 +228,7 @@ export function MonthReport({ month, shifts, extras, settings, onChangeMonth, on
                   </tbody>
                 </table>
                 <p className="report-doc__note">ยังไม่หักภาษีและประกันสังคม</p>
-              </div>
+              </div>}
 
               <div className="report-doc__block report-doc__sign">
                 <div>

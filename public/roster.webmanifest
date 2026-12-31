@@ -1,0 +1,18 @@
+{
+  "id": "/?app=roster",
+  "name": "ตารางเวร",
+  "short_name": "ตารางเวร",
+  "description": "ลงเวร คิดเงิน และนับวันลา",
+  "start_url": "/?app=roster",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#f4f6f9",
+  "background_color": "#f4f6f9",
+  "lang": "th",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

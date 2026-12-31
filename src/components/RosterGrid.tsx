@@ -217,7 +217,7 @@ export function RosterHolidays({ monthKeys }: { monthKeys: string[] }) {
 }
 
 /** What the marks on a day mean, for the ones that are not words */
-export function RosterKey() {
+export function RosterKey({ cases }: { cases: boolean }) {
   return (
     <details className="shifts__legend-box">
       <summary>ความหมายของสัญลักษณ์</summary>
@@ -230,7 +230,7 @@ export function RosterKey() {
         {PM_DUTIES.map((d) => (
           <div key={d.id}><dt className="roster-mark--duty"><Icon name={d.icon} size={15} /></dt><dd>เวรบ่าย {d.label}</dd></div>
         ))}
-        <div><dt className="roster-mark--case">2 เคส</dt><dd>เคสที่เข้าวันนั้น</dd></div>
+        {cases && <div><dt className="roster-mark--case">2 เคส</dt><dd>เคสที่เข้าวันนั้น</dd></div>}
         <div><dt className="roster-mark--swap"><Icon name="swap" size={15} /></dt><dd>แลกเวร</dd></div>
         <div><dt><Icon name="clock" size={14} /></dt><dd>ลงเวรไม่ตรงเวลาปกติ</dd></div>
         <div><dt className="roster-mark--holiday">13</dt><dd>วันหยุดราชการ</dd></div>

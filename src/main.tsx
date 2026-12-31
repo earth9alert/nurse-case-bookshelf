@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+import { AccountApp } from './AccountApp.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { PinGate } from './components/PinLock.tsx'
 import { AuthGate } from './components/AuthGate.tsx'
@@ -67,7 +67,7 @@ createRoot(rootEl).render(
     <ErrorBoundary>
       <AuthGate>
         <PinGate>
-          <App />
+          <AccountApp />
         </PinGate>
       </AuthGate>
     </ErrorBoundary>

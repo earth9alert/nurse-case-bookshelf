@@ -8,7 +8,7 @@ import {
 const leadLabel = (m: number) => (m === 0 ? 'ไม่เตือนก่อนเวร' : m % 60 === 0 ? `${m / 60} ชม. ก่อนเวร` : m > 60 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที ก่อนเวร` : `${m} นาที ก่อนเวร`)
 
 /** Turning shift reminders (push notifications) on for this device */
-export function ShiftReminders() {
+export function ShiftReminders({ cases }: { cases: boolean }) {
   const [support, setSupport] = useState<PushSupport | null>(null)
   const [on, setOn] = useState(false)
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDERS)
@@ -82,7 +82,7 @@ export function ShiftReminders() {
             </label>
             <label className="reminders__check">
               <input type="checkbox" checked={prefs.evening} disabled={busy} onChange={(e) => change({ ...prefs, evening: e.target.checked })} />
-              <span>เตือนตอน 20.00 ของคืนก่อนเวรเช้าหรือบ่าย พร้อมเคสที่จะเข้า</span>
+              <span>เตือนตอน 20.00 ของคืนก่อนเวรเช้าหรือบ่าย{cases && ' พร้อมเคสที่จะเข้า'}</span>
             </label>
           </div>
           <div className="reminders__actions">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  cleanExtras, loadExtras, loadSettings, loadShifts, parseExtrasMap, parseSettings, parseShiftMap,
+  applyShiftTimes, BLANK_PAY, cleanExtras, loadExtras, loadSettings, loadShifts, parseExtrasMap, parseSettings, parseShiftMap,
   sameExtras, saveExtras, saveSettings, saveShifts, sortCodes, withDays,
   EXTRAS_STORAGE_KEY, SETTINGS_STORAGE_KEY, SHIFTS_STORAGE_KEY,
   type DayExtras, type DayRecords, type ExtrasMap, type ShiftCode, type ShiftMap, type ShiftSettings,
@@ -8,8 +8,9 @@ import {
 import {
   downloadShiftSettings,
   downloadShiftsFromSupabase,
-  getAnonymousUserId,
+  isFriend,
   isSupabaseEnabled,
+  rosterOwnerId,
   saveShiftDaysToSupabase,
   uploadShiftSettings,
 } from './useSupabase'
@@ -56,6 +57,15 @@ function flag(key: string, on?: boolean): boolean {
 
 const sameCodes = (a?: ShiftCode[], b?: ShiftCode[]) => (a ?? []).join() === (b ?? []).join()
 
+/** Rates to start with: a friend's roster has none until they put theirs in */
+const blankPay = () => (isFriend() ? BLANK_PAY : undefined)
+
+/** The hours of the shifts come with the settings, and everything else is counted with them */
+function withTimes(s: ShiftSettings): ShiftSettings {
+  applyShiftTimes(s.times)
+  return s
+}
+
 interface Data {
   shifts: ShiftMap
   extras: ExtrasMap
@@ -63,8 +73,9 @@ interface Data {
 
 export function useShifts() {
   const cloud = isSupabaseEnabled()
+  // First: the extras are read against the usual end of each shift
+  const [settings, setSettingsState] = useState<ShiftSettings>(() => withTimes(loadSettings(blankPay())))
   const [data, setData] = useState<Data>(() => ({ shifts: loadShifts(), extras: loadExtras() }))
-  const [settings, setSettingsState] = useState<ShiftSettings>(loadSettings)
   const [syncStatus, setSyncStatus] = useState<ShiftSyncStatus>(cloud ? 'loading' : 'local')
 
   const dataRef = useRef(data)
@@ -98,7 +109,7 @@ export function useShifts() {
     const hasData = (k: string) => Boolean(snap.shifts[k]?.length || snap.extras[k])
     const upserts = keys.filter(hasData).map((k) => ({ day: k, codes: snap.shifts[k] ?? [], extras: snap.extras[k] ?? {} }))
     const deletes = keys.filter((k) => !hasData(k))
-    const userId = getAnonymousUserId()
+    const userId = rosterOwnerId()
     const settingsSnap = settingsRef.current
     let result = await saveShiftDaysToSupabase(userId, upserts, deletes)
     if (result.ok && settingsDirty) result = await uploadShiftSettings(userId, settingsSnap)
@@ -139,7 +150,7 @@ export function useShifts() {
   /** Cloud copy, with what was changed here and not yet uploaded kept as it is on this device */
   const pull = useCallback(async () => {
     if (!cloud || pushing.current) return
-    const userId = getAnonymousUserId()
+    const userId = rosterOwnerId()
     const [result, settingsResult] = await Promise.all([downloadShiftsFromSupabase(userId), downloadShiftSettings(userId)])
     for (const r of [result, settingsResult]) {
       if (!r.ok) {
@@ -164,6 +175,13 @@ export function useShifts() {
       if (!settingsResult.data) flag(SETTINGS_PENDING_KEY, true)
     }
 
+    if (settingsResult.data && !flag(SETTINGS_PENDING_KEY)) {
+      const s = withTimes(parseSettings(settingsResult.data.data, blankPay()))
+      settingsRef.current = s
+      saveSettings(s)
+      setSettingsState(s)
+    }
+
     const remoteShifts = parseShiftMap(Object.fromEntries(result.data.map((r) => [r.day, r.codes])))
     const remoteExtras = parseExtrasMap(Object.fromEntries(result.data.map((r) => [r.day, r.extras])))
     const local = dataRef.current
@@ -174,13 +192,6 @@ export function useShifts() {
       else delete remoteExtras[k]
     }
     commit({ shifts: remoteShifts, extras: remoteExtras })
-
-    if (settingsResult.data && !flag(SETTINGS_PENDING_KEY)) {
-      const s = parseSettings(settingsResult.data.data)
-      settingsRef.current = s
-      saveSettings(s)
-      setSettingsState(s)
-    }
 
     if (pendingRef.current.size || flag(SETTINGS_PENDING_KEY)) void push()
     else {
@@ -214,7 +225,7 @@ export function useShifts() {
         dataRef.current = next
         setData(next)
       } else if (e.key === SETTINGS_STORAGE_KEY) {
-        const s = loadSettings()
+        const s = withTimes(loadSettings(blankPay()))
         settingsRef.current = s
         setSettingsState(s)
       } else if (e.key === PENDING_KEY) {
@@ -296,6 +307,7 @@ export function useShifts() {
   }, [update])
 
   const setSettings = useCallback((next: ShiftSettings) => {
+    withTimes(next)
     settingsRef.current = next
     saveSettings(next)
     setSettingsState(next)

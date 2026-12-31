@@ -37,6 +37,63 @@ export const shiftName = (code: ShiftCode) => (code === 'off' ? 'OFF' : `เว�
 
 export const shiftHours = (s: ShiftInfo) => s.end - s.start
 
+// ── Shift hours of another workplace ────────────────────────────────────────
+
+/** Start and end of each shift, in hours from midnight of its date */
+export type ShiftTimes = Record<WorkCode, { start: number; end: number }>
+
+const timesNow = () => Object.fromEntries(SHIFTS.map((s) => [s.code, { start: s.start, end: s.end }])) as ShiftTimes
+export const USUAL_TIMES: ShiftTimes = timesNow()
+
+/** Earliest and latest start of each shift, so เช้า stays a morning and ดึก a night (up to 05.00 of the next day) */
+const START_RANGE: Record<WorkCode, [number, number]> = { morning: [4, 12], afternoon: [11, 22], night: [17, 29] }
+const hourText = (h: number) => (h === 24 ? '24.00' : dotted(h))
+const goodTime = (code: WorkCode, start: number, end: number) =>
+  start >= START_RANGE[code][0] && start <= START_RANGE[code][1] && end > start && end - start <= MAX_SHIFT_HOURS
+
+/** The hours meant by two clock times ("16:00", "00:00"), or null when they don't fit that shift */
+export function timeFromClock(code: WorkCode, start: string, end: string): { start: number; end: number } | null {
+  if (!TIME_RE.test(start) || !TIME_RE.test(end)) return null
+  const hours = (t: string) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60
+  let from = hours(start), to = hours(end)
+  if (from < START_RANGE[code][0]) from += 24
+  while (to <= from) to += 24
+  return goodTime(code, from, to) ? { start: from, end: to } : null
+}
+
+/** What timeFromClock takes, said to the person filling it in */
+export const timeRule = (code: WorkCode) =>
+  `เวร${SHIFT_BY_CODE[code].label}เริ่มได้ระหว่าง ${START_RANGE[code].map(dotted).join('–')} และยาวไม่เกิน ${MAX_SHIFT_HOURS} ชม.`
+
+/** Saved hours, or undefined for the usual ones */
+export function parseTimes(raw: unknown): ShiftTimes | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const out = structuredClone(USUAL_TIMES)
+  for (const code of Object.keys(out) as WorkCode[]) {
+    const t = (raw as Record<string, { start?: unknown; end?: unknown } | undefined>)[code]
+    const { start, end } = { ...t }
+    if (typeof start === 'number' && typeof end === 'number' && goodTime(code, start, end)) out[code] = { start, end }
+  }
+  return out
+}
+
+/** A shift at those hours */
+export function shiftAt(code: WorkCode, times: ShiftTimes = USUAL_TIMES): ShiftInfo {
+  const { start, end } = times[code]
+  return { ...SHIFT_BY_CODE[code], start, end, time: `${hourText(start)}–${hourText(end)}` }
+}
+
+/**
+ * The hours every page counts with, from the account's settings. They change only for a friend who
+ * works other hours, together with the settings, so the pages draw again anyway.
+ */
+export function applyShiftTimes(times?: ShiftTimes): void {
+  for (const s of SHIFTS) Object.assign(s, shiftAt(s.code as WorkCode, times))
+}
+
+/** The hours in use, to edit */
+export const currentTimes = timesNow
+
 /** Date key → shifts worked that day, in เช้า · บ่าย · ดึก order */
 export type ShiftMap = Record<string, ShiftCode[]>
 
@@ -215,13 +272,21 @@ const isEmptyEntry = (e: OtEntry) => Object.keys(e).length === 0
 /** A shift may end at most this many hours after it starts */
 const MAX_SHIFT_HOURS = 16
 
-const toHHMM = (h: number) => {
+/** "07:00" for an hour mark (24 → "00:00") */
+export const toHHMM = (h: number) => {
   const m = Math.round(h * 60) % 1440
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 
 /** The usual end of a shift, as "HH:MM" ("00:00" for บ่าย) */
 export const usualEnd = (code: WorkCode) => toHHMM(SHIFT_BY_CODE[code].end)
+
+/** Quick choices for when a shift ended: the usual end first, then an hour or two off it */
+export const endChoices = (code: WorkCode) =>
+  ({ morning: [0, -1, -2], afternoon: [0, -1, 1], night: [0, 1, 2] })[code].map((d) => toHHMM(SHIFT_BY_CODE[code].end + d))
+
+/** Hours as shown: 8.333… reads 8.33 */
+export const hoursText = (h: number) => h.toLocaleString('th-TH', { maximumFractionDigits: 2 })
 
 /** Hour mark of an end time "HH:MM": the first one after the shift starts (บ่าย "00:00" → 24, "01:00" → 25) */
 export function endHourOf(code: WorkCode, time: string): number {
@@ -440,6 +505,26 @@ export const hoursFor = (pay: PaySettings, month: string) => pay.monthHours?.[mo
 /** Most hours a month can have (31 days × 24) */
 export const MAX_MONTH_HOURS = 744
 
+/** A friend's own roster starts with no rates: what one ward pays is not a guess for another */
+export const BLANK_PAY: PaySettings = {
+  baseSalary: 0, baseHours: 176, otHourly: 0, afternoonBonus: 0, nightBonus: 0, otCaseRate: 0, prRate: 0,
+  standbyRate: 0, standbyCallRate: 0, standbyPmRate: 0, standbyPmCallRate: 0,
+}
+
+/** No money figure was ever put in */
+export const isBlankPay = (pay: PaySettings) =>
+  RATE_KEYS.every((k) => k === 'baseHours' || (!pay[k] && !Object.values(pay.changes ?? {}).some((c) => c[k])))
+
+/** One rate for every month, earlier changes of it included */
+export function setRateForAll(pay: PaySettings, key: PayRate, value: number): PaySettings {
+  const { changes: old, ...rest } = pay
+  const changes = Object.fromEntries(Object.entries(old ?? {}).flatMap(([month, c]) => {
+    const { [key]: _gone, ...others } = c
+    return Object.keys(others).length ? [[month, others]] : []
+  }))
+  return { ...rest, [key]: value, ...(Object.keys(changes).length ? { changes } : {}) }
+}
+
 export const DEFAULT_PAY: PaySettings = {
   baseSalary: 25500,
   baseHours: 176,
@@ -482,6 +567,8 @@ export interface ShiftSettings {
   teams: Record<TeamId, string>
   leave: LeaveSettings
   profile: Profile
+  /** Shift hours, when they are not the usual ones; undefined until chosen */
+  times?: ShiftTimes
 }
 
 export const DEFAULT_SETTINGS: ShiftSettings = {
@@ -491,14 +578,16 @@ export const DEFAULT_SETTINGS: ShiftSettings = {
   profile: { name: '', unit: '' },
 }
 
-export function parseSettings(raw: unknown): ShiftSettings {
+/** `blank`: the rates to start with where none are saved */
+export function parseSettings(raw: unknown, blank: PaySettings = DEFAULT_PAY): ShiftSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as {
     pay?: Record<string, unknown>
     teams?: Record<string, unknown>
     leave?: Record<string, unknown>
     profile?: Record<string, unknown>
+    times?: unknown
   }
-  const pay: PaySettings = { ...DEFAULT_PAY }
+  const pay: PaySettings = { ...blank }
   const older = r.pay?.standbyPmRate === undefined
   const savedPay = older ? withAfternoonStandby(r.pay ?? {}) : r.pay!
   for (const k of Object.keys(DEFAULT_PAY) as PayRate[]) {
@@ -546,14 +635,15 @@ export function parseSettings(raw: unknown): ShiftSettings {
     const v = r.profile?.[k]
     if (typeof v === 'string') profile[k] = v.slice(0, 120)
   }
-  return { pay, teams, leave, profile }
+  const times = parseTimes(r.times)
+  return { pay, teams, leave, profile, ...(times ? { times } : {}) }
 }
 
-export function loadSettings(): ShiftSettings {
+export function loadSettings(blank?: PaySettings): ShiftSettings {
   try {
-    return parseSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'))
+    return parseSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'), blank)
   } catch {
-    return DEFAULT_SETTINGS
+    return parseSettings({}, blank)
   }
 }
 
@@ -601,7 +691,7 @@ export interface MonthPay {
 /** Local time a day's hour mark falls on; hours past 24 roll into the next day (ดึก ends 07.00 next day) */
 function atHour(key: string, hour: number): Date {
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, m - 1, d, hour)
+  return new Date(y, m - 1, d, 0, Math.round(hour * 60))
 }
 
 /**

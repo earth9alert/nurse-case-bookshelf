@@ -11,7 +11,7 @@ function utcStamp(d: Date): string {
 
 function atHour(key: string, hour: number): Date {
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, m - 1, d, hour)
+  return new Date(y, m - 1, d, 0, Math.round(hour * 60))
 }
 
 function escapeText(s: string): string {
