@@ -1,0 +1,331 @@
+/* ══════════ Tying a knot in 3D, a tab of the suture guide ══════════ */
+.knots {
+  --stage-top: #fdfefe;
+  --stage-low: #cfe0e6;
+  --short: #e2383f;
+  --long: #2f6fe0;
+  --rest: color-mix(in srgb, var(--text) 16%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+[data-theme='dark'] .knots {
+  --stage-top: #3a4d5b;
+  --stage-low: #18242d;
+  --short: #ff6b70;
+  --long: #6fa0ff;
+}
+
+.knots__pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.knots__pick button {
+  display: grid;
+  gap: 0.05rem;
+  align-content: center;
+  min-height: 54px;
+  padding: 0.4rem 0.3rem;
+  border: 0;
+  border-bottom: 3px solid var(--line, var(--border));
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.knots__pick strong { font-size: 0.98rem; }
+.knots__pick small { font-size: 0.78rem; }
+
+.knots__pick button[aria-checked='true'] {
+  border-bottom-color: var(--tool);
+  color: var(--text);
+}
+
+.knots__pick button.is-wrong[aria-checked='true'] { border-bottom-color: var(--short); }
+
+.knots__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+/* The picture stays in view while the steps are read */
+@media (min-height: 640px) {
+  .knots__top {
+    position: sticky;
+    z-index: 2;
+    top: calc(env(safe-area-inset-top) + 66px);
+    margin-top: -0.5rem;
+    padding-top: 0.5rem;
+    background: linear-gradient(var(--bg) calc(100% - 0.8rem), transparent);
+  }
+}
+
+.knot-stage {
+  position: relative;
+  height: clamp(230px, 38vh, 520px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(120% 90% at 50% 12%, var(--stage-top), var(--stage-low));
+}
+
+.knot-stage__view {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.knot-stage__view:active { cursor: grabbing; }
+
+.knot-stage__view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.knot-stage__key {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.knot-stage__key i {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--short);
+}
+
+.knot-stage__key i.is-long {
+  margin-left: 0.5rem;
+  background: var(--long);
+}
+
+.knot-stage__home {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(20, 40, 55, 0.2);
+  cursor: pointer;
+}
+
+.knots__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.knots__round,
+.knots__slow {
+  display: grid;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.knots__round:disabled { opacity: 0.35; cursor: default; }
+
+.knots__round.is-main {
+  background: var(--tool-strong, var(--tool));
+  color: #fff;
+}
+
+.knots__slow {
+  padding: 0 0.85rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.knots__slow[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tool) 22%, var(--surface));
+  color: color-mix(in srgb, var(--tool) 75%, var(--text));
+}
+
+/* The whole film as one line, with a gap where each step begins */
+.knots__time {
+  --at: 0;
+  --gap: var(--bg);
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  margin: 0 0.25rem;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.knots__time::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--stops, none), linear-gradient(to right, var(--tool) calc(var(--at) * 100%), var(--rest) 0);
+}
+
+.knots__time::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--tool) calc(var(--at) * 100%), var(--rest) 0);
+}
+
+.knots__time::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--tool);
+  appearance: none;
+}
+
+.knots__time::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--tool);
+}
+
+.knots__time:disabled { opacity: 0.45; }
+
+.knots__text {
+  display: grid;
+  align-content: start;
+  gap: 1.3rem;
+}
+
+.knots__text section { min-width: 0; }
+.knots__text p { margin: 0; }
+
+.knots__text h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.08rem;
+}
+
+.knots__now { min-height: 8.6rem; }
+
+.knots__now h2 { font-size: 1.22rem; }
+.knots__now.is-warn h2 { color: color-mix(in srgb, var(--short) 82%, var(--text)); }
+
+.knots__count {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.knots__compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin: 0.4rem 0 0.1rem;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--tool) 16%, var(--surface));
+  color: color-mix(in srgb, var(--tool) 75%, var(--text));
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.knots__list ol {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knots__list li button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.knots__list li button > span {
+  flex: none;
+  width: 1.4rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.knots__list li button.is-now {
+  background: color-mix(in srgb, var(--tool) 14%, transparent);
+  font-weight: 700;
+}
+
+.knots__list li button.is-warn { color: color-mix(in srgb, var(--short) 80%, var(--text)); }
+
+.knots__facts dl { margin: 0.3rem 0 0.8rem; }
+
+.knots__facts dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0.8rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.knots__facts dt { color: var(--text-muted); }
+
+.knots__facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.knots__facts dd .pose-from { font-weight: 400; }
+
+@media (min-width: 900px) {
+  .knots {
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 1rem 1.8rem;
+  }
+
+  .knots__pick,
+  .knots > .sutures__note { grid-column: 1 / -1; }
+
+  .knots__top { background: none; }
+  .knot-stage { height: clamp(360px, 60vh, 620px); }
+}

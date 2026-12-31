@@ -32,6 +32,8 @@ interface ShiftScheduleProps {
   caseOptions: CaseOption[]
   onOpenCase: (id: string) => void
   onOpenYear: () => void
+  /** The sleep plan of that day's night shift */
+  onOpenSleep: (night: string) => void
   /** Monthly report for HR / OT claims, for the month on display */
   onOpenReport: (month: Date) => void
   /** Names from the surgeon notes, suggested in the OT case log */
@@ -78,7 +80,7 @@ function fromKey(key: string): Date {
 
 export function ShiftSchedule({
   shifts, extras, settings, onSetDay, onRestoreDays, onToast, onToggleShift, onSetExtras, onSetSettings, syncStatus,
-  caseOptions, onOpenCase, onOpenYear, onOpenReport, surgeonNames,
+  caseOptions, onOpenCase, onOpenYear, onOpenReport, onOpenSleep, surgeonNames,
 }: ShiftScheduleProps) {
   const today = new Date()
   const todayKey = dayKey(today)
@@ -310,6 +312,7 @@ export function ShiftSchedule({
           caseOptions={caseOptions}
           surgeonNames={surgeonNames}
           onOpenCase={onOpenCase}
+          onOpenSleep={openKey >= dayKey(addDays(today, -1)) && openKey <= dayKey(addDays(today, 14)) ? () => onOpenSleep(openKey) : undefined}
           planned={openKey > todayKey}
           isToday={openKey === todayKey}
           onToggle={(code) => onToggleShift(openKey, code)}
@@ -343,6 +346,8 @@ interface DaySheetProps {
   caseOptions: CaseOption[]
   surgeonNames: string[]
   onOpenCase: (id: string) => void
+  /** Only for a day near enough to plan for */
+  onOpenSleep?: () => void
   planned: boolean
   isToday: boolean
   onToggle: (code: ShiftCode) => void
@@ -359,7 +364,7 @@ const backToDay = (opener: Element, sheet: HTMLElement) =>
   opener.matches('.roster-day') ? document.querySelector<HTMLElement>(`.roster-day[data-day="${sheet.dataset.day}"]`) : null
 
 /** Bottom sheet for one day: big toggles for each shift, and next/previous day to fill fast */
-function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptions, surgeonNames, onOpenCase, planned, isToday, onToggle, onSetExtras, onClear, onUndoClear, onMove, onClose }: DaySheetProps) {
+function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptions, surgeonNames, onOpenCase, onOpenSleep, planned, isToday, onToggle, onSetExtras, onClear, onUndoClear, onMove, onClose }: DaySheetProps) {
   const date = fromKey(dateKey)
   const pay = ratesFor(paySettings, dateKey.slice(0, 7))
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -467,6 +472,16 @@ function DaySheet({ dateKey, codes, extras, pay: paySettings, stretch, caseOptio
           </div>
 
           <div className="day-sheet__extras">
+            {codes.includes('night') && onOpenSleep && (
+              <button type="button" className="day-sheet__more" onClick={onOpenSleep}>
+                <span>
+                  <strong>แผนนอนของคืนนี้</strong>
+                  <small>เวลางีบ กาแฟแก้วสุดท้าย และเวลานอน</small>
+                </span>
+                <Icon name="chevronRight" size={20} />
+              </button>
+            )}
+
             {codes.includes('afternoon') && (
               <div className="day-extra">
                 <span className="day-extra__title"><strong>หน้าที่เวรบ่าย</strong><small>เลือกได้ทั้งสองอย่าง</small></span>

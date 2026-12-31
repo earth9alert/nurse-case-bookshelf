@@ -278,6 +278,32 @@ export function ToolArt({ tool, size = 40 }: { tool: ToolId; size?: number }) {
         <path d="M11.6 19 Q9 25 10.4 31" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="1.8" strokeLinecap="round" />
       </>
     ),
+    mayo: (
+      <>
+        <path d="M24 23 V40 M24 40 H37" stroke="#7e8a96" strokeWidth="3" strokeLinecap="round" />
+        <path d="M13 41.5 H38" stroke="#5d6873" strokeWidth="3" strokeLinecap="round" />
+        {lit('M7 17 H41 Q43 17 43 19 L42 25 Q41.6 27 39.6 27 H8.4 Q6.4 27 6 25 L5 19 Q5 17 7 17Z', '#3f9fae', '#1f6b79')}
+        <path d="M6 21.6 Q12 24.4 18 21.6 T30 21.6 T42.4 21.6" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.2" />
+        <circle cx="13" cy="14.6" r="2.3" fill="none" stroke="#b9c4cd" strokeWidth="1.6" />
+        <circle cx="19" cy="14.6" r="2.3" fill="none" stroke="#b9c4cd" strokeWidth="1.6" />
+        <path d="M13.8 12.4 L17.4 4.6 M18.2 12.4 L14.6 4.6" stroke="#d3dbe1" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M27 16.4 V9.4" stroke="#b9c4cd" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M25.9 9.6 V5.2 Q28.8 5.6 28.2 9.6Z" fill="#e4eaee" />
+        {lit('M32.4 11 H39.4 Q40.4 11 40.4 12 V17 H31.4 V12 Q31.4 11 32.4 11Z', '#fff', '#d6dde2')}
+      </>
+    ),
+    sleep: (
+      <>
+        {lit('M9 6 H39 Q43 6 43 10 V38 Q43 42 39 42 H9 Q5 42 5 38 V10 Q5 6 9 6Z', '#3b4294', '#272c69')}
+        <path d="M35.6 11.4 A7.4 7.4 0 1 0 38.6 22.2 A6.1 6.1 0 1 1 35.6 11.4Z" fill="#ffe2a3" />
+        <circle cx="13" cy="13.5" r="1" fill="#fff" />
+        <circle cx="20.4" cy="10.8" r="0.7" fill="#fff" opacity="0.8" />
+        <circle cx="17.6" cy="19" r="0.7" fill="#fff" opacity="0.8" />
+        {lit('M9 26.5 Q9 23.6 12 23.6 H19 Q22 23.6 22 26.5 V31 H9Z', '#fff', '#c9cdf0')}
+        {lit('M9 30.4 Q9 28.6 11 28.6 H35 Q39.6 28.6 39.6 33 V37.4 H9Z', '#8f97ea', '#6a72c9')}
+        <path d="M9 24 V41 M39.6 33 V41" stroke="#e8c48f" strokeWidth="2.4" strokeLinecap="round" />
+      </>
+    ),
     handover: (
       <>
         {lit('M10 9 Q10 7 12 7 H36 Q38 7 38 9 V41 Q38 43 36 43 H12 Q10 43 10 41Z', '#8a6a45', '#5f4628')}

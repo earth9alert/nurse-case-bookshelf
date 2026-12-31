@@ -1,11 +1,15 @@
 import { BODY_PARTS, SYSTEM_BY_ID } from '../data/anatomy'
 import { LOOP_SCENARIOS } from '../data/colon'
+import { KNOTS, THROW_COUNTS } from '../data/knots'
 import { NEEDLE_CODES, NEEDLE_POINTS, NEEDLE_SHAPES, SUTURES, SUTURE_SIZES } from '../data/sutures'
 import { POSITIONS } from '../data/positions'
+import { TRAY } from '../data/tray'
 import { searchDoc, type SearchDoc } from './search'
 
 /** The result that opens the needle tab of the suture guide */
 export const NEEDLES_ID = 'needles'
+/** The one that opens the knots */
+export const KNOTS_ID = 'knots'
 
 /**
  * The built-in guides for the home search box. Their texts are large, so this file is fetched
@@ -28,6 +32,17 @@ export const guideDocs: SearchDoc[] = [
       { label: 'รหัสเข็ม', facts: NEEDLE_CODES }, { label: 'เบอร์ไหม', facts: SUTURE_SIZES },
     ].flatMap(({ label, facts }) => facts.map((f) => ({ label, text: `${f.name} · ${f.detail}` }))),
   }),
+  searchDoc({
+    kind: 'suture', id: KNOTS_ID, title: 'ผูกปมไหม 3 มิติ', subtitle: KNOTS.map((k) => k.name).join(' · '), words: 'knot tie ผูกไหม ผูกปม instrument tie throw',
+    fields: [
+      ...KNOTS.map((k) => ({ label: `${k.thai} (${k.name})`, text: k.about })),
+      { label: 'ผูกกี่ครั้ง', text: THROW_COUNTS.map((c) => `${c.what} ${c.count}`).join(' · ') },
+    ],
+  }),
+  ...TRAY.map((t) => searchDoc({
+    kind: 'table', id: t.id, title: t.name, subtitle: t.call ?? t.use, words: 'instrument เครื่องมือ',
+    fields: [{ label: 'ใช้ทำอะไร', text: t.use }, { label: 'ดูตรงไหน', text: t.mark }],
+  })),
   ...POSITIONS.map((p) => searchDoc({
     kind: 'position', id: p.id, title: p.name, subtitle: p.en, words: `${p.short} position ท่า`,
     fields: [

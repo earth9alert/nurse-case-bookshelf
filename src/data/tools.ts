@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 
 export type ToolId =
   | 'count' | 'instruments' | 'surgeons' | 'license' | 'anatomy' | 'workout' | 'money' | 'year'
-  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions'
+  | 'shifts' | 'weather' | 'report' | 'scope' | 'safety' | 'prep' | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions' | 'sleep' | 'mayo'
 
 /** Each tool's colour, taken from its picture: tints its tile, its page and its empty state */
 export const TOOL_TONE: Record<ToolId, string> = {
@@ -25,6 +25,8 @@ export const TOOL_TONE: Record<ToolId, string> = {
   handover: '#4f8a3c',
   aquarium: '#1f86ab',
   positions: '#2c8496',
+  sleep: '#4f58b8',
+  mayo: '#23808f',
 }
 
 /** Sets --tool for one tool's tile or page */
@@ -48,6 +50,7 @@ export const HOME_TOOLS: ToolInfo[] = [
   { id: 'handover', label: 'ส่งเวร', name: 'โน้ตส่งเวร', words: 'handover รับเวร งานค้าง' },
   { id: 'count', label: 'นับของ', name: 'นับของ', words: 'count gauze swab ผ้าซับ เข็ม เครื่องมือ' },
   { id: 'instruments', label: 'เซ็ตเครื่องมือ', name: 'เซ็ตเครื่องมือ', words: 'instrument set เซต ถาด tray' },
+  { id: 'mayo', label: 'โต๊ะเครื่องมือ', name: 'โต๊ะเครื่องมือ 3 มิติ', words: 'mayo stand back table จัดโต๊ะ ส่งเครื่องมือ หยิบเครื่องมือ instrument scrub ทาย เกม ฝึก' },
   { id: 'surgeons', label: 'โน้ตหมอ', name: 'โน้ตหมอ', words: 'surgeon ศัลยแพทย์ ถุงมือ preference' },
   { id: 'sutures', label: 'ไหมและเข็ม', name: 'คู่มือไหมและเข็ม', words: 'suture needle ไหมเย็บ เบอร์ไหม' },
   { id: 'positions', label: 'จัดท่า', name: 'จัดท่าผู้ป่วย 3 มิติ', words: 'position positioning ท่าผ่าตัด นอนหงาย คว่ำ ตะแคง ขาหยั่ง จุดกดทับ pressure supine prone lateral lithotomy trendelenburg' },
@@ -63,6 +66,7 @@ export const HOME_TOOLS: ToolInfo[] = [
 /** Reached from a card on the home screen or from another page */
 export const MORE_TOOLS: ToolInfo[] = [
   { id: 'shifts', label: 'ตารางเวร', name: 'ตารางเวร', words: 'roster shift ปฏิทิน เวรเช้า เวรบ่าย เวรดึก ot แจ้งเตือน' },
+  { id: 'sleep', label: 'แผนนอน', name: 'แผนนอนรอบเวรดึก', words: 'sleep nap งีบ นอน หลับ เวรดึก กาแฟ เสียงฝน เสียงคลื่น เสียงกล่อมนอน' },
   { id: 'weather', label: 'อากาศ', name: 'พยากรณ์อากาศ', words: 'weather ฝน ฝุ่น pm2.5 แดด' },
   { id: 'aquarium', label: 'ตู้ปลา', name: 'ตู้ปลา', words: 'aquarium fish tank เลี้ยงปลา ให้อาหารปลา เกม เล่น พัก' },
   { id: 'report', label: 'ใบเบิก OT', name: 'ใบสรุปเบิก OT', words: 'report ค่าเวร เบิกเงิน พิมพ์' },

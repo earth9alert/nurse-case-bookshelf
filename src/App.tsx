@@ -77,6 +77,9 @@ import './styles/tools.css'
 import './styles/weather.css'
 import './styles/money.css'
 import './styles/aquarium.css'
+import './styles/sleep.css'
+import './styles/knots.css'
+import './styles/tray.css'
 import './styles/positions.css'
 import './styles/anatomy.css'
 import './styles/art.css'
@@ -94,7 +97,9 @@ import { NEW_CASE, listDrafts, loadDraft } from './utils/caseDraft'
 import { matchesWords, queryWords, type SearchHit } from './utils/search'
 import type { SystemId } from './data/anatomy'
 import { RecheckPill } from './components/RecheckPill'
+import { SoundPill } from './components/SoundPill'
 import { POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes } from './utils/positionNotes'
+import { isModel, parseTable, TABLE_DOC_KEY, TABLE_STORAGE_KEY } from './utils/table'
 import { ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes } from './utils/anatomyNotes'
 import { SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, mergeScopeLog, parseScopeLog } from './data/scopeLog'
 
@@ -119,20 +124,22 @@ const SutureGuide = lazyPage(() => import('./components/SutureGuide').then((m) =
 const PositionGuide = lazyPage(() => import('./components/PositionGuide').then((m) => m.PositionGuide))
 const ExperienceLog = lazyPage(() => import('./components/ExperienceLog').then((m) => m.ExperienceLog))
 const HandoverNotes = lazyPage(() => import('./components/HandoverNotes').then((m) => m.HandoverNotes))
+const TablePage = lazyPage(() => import('./components/TablePage').then((m) => m.TablePage))
+const SleepPage = lazyPage(() => import('./components/SleepPage').then((m) => m.SleepPage))
 const AquariumPage = lazyPage(() => import('./components/AquariumPage').then((m) => m.AquariumPage))
 /** Fetch order: the tools on the home screen first, the editors last */
 const PRELOAD_PAGES = [
-  CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, PositionGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, SurgeonNotes, LicenseTracker, WorkoutPlanner,
-  MoneyPage, WeatherPage, AquariumPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
+  CasePrep, SafetyChecklist, HandoverNotes, SutureGuide, PositionGuide, ExperienceLog, ScopeHelper, AnatomyPage, CountSheet, InstrumentSets, TablePage, SurgeonNotes, LicenseTracker, WorkoutPlanner,
+  MoneyPage, SleepPage, WeatherPage, AquariumPage, YearSummary, MonthReport, CaseEditor, CategoryEditor, CasePrintView,
 ]
 
 type View =
   | 'lobby' | 'room' | 'read' | 'edit' | 'editCategory' | 'print' | 'shifts' | 'year' | 'surgeons' | 'count' | 'report'
   | 'instruments' | 'license' | 'workout' | 'weather' | 'money' | 'anatomy' | 'scope' | 'safety' | 'prep'
-  | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions'
+  | 'sutures' | 'experience' | 'handover' | 'aquarium' | 'positions' | 'sleep' | 'mayo'
 
 /** Screens that just go back on Escape */
-const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover', 'aquarium', 'positions']
+const ESCAPE_BACK: View[] = ['room', 'print', 'shifts', 'year', 'surgeons', 'count', 'report', 'instruments', 'license', 'workout', 'weather', 'money', 'anatomy', 'scope', 'safety', 'prep', 'sutures', 'experience', 'handover', 'aquarium', 'positions', 'sleep', 'mayo']
 
 /** Full-screen work: no bottom bar */
 const NO_NAV: View[] = ['read', 'edit', 'editCategory', 'print']
@@ -158,6 +165,8 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   handover: 'ส่งเวร',
   aquarium: 'ตู้ปลา',
   positions: 'จัดท่าผู้ป่วย',
+  sleep: 'แผนนอน',
+  mayo: 'โต๊ะเครื่องมือ',
 }
 
 /** The picture and colour each tool screen wears */
@@ -165,7 +174,7 @@ const VIEW_TOOL: Partial<Record<View, ToolId>> = {
   shifts: 'shifts', year: 'year', surgeons: 'surgeons', count: 'count', report: 'report',
   instruments: 'instruments', license: 'license', workout: 'workout', weather: 'weather',
   money: 'money', anatomy: 'anatomy', scope: 'scope', safety: 'safety', prep: 'prep',
-  sutures: 'sutures', experience: 'experience', handover: 'handover', aquarium: 'aquarium', positions: 'positions',
+  sutures: 'sutures', experience: 'experience', handover: 'handover', aquarium: 'aquarium', positions: 'positions', sleep: 'sleep', mayo: 'mayo',
 }
 type SortMode = 'manual' | 'updated' | 'title'
 
@@ -271,6 +280,8 @@ function App() {
     useCloudDoc(ANATOMY_NOTES_DOC_KEY, ANATOMY_NOTES_STORAGE_KEY, parseAnatomyNotes, true)
   const { value: positionNotes, update: updatePositionNotes } =
     useCloudDoc(POSITION_NOTES_DOC_KEY, POSITION_NOTES_STORAGE_KEY, parsePositionNotes, true)
+  const { value: table, update: updateTable, status: tableStatus } =
+    useCloudDoc(TABLE_DOC_KEY, TABLE_STORAGE_KEY, parseTable, true)
   const { value: scopeLog, update: updateScopeLog, status: scopeLogStatus } =
     useCloudDoc(SCOPE_LOG_DOC_KEY, SCOPE_LOG_KEY, parseScopeLog, true, mergeScopeLog)
   const [moneyMonth, setMoneyMonth] = useState<Date | undefined>()
@@ -615,6 +626,7 @@ function App() {
       case 'instruments': return openInstruments(doc.id)
       case 'suture': return navigate('sutures', doc.id)
       case 'position': return navigate('positions', doc.id)
+      case 'table': return navigate('mayo', doc.id)
       case 'anatomy':
         setAnatomyStart(undefined)
         return navigate('anatomy', doc.id)
@@ -785,6 +797,8 @@ function App() {
       case 'safety': return 'ตามแบบ WHO'
       case 'sutures': return 'ชนิด เบอร์ เข็ม'
       case 'positions': return 'จุดกดทับ และวิธีรอง'
+      case 'sleep': return 'งีบ นอน และกาแฟ'
+      case 'mayo': return 'จัดโต๊ะ และฝึกส่งเครื่องมือ'
       case 'experience': return `${experience.entries.length} เคส`
       case 'handover': return 'งานค้าง ของ เครื่อง'
       case 'aquarium': return aquarium.fish.length ? `ปลา ${aquarium.fish.length} ตัว` : 'ยังไม่มีปลา'
@@ -973,6 +987,8 @@ function App() {
                     onOpenCase={openCaseById}
                     onStudyCases={(ids, title) => openStudy(cases.filter((c) => ids.includes(c.id)), title)}
                     onPrep={(date) => { setPrepDay(dayKey(date)); navigate('prep') }}
+                    ride={weather.settings.ride}
+                    onOpenSleep={(night) => navigate('sleep', night)}
                   />
 
                   {aquarium.home && <AquariumCard doc={aquarium} onChange={updateAquarium} onOpen={() => navigate('aquarium')} />}
@@ -1159,6 +1175,7 @@ function App() {
           caseOptions={caseOptions}
           onOpenCase={openCaseById}
           onOpenYear={() => navigate('year')}
+          onOpenSleep={(night) => navigate('sleep', night)}
           onOpenReport={(m) => {
             setReportMonth(m)
             navigate('report')
@@ -1231,6 +1248,7 @@ function App() {
             onOpenCase={openCaseById}
             onStudy={openInstrumentQuiz}
             onCount={(set) => openCount(set.name.trim() || 'เซ็ตเครื่องมือ', countItemsFrom([set]))}
+            onPractice={(set) => navigate('mayo', set.id)}
             initialOpenId={openId}
           />
         )}
@@ -1249,6 +1267,19 @@ function App() {
           />
         )}
         {view === 'aquarium' && <AquariumPage doc={aquarium} status={aquariumStatus} onChange={updateAquarium} />}
+        {view === 'mayo' && (
+          <TablePage doc={table} status={tableStatus} onChange={updateTable} sets={instrumentSets} initialSetId={isModel(openId) ? undefined : openId} initialItem={isModel(openId) ? openId : undefined} />
+        )}
+        {view === 'sleep' && (
+          <SleepPage
+            shifts={shifts}
+            extras={shiftExtras}
+            ride={weather.settings.ride}
+            onRide={(ride) => weather.setSettings({ ...weather.settings, ride })}
+            onOpenSchedule={() => navigate('shifts')}
+            initialNight={openId}
+          />
+        )}
         {view === 'weather' && <WeatherPage weather={weather} shifts={shifts} />}
         {view === 'anatomy' && (
           <AnatomyPage
@@ -1337,6 +1368,7 @@ function App() {
       {showNav && <BottomNav current={currentTab} onSelect={selectTab} />}
       {toolsOpen && <ToolsSheet onClose={closeTools} onOpen={(id) => { closeTools(); openTool(id, switchTo) }} />}
 
+      <SoundPill away={view !== 'sleep'} />
       <RecheckPill away={view !== 'positions'} onOpen={(id) => navigate('positions', id)} />
       <Toast toast={toast} onDismiss={dismissToast} />
 

@@ -10,6 +10,7 @@ import {
   isBlankItem, isBlankSet, matchesSet, newInstrument, newSet, parseItemLines, starterSet,
   type Instrument, type InstrumentSet,
 } from '../utils/instruments'
+import { LEAST, modelsIn } from '../utils/tray'
 
 /** Instrument photos don't need full resolution; smaller files also sync faster */
 const PHOTO_WIDTH = 1000
@@ -18,7 +19,7 @@ const quizCount = (sets: InstrumentSet[]) =>
   sets.reduce((n, s) => n + s.items.reduce((m, i) => m + (i.name.trim() ? (i.image ? 1 : 0) + (i.use.trim() ? 1 : 0) : 0), 0), 0)
 
 /** Instrument sets: what each tray holds, with photos, a name quiz and a count from the set */
-export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase, onStudy, onCount, initialOpenId }: {
+export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase, onStudy, onCount, onPractice, initialOpenId }: {
   sets: InstrumentSet[]
   status: CloudDocStatus
   onChange: (fn: (prev: InstrumentSet[]) => InstrumentSet[]) => void
@@ -28,6 +29,8 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
   onStudy: (sets: InstrumentSet[], title: string) => void
   /** Open the count sheet filled with this set */
   onCount: (set: InstrumentSet) => void
+  /** Practise handing over what is in this set, on the 3D table */
+  onPractice: (set: InstrumentSet) => void
   /** Set to open on arrival (from a case) */
   initialOpenId?: string
 }) {
@@ -240,6 +243,11 @@ export function InstrumentSets({ sets, status, onChange, caseOptions, onOpenCase
                   <button type="button" className="shifts__action shifts__action--ghost" onClick={() => onCount(s)} disabled={named.length === 0}>
                     <Icon name="clipboard" size={18} /> นับของจากเซ็ตนี้
                   </button>
+                  {modelsIn(named).length >= LEAST && (
+                    <button type="button" className="shifts__action shifts__action--ghost" onClick={() => onPractice(s)}>
+                      <Icon name="play" size={18} /> ฝึกส่งของ 3 มิติ
+                    </button>
+                  )}
                 </div>
                 {setQuiz === 0 && named.length > 0 && (
                   <p className="day-extra__note">ใส่รูป หรือช่อง "ใช้ทำอะไร" ของแต่ละชิ้น แล้วจะทายชื่อได้</p>

@@ -11,6 +11,7 @@ import { SCOPE_LOG_KEY, parseScopeLog, removeEntry } from '../data/scopeLog'
 import { SWEET_STORAGE_KEY } from './sweet'
 import { dropDay, EMPTY_DAYS, mergeOurDays, OUR_DAYS_STORAGE_KEY, parseOurDays, putDay } from './ourDays'
 import { AQUARIUM_STORAGE_KEY, DEFAULT_AQUARIUM, arrange, mergeAquarium, parseAquarium } from './aquarium'
+import { clearedPlaces, parseTable, samplePlaces, TABLE_STORAGE_KEY } from './table'
 import { EMPTY_MEMORY, STUDY_STORAGE_KEY, answered, mergeMemory, parseMemory } from './studyMemory'
 
 const put = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
@@ -210,5 +211,31 @@ describe('bringing back something deleted', () => {
     const log = parseScopeLog(get(SCOPE_LOG_KEY))
     expect(log.entries.map((e) => e.id)).toEqual(['s9'])
     expect(log.deleted).toContain('s1')
+  })
+})
+
+describe('the instrument table', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  test('is left out until it has been arranged or played', () => {
+    put(TABLE_STORAGE_KEY, parseTable(null))
+    expect(collectDocs().table).toBeUndefined()
+    put(TABLE_STORAGE_KEY, { ...parseTable(null), places: clearedPlaces(samplePlaces()) })
+    expect(docLabels(collectDocs())).toEqual(['โต๊ะเครื่องมือ'])
+  })
+
+  test('a table arranged here stays as it is, and the best rounds of both are kept', () => {
+    const mine = { ...parseTable(null), places: clearedPlaces(samplePlaces()), best: { name: { right: 9, seconds: 3 } } }
+    const file = { ...parseTable(null), best: { name: { right: 5, seconds: 6 }, task: { right: 7, seconds: 5 } } }
+    put(TABLE_STORAGE_KEY, mine)
+    applyDocs({ table: file }, true)
+    expect(parseTable(get(TABLE_STORAGE_KEY)).places).toEqual(parseTable(mine).places)
+    expect(parseTable(get(TABLE_STORAGE_KEY)).best).toEqual({ name: { right: 9, seconds: 3 }, task: { right: 7, seconds: 5 } })
+  })
+
+  test('comes over from the file when this device still has the sample', () => {
+    put(TABLE_STORAGE_KEY, { ...parseTable(null), places: samplePlaces() })
+    applyDocs({ table: { ...parseTable(null), places: clearedPlaces(samplePlaces()) } }, true)
+    expect(parseTable(get(TABLE_STORAGE_KEY)).places).toEqual(parseTable({ places: clearedPlaces(samplePlaces()) }).places)
   })
 })

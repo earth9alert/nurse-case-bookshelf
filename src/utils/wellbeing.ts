@@ -62,6 +62,7 @@ export function hoursBetween(shifts: ShiftMap, from: Date, days: number): number
 }
 
 export interface CareNote {
+  /** 'bed': about the sleep round a night shift, which has a page of its own with the times */
   icon: 'bed' | 'alert' | 'flame'
   text: string
 }
@@ -84,12 +85,12 @@ export function careNotes(shifts: ShiftMap, now: Date, sweet = false): CareNote[
         ? todayWork.length ? SWEET_CARE.afterNightWork : SWEET_CARE.afterNightOff
         : todayWork.length
         ? 'ลงเวรดึกแล้ว ตอนนี้งีบก่อนขึ้นเวรถัดไปนะ ปิดม่าน ปิดเสียงโทรศัพท์ แล้วพักให้ได้มากที่สุด'
-        : 'ลงเวรดึกแล้ว นอนยาวช่วง 08.00–14.00 ได้เลย ปิดม่านให้มืด เลี่ยงกาแฟ ตื่นมาค่อยออกไปโดนแดดนิดนึง',
+        : 'ลงเวรดึกแล้ว ไปนอนได้เลย ปิดม่านให้มืด เลี่ยงกาแฟ ตื่นมาค่อยออกไปโดนแดดนิดนึง',
     })
   }
   // ดึก tonight
   if (todayCodes.includes('night') && hour >= 9 && hour < 22) {
-    notes.push({ icon: 'bed', text: sweet ? SWEET_CARE.nightTonight : 'คืนนี้มีเวรดึก ลองงีบสัก 1–2 ชั่วโมงช่วงบ่าย และกินมื้อหลักก่อนขึ้นเวร' })
+    notes.push({ icon: 'bed', text: sweet ? SWEET_CARE.nightTonight : 'คืนนี้มีเวรดึก หาเวลางีบ และกินมื้อหลักก่อนขึ้นเวร' })
   }
 
   const stretch = longestStretch(shifts, today)

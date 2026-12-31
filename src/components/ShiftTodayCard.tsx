@@ -3,6 +3,7 @@ import { Icon } from './Icon'
 import { ToolArt } from './ToolArt'
 import type { CaseOption } from './DayCasesPicker'
 import { careNotes } from '../utils/wellbeing'
+import { loadSleepPrefs, nightPlans, sleepLine } from '../utils/sleepPlan'
 import { sweetShiftLine } from '../utils/sweet'
 import { useSweet } from '../utils/sweetContext'
 import {
@@ -21,6 +22,10 @@ interface ShiftTodayCardProps {
   onStudyCases: (ids: string[], title: string) => void
   /** The prepare page, opened at that day */
   onPrep: (date: Date) => void
+  /** Minutes to and from work */
+  ride: number
+  /** The sleep plan, opened at that night shift */
+  onOpenSleep: (night: string) => void
 }
 
 interface TodayShift {
@@ -106,7 +111,7 @@ function useNow(intervalMs: number) {
 }
 
 /** Home-screen card: today's shifts, how long until / how much is left, and a word of encouragement */
-export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases, onPrep }: ShiftTodayCardProps) {
+export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseOptions, onOpenCase, onStudyCases, onPrep, ride, onOpenSleep }: ShiftTodayCardProps) {
   const sweet = useSweet()
   const now = useNow(30_000)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -204,6 +209,7 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
       : ahead.date.toLocaleDateString('th-TH', { weekday: 'long' })
     : ''
   const care = careNotes(shifts, now, sweet.on)
+  const sleep = care.some((n) => n.icon === 'bed') ? sleepLine(nightPlans(shifts, extras, now, ride, loadSleepPrefs()), now.getTime()) : null
 
   // Week strip: today and the next 6 days
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -318,7 +324,14 @@ export function ShiftTodayCard({ shifts, extras, settings, onOpenSchedule, caseO
           {care.map((n) => (
             <li key={n.text}>
               <Icon name={n.icon} size={16} />
-              <span>{n.text}</span>
+              <span>
+                {n.text}
+                {n.icon === 'bed' && sleep && (
+                  <button type="button" className="shift-today__sleep" onClick={() => onOpenSleep(sleep.id)}>
+                    {sleep.text} <Icon name="chevronRight" size={16} />
+                  </button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

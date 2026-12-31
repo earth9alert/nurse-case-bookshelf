@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { KnotGuide } from './KnotGuide'
 import { NEEDLE_CODES, NEEDLE_POINTS, NEEDLE_SHAPES, SUTURE_SIZES, SUTURES, type NeedleFact, type Suture } from '../data/sutures'
 import type { SurgeonNote } from '../utils/surgeons'
 import type { Flashcard } from '../utils/flashcardDeck'
@@ -44,10 +45,10 @@ export function SutureGuide({ surgeons, onStudy, onOpenSurgeons, initialOpenId }
   surgeons: SurgeonNote[]
   onStudy: (title: string, cards: Flashcard[]) => void
   onOpenSurgeons: () => void
-  /** Suture to open on arrival, or 'needles' for that tab (from a search result) */
+  /** Suture to open on arrival, or 'needles' or 'knots' for that tab (from a search result) */
   initialOpenId?: string
 }) {
-  const [tab, setTab] = useState<'sutures' | 'needles'>(initialOpenId === 'needles' ? 'needles' : 'sutures')
+  const [tab, setTab] = useState<'sutures' | 'needles' | 'knots'>(initialOpenId === 'needles' || initialOpenId === 'knots' ? initialOpenId : 'sutures')
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null)
@@ -69,11 +70,14 @@ export function SutureGuide({ surgeons, onStudy, onOpenSurgeons, initialOpenId }
           ชนิดไหม
         </button>
         <button type="button" role="tab" aria-selected={tab === 'needles'} className={tab === 'needles' ? 'is-active' : ''} onClick={() => setTab('needles')}>
-          เข็มและเบอร์ไหม
+          เข็มและเบอร์
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'knots'} className={tab === 'knots' ? 'is-active' : ''} onClick={() => setTab('knots')}>
+          ผูกปม 3 มิติ
         </button>
       </div>
 
-      {tab === 'sutures' ? (
+      {tab === 'knots' ? <KnotGuide /> : tab === 'sutures' ? (
         <>
           <div className="shifts__card sutures__tools">
             <label className="day-cases__search">
@@ -164,7 +168,7 @@ export function SutureGuide({ surgeons, onStudy, onOpenSurgeons, initialOpenId }
         </>
       )}
 
-      <p className="sutures__note">ข้อมูลทั่วไปจากเอกสารของผู้ผลิต แต่ละโรงพยาบาลและหมอใช้ต่างกัน ยึดตามที่หมอสั่งและซองที่ใช้จริง</p>
+      {tab !== 'knots' && <p className="sutures__note">ข้อมูลทั่วไปจากเอกสารของผู้ผลิต แต่ละโรงพยาบาลและหมอใช้ต่างกัน ยึดตามที่หมอสั่งและซองที่ใช้จริง</p>}
     </main>
   )
 }

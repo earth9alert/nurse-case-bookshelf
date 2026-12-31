@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { POSITION_BY_ID, type PointKind, type PositionId, type SpotId } from '../data/positions'
 import type { Heights } from '../data/positionLimits'
-import { clamp, mix, smooth, surface } from '../tank3d/kit'
+import { studio } from '../stage3d/light'
+import { clamp, mix, smooth } from '../tank3d/kit'
 import { Figure } from './figure'
 import { airwayOf } from './gear'
 import { FLOOR_Y, MATERIAL, Table, type Joints, type Tag } from './furniture'
@@ -52,25 +53,6 @@ const keyOf = ({ id, stage, value }: Scene) => {
 }
 /** How the camera likes to see each position */
 const ANGLE: Partial<Record<PositionId, [number, number]>> = { lithotomy: [0.72, 0.5], lloyd: [0.72, 0.5], sitting: [0.4, 0.32], fracture: [0.85, 0.55], jackknife: [0.42, 0.42], kidney: [0.36, 0.5], cesarean: [0.62, 0.52] }
-
-/** Soft boxes in a pale room: what cloth, steel and skin reflect */
-function studio(renderer: T.WebGLRenderer): T.Texture {
-  const room = new T.Scene()
-  room.add(new T.Mesh(surface((u, v) => {
-    const t = u * PI, a = v * PI * 2
-    return [sin(t) * cos(a) * 50, cos(t) * 50, sin(t) * sin(a) * 50]
-  }, 20, 28, { color: (u) => col('#ffffff').multiplyScalar(1.15).lerp(col('#a9bfd2').multiplyScalar(0.62), smooth(0.15, 0.6, u)).lerp(col('#7d8794').multiplyScalar(0.45), smooth(0.6, 1, u)) }), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
-  for (const [x, y, z, w, h, k] of [[-14, 32, 16, 18, 18, 7], [30, 16, 10, 10, 18, 3], [-6, 12, -34, 26, 10, 2.4]]) {
-    const pane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide }))
-    pane.position.set(x, y, z)
-    pane.lookAt(0, 0, 0)
-    room.add(pane)
-  }
-  const maker = new T.PMREMGenerator(renderer)
-  const map = maker.fromScene(room, 0.03).texture
-  maker.dispose()
-  return map
-}
 
 export class Theatre {
   readonly canvas: HTMLCanvasElement
