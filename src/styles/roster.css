@@ -497,3 +497,106 @@
   color: var(--text);
   font-size: 1.05rem;
 }
+
+/* ── The month as a picture to send ── */
+.roster-send {
+  width: 100%;
+  margin-top: 0.8rem;
+}
+
+.pinlock--settings .pinlock__inner.roster-picture { max-width: 480px; }
+
+.roster-picture__view {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.roster-picture__view img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: opacity 0.15s;
+}
+
+.roster-picture__view img.is-old { opacity: 0.45; }
+
+.roster-picture__view p {
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-muted);
+}
+
+.roster-picture__side {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.roster-picture__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.roster-picture__actions > button { flex: 1 1 140px; }
+
+.roster-picture__actions > .shifts__action--ghost { background: var(--surface); }
+
+/* Phone: the picture is taller than the screen, so the button floats over it until its own place comes up */
+@media (max-width: 759.98px) {
+  .pinlock--settings .pinlock__inner.roster-picture {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .roster-picture__side { display: contents; }
+
+  .roster-picture__actions {
+    position: sticky;
+    bottom: max(0.8rem, env(safe-area-inset-bottom));
+    z-index: 1;
+  }
+
+  .roster-picture__actions > button { box-shadow: 0 6px 18px rgba(20, 28, 48, 0.28); }
+}
+
+.roster-picture__check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--tap, 44px);
+  font-weight: 600;
+}
+
+.roster-picture__check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--brand);
+}
+
+/* iPad: the picture on one side, what goes on it on the other */
+@media (min-width: 760px) {
+  .pinlock--settings .pinlock__inner.roster-picture {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem 1.6rem;
+    max-width: 920px;
+  }
+
+  .roster-picture > .pinlock__bar,
+  .roster-picture > .pinset__note { grid-column: 1 / -1; }
+
+  .roster-picture__side {
+    position: sticky;
+    top: 0;
+  }
+}

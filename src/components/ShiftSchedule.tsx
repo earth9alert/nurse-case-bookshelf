@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { DayCasesPicker, type CaseOption } from './DayCasesPicker'
 import { FriendsLink } from './FriendsLink'
@@ -10,6 +10,7 @@ import { ShiftReminders } from './ShiftReminders'
 import { ShiftTimes } from './ShiftTimes'
 import type { ToastState } from './Toast'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { lazyPage } from '../utils/lazyPage'
 import { LONG_STRETCH_HOURS, longestStretch } from '../utils/wellbeing'
 import { holidayFor, holidayOn, longestRest, workedHolidays } from '../utils/holidays'
 import {
@@ -17,6 +18,8 @@ import {
   shiftName, shiftOn, SHIFTS, STANDBY_ORDERS, STANDBYS, dayStandbyPay, standbyPayOf, TEAM_IDS, teamLabel, usualEnd, type DayExtras, type DayRecords, type ExtrasMap, type PayRate, type PayRates, type Standby, type StandbyKind, type PaySettings, type ShiftCode, type ShiftMap, type ShiftSettings, type TeamId, type WorkCode,
 } from '../utils/shifts'
 import type { ShiftSyncStatus } from '../hooks/useShifts'
+
+const RosterPictureDialog = lazyPage(() => import('./RosterPictureDialog').then((m) => m.RosterPictureDialog))
 
 interface ShiftScheduleProps {
   shifts: ShiftMap
@@ -94,6 +97,8 @@ export function ShiftSchedule({
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
   const [brush, setBrush] = useState<Brush>('edit')
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const stopSending = useCallback(() => setSending(false), [])
 
   const cells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1)
@@ -249,6 +254,10 @@ export function ShiftSchedule({
         />
         <RosterHolidays monthKeys={monthKeys} />
 
+        <button type="button" className="shifts__action shifts__action--ghost roster-send" onClick={() => setSending(true)}>
+          <Icon name="image" size={18} /> ส่งตารางเดือนนี้เป็นรูป
+        </button>
+
         <p className={`shifts__sync is-${syncStatus}`} role="status">
           <Icon
             name={syncStatus === 'synced' ? 'cloudCheck' : syncStatus === 'local' ? 'device' : syncStatus === 'error' || syncStatus === 'missing-table' ? 'cloudOff' : 'sync'}
@@ -318,6 +327,12 @@ export function ShiftSchedule({
       <ShiftReminders cases={Boolean(onOpenCase)} />
       {!own && <WidgetSend shifts={shifts} />}
       {!own && <FriendsLink />}
+
+      {sending && (
+        <Suspense fallback={null}>
+          <RosterPictureDialog month={month} shifts={shifts} extras={extras} onClose={stopSending} />
+        </Suspense>
+      )}
 
       {openKey && (
         <DaySheet

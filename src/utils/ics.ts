@@ -1,3 +1,4 @@
+import { canShareFile, downloadFile } from './saveFile'
 import { dutiesOn, LEAVE_BY_ID, SHIFT_BY_CODE, swapLabel, teamLabel, type ExtrasMap, type ShiftMap } from './shifts'
 
 /** Calendar file (.ics) of the schedule, to add the shifts to the phone's calendar app */
@@ -160,8 +161,7 @@ export function buildDayEventIcs(ev: {
 /** Save the file; on phones that can share files, offer the share sheet (opens straight in Calendar) */
 export async function saveIcs(text: string, filename: string): Promise<void> {
   const file = new File([text], filename, { type: 'text/calendar' })
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
-  if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+  if (canShareFile(file) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
     try {
       await navigator.share({ files: [file], title: 'ตารางเวร' })
       return
@@ -169,12 +169,5 @@ export async function saveIcs(text: string, filename: string): Promise<void> {
       if ((err as DOMException)?.name === 'AbortError') return
     }
   }
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(file)
 }
