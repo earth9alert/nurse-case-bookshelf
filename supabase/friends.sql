@@ -1,9 +1,9 @@
--- แบ่งตารางเวรให้เพื่อน (friends who use the roster only)
+-- ชวนเพื่อนมาใช้ตารางเวร (friends who use the roster only)
 -- Run once in the Supabase SQL Editor (https://app.supabase.com/project/_/sql/new), after
 -- secure-access.sql. Safe to run again. Then deploy the function supabase/functions/friends.
 --
 -- How it works:
---   • a full member makes a link in the app (ตารางเวร → แบ่งตารางเวรให้เพื่อน) and sends it
+--   • a full member makes a link in the app (ตารางเวร → ชวนเพื่อนมาใช้ตารางเวร) and sends it
 --   • the friend opens it and picks an email and a password; the function "friends" makes the
 --     account. No email is sent, so no mail service is needed
 --   • the new account is not in private.members, so secure-access.sql gives it its own roster only.

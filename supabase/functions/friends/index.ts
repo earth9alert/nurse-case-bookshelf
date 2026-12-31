@@ -1,6 +1,6 @@
 /**
  * Supabase Edge Function "friends": makes the account of a friend who opened a link from
- * ตารางเวร → แบ่งตารางเวรให้เพื่อน, or sets their new password. See supabase/friends.sql.
+ * ตารางเวร → ชวนเพื่อนมาใช้ตารางเวร, or sets their new password. See supabase/friends.sql.
  * Deploy with JWT verification off (the friend has no account yet; the link's code is the key).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'

@@ -110,12 +110,12 @@ function FriendsDialog({ onClose }: { onClose: () => void }) {
     <div className="pinlock pinlock--settings" role="dialog" aria-modal="true" aria-labelledby="friends-title" ref={ref}>
       <div className="pinlock__inner">
         <div className="pinlock__bar">
-          <h2 id="friends-title"><Icon name="calendar" size={20} /> แบ่งตารางเวรให้เพื่อน</h2>
+          <h2 id="friends-title"><Icon name="calendar" size={20} /> ชวนเพื่อนมาใช้ตารางเวร</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="ปิด"><Icon name="x" size={20} /></button>
         </div>
         <div className="pinset">
           <p className="pinset__note">
-            เพื่อนได้ตารางเวรของตัวเอง ลงเวร คิดเงิน และนับวันลาได้ แต่ไม่เห็นเวร เงิน เคส หรือรูปของเรา · ในแอป เราก็ไม่เห็นเวรของเพื่อน
+            เพื่อนเริ่มจากตารางว่างของตัวเอง ลงเวร คิดเงิน และนับวันลาได้ แต่ไม่เห็นเวร เงิน เคส หรือรูปของเรา · ในแอป เราก็ไม่เห็นเวรของเพื่อน
           </p>
           {error && <p className="auth__error" role="alert">{error}</p>}
           {done && <p className="pinset__done" role="status">{done}</p>}
@@ -204,8 +204,8 @@ export function FriendsLink() {
       <button type="button" className="shifts__year-link" onClick={() => setOpen(true)}>
         <Icon name="gift" size={20} />
         <span>
-          <strong>แบ่งตารางเวรให้เพื่อน</strong>
-          <small>เพื่อนได้ตารางเวรของตัวเอง ไม่เห็นข้อมูลของเรา</small>
+          <strong>ชวนเพื่อนมาใช้ตารางเวร</strong>
+          <small>เพื่อนได้ตารางว่างของตัวเอง ไม่ใช่ตารางของเรา</small>
         </span>
         <Icon name="chevronRight" size={18} />
       </button>
